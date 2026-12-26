@@ -1,6 +1,6 @@
 # Hello Video
 
-Two people can share camera and microphone tracks using one Node server, WebSocket signaling and a mediasoup worker. Anyone with the invite can join until both places are taken. The random room token is in the URL fragment. Calls are forwarded through the server. There is no recording, account system or TURN relay.
+Two people can share camera and microphone tracks using one Node server, WebSocket signaling and a mediasoup worker. Selecting Start video chat enters an in-memory queue. The server picks a random eligible waiting peer. Next closes both media transports on each side, then requeues both users. The last partner is excluded while either still remembers that pairing. With only two people, both wait for someone else. This exclusion lasts within the connection and does not block someone who reconnects. Calls are forwarded through the server. There is no recording, account system or TURN relay.
 
 ## Try it locally
 
@@ -10,9 +10,9 @@ Use Node 24 on Linux x64 with ports 3000 and 40000 free. Run the following in th
     npm run build
     npm start
 
-Alternatively use Docker Compose 2.24+ with `docker compose up --build`. Visit http://localhost:3000, select Start a call and grant permissions. Copy the invite and open it in a second browser profile on the same machine. Use headphones. Leaving ends the session for both peers.
+Alternatively use Docker Compose 2.24+ with `docker compose up --build`. Visit http://localhost:3000, select Start video chat and grant permissions. Repeat in a second browser profile. Use headphones. Add a third profile to test Next. The red button stops matching and releases local devices. The other participant automatically rejoins the queue.
 
-For the automated test, install Python Playwright and Chromium. With the app running, run `APP_URL=http://localhost:3000 python3 tests/call.py`. Set CHROME to the browser binary if needed. The test uses synthetic devices and checks incoming video, audio samples, capacity, controls and teardown.
+For the automated test, install Python Playwright and Chromium. With the app running, run `APP_URL=http://localhost:3000 python3 tests/call.py`. Set CHROME to the browser binary if needed. The test uses synthetic devices and checks incoming video, audio samples, partner switching, controls and teardown.
 
 ## Upgrade an existing Hello World host
 
@@ -26,7 +26,7 @@ On the existing Ubuntu server, `bash deploy/enable-video DOMAIN PUBLIC_IPV4` aut
 4. Save the old /usr/local/sbin/hello-receive for rollback. From a reviewed checkout of this revision install the updated receiver with `sudo install -o root -g root -m 755 deploy/receive /usr/local/sbin/hello-receive`. Preserve the existing SSH account and GitHub secrets. Do not repeat the initial setup.
 5. Promote the tested revision to main, verify HTTPS and test a call from two different networks. The web port now binds only to 127.0.0.1:3000. Docker publishes port 40000 for media. The receiver rolls back failed HTTP checks. For a manual rollback to the original static app restore the old receiver before redeploying the prior Git revision.
 
-This demo permits anonymous room creation. Before sharing widely add authentication and rate limits, monitor host capacity and plan for TURN. A single worker and the small server budget are intended for light testing.
+This demo permits anonymous random video chat. Before sharing widely add moderation, reporting, blocking, access controls and rate limits, monitor host capacity and plan for TURN. A single worker and the small server budget are intended for light testing.
 
 ## Fresh Ubuntu server only
 

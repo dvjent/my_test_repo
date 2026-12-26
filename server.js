@@ -1,6 +1,6 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {createHash, randomInt} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {createWorker} from 'mediasoup';
 
@@ -12,7 +12,7 @@ const worker = await createWorker();
 worker.once('died', () => process.exit(1));
 const media = await worker.createWebRtcServer({
   listenInfos: ['udp','tcp'].map(protocol => ({
-    protocol, ip:'0.0.0.0', announcedAddress: env.ANNOUNCED_ADDRESS || '127.0.0.1', port:40000
+    protocol, ip:'0.0.0.0', announcedAddress: env.ANNOUNCED_ADDRESS || '127.0.0.1', port:Number(env.MEDIA_PORT || 40000)
   }))
 });
 const router = await worker.createRouter({mediaCodecs:[
@@ -32,17 +32,55 @@ const server = createServer((req,res) => {
     'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'"});
   res.end(file[1]);
 });
-const rooms = new Map();
-const sockets = new WebSocketServer({server,path:'/call',maxPayload:65536,verifyClient:({origin,req})=>
+const waiting = new Set();
+let serial = 0;
+
+// Only ready, unpaired sockets enter this pool. Remember the last peer by
+// numeric ID so a disconnected socket cannot be kept alive by its partner.
+function enqueue(peer) {
+  if (peer.ws.readyState !== 1) return;
+  const options = [...waiting].filter(p =>
+    p.ws.readyState === 1 && p.last !== peer.id && peer.last !== p.id);
+  if (!options.length) {
+    waiting.add(peer);
+    peer.send({event:'waiting'});
+    return;
+  }
+  const other = options[randomInt(options.length)];
+  waiting.delete(other);
+  const match = {id: ++serial, peers:[peer,other]};
+  for (const member of match.peers) {
+    member.match = match;
+    member.send({event:'matched',match:match.id});
+  }
+}
+
+function separate(peer, skip) {
+  waiting.delete(peer);
+  const match = peer.match;
+  if (!match) return;
+  const other = match.peers.find(p=>p!==peer);
+  for (const member of match.peers) {
+    member.match = null;
+    member.last = member === peer ? other.id : peer.id;
+    for (const t of member.transports.values()) t.close();
+    member.transports.clear();
+    member.producers.clear();
+    member.consumers.clear();
+  }
+  if (skip) enqueue(peer);
+  enqueue(other);
+}
+
+const sockets = new WebSocketServer({server,path:'/random',maxPayload:65536,verifyClient:({origin,req})=>
   origin==='https://'+req.headers.host || origin==='http://'+req.headers.host});
 function requireState(ok){ if(!ok) throw Error('Invalid call state'); }
 sockets.on('connection', ws => {
   if(sockets.clients.size>12) return ws.close(1013);
-  let room, ready=false, closed=false, alive=true, busy=false;
+  let joined=false, alive=true, busy=false;
   const transports=new Map(), producers=new Map(), consumers=new Map();
   const send = msg => {if(ws.readyState===1) ws.send(JSON.stringify(msg))};
-  const peer={send,producers};
-  const partner=()=>room && [...rooms.get(room) || []].find(p=>p!==peer);
+  const peer={id:++serial,ws,send,transports,producers,consumers};
   const timeout=setTimeout(()=>ws.terminate(),30000);
   ws.on('error',()=>ws.terminate());
   ws.on('pong',()=>alive=true);
@@ -52,32 +90,27 @@ sockets.on('connection', ws => {
     ws.ping();
   },15000);
   ws.on('close',()=>{
-    closed=true;
     clearTimeout(timeout);
     clearInterval(heartbeat);
-    for(const t of transports.values()) t.close();
-    const group=rooms.get(room);
-    if(!group?.delete(peer)) return;
-    if(!group.size) rooms.delete(room);
-    else partner()?.send({event:'left'});
+    separate(peer,false);
   });
-  async function handle({op,data:d}){
+  async function handle({op,data:d,match:id}){
     if(op==='join'){
-      requireState(!room && typeof d==='string' && /^[a-f0-9]{32}$/.test(d));
-      const group=rooms.get(d) || new Set();
-      if(group.size>=2) throw Error('Room is full');
+      requireState(!joined);
+      joined=true;
       clearTimeout(timeout);
-      room=d;
-      group.add(peer);
-      rooms.set(room,group);
+      enqueue(peer);
       return router.rtpCapabilities;
     }
-    requireState(room);
+    const match=peer.match;
+    if(!match || id!==match.id) return;
+    const partner=match.peers.find(p=>p!==peer);
     switch(op){
+      case 'next':return separate(peer,true);
       case 'transport': {
         requireState(['send','recv'].includes(d) && !transports.has(d));
         const t=await router.createWebRtcTransport({webRtcServer:media});
-        if(closed) return t.close();
+        if(peer.match!==match) return t.close();
         transports.set(d,t);
         const {id,iceParameters,iceCandidates,dtlsParameters}=t;
         return {id,iceParameters,iceCandidates,dtlsParameters};
@@ -87,20 +120,17 @@ sockets.on('connection', ws => {
       case 'produce': {
         requireState(['audio','video'].includes(d.kind) && !producers.has(d.kind));
         const p=await transports.get('send').produce({kind:d.kind,rtpParameters:d.rtpParameters});
+        if(peer.match!==match) return p.close();
         producers.set(p.kind,p);
-        if(partner()?.ready) partner().send({event:'track',producerId:p.id});
+        partner.send({event:'track',match:id,producerId:p.id});
         return p.id;
       }
-      case 'ready':
-        requireState(!ready);
-        ready=peer.ready=true;
-        return [...partner()?.producers.values() || []].map(p=>p.id);
       case 'consume': {
         const {producerId,rtpCapabilities}=d;
-        requireState(consumers.size<2 && [...partner()?.producers.values() || []].some(p=>p.id===producerId));
+        requireState(consumers.size<2 && [...partner.producers.values()].some(p=>p.id===producerId));
         const c=await transports.get('recv').consume({producerId,rtpCapabilities,paused:true});
+        if(peer.match!==match) return c.close();
         consumers.set(c.id,c);
-        c.on('producerclose',()=>consumers.delete(c.id));
         return {id:c.id,producerId,kind:c.kind,rtpParameters:c.rtpParameters};
       }
       case 'resume':return consumers.get(d).resume();
@@ -110,10 +140,8 @@ sockets.on('connection', ws => {
   ws.on('message',async raw=>{
     if(busy) return ws.close(1008);
     busy=true;
-    try{
-      const result=await handle(JSON.parse(raw));
-      send({result});
-    }catch(e){send({error:e.message==='Room is full'?e.message:'Call setup failed'});}
+    try{send({result:await handle(JSON.parse(raw))});}
+    catch{send({error:'Call setup failed'});}
     finally{busy=false;}
   });
 });

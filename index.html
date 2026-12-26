@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hello — Video calls</title>
+<title>Hello — Random video chat</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -14,13 +14,12 @@ small,footer{font-size:14px;color:#5d5c65}
 main{display:grid;grid-template-columns: 41fr 59fr;gap:6%;align-items:center;padding:54px 0}
 h1{font-size:clamp(46px,5.4vw,80px);line-height:1;margin:0;letter-spacing:-.075em}
 p{line-height:1.55;color:#605f67;font-size:18px;margin:20px 0 32px;max-width:360px}
-button,input{border-radius:14px;padding:0 18px;height:54px;font:inherit}
+button{border-radius:14px;padding:0 18px;height:54px;font:inherit}
 button{cursor:pointer;justify-content:center;border:0;background:#24232a;color:white;font-weight:600;transition:transform .16s}
 button:hover{transform:translateY(-2px)}button:disabled{opacity:.6;cursor:wait}
 button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#start{background:#6448e9;width:100%;justify-content:space-between;padding:0 22px;height:60px}
-form{display:flex;gap:8px;margin-top:14px}
-input{background:white;border:1px solid #d9d8df;min-width:0;flex:1}
+#start,#next{background:#6448e9;width:100%;justify-content:space-between;padding:0 22px;height:60px}
+.hint{display:block;line-height:1.5;margin-top:16px}#next[hidden]{display:none}#controls button{position:relative}
 #stage{position:relative;aspect-ratio:4/3;background:#24232e;border-radius:30px;overflow:hidden;color:white;isolation:isolate}
 #art,video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
 #local{transform:scaleX(-1)}
@@ -35,13 +34,14 @@ input{background:white;border:1px solid #d9d8df;min-width:0;flex:1}
 footer{margin-bottom:0;padding:24px 0;border-top:1px solid #deded6}
 @media(max-width:800px){main{grid-template-columns:1fr;gap:26px;max-width:530px;padding:28px 0}#stage{grid-row:1}header{padding:16px 0}p{margin:12px 0 22px;font-size:16px}#controls{bottom:12px}#controls button{height:43px;width:43px}footer{font-size:12px}}
 </style>
-<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><small>1:1 video calls</small></header>
+<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><small>Random video chat</small></header>
 <main>
 <section>
 <h1 id="title">Hello, World!</h1>
-<p id="intro">Start a video call and share the link with a friend. No account needed.</p>
-<button id="start">Start a call <svg viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button>
-<form id="join"><input type="text" id="invite" placeholder="Paste a call link" aria-label="Call link" required><button>Join</button></form>
+<p id="intro">Meet someone at random on live video. When either of you moves on, you’ll both look for another partner.</p>
+<button id="start">Start video chat <svg viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button>
+<button id="next" hidden>Next <svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
+<small class="hint">You’ll be on camera with strangers. Keep personal details private. Use the red button to stop matching and turn off your camera and mic.</small>
 <div id="alert" role="alert"></div>
 </section>
 <section id="stage">

@@ -1,95 +1,126 @@
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
-const validRoom=id=>/^[a-f0-9]{32}$/.test(id);
-const invited=location.hash.slice(1);
-const start=$('start');
-if(validRoom(invited)){
-  $('title').textContent='Join a call';
-  $('intro').textContent='You’ve been invited to a video call. Allow camera and microphone access to join.';
-  start.firstChild.textContent='Join call';
-  $('join').hidden=true;
-}
+const start=$('start'), next=$('next');
+if(location.hash) history.replaceState(null,'','/');
 fetch('/secret-status').then(r=>r.json()).then(s=>{
   if(s.valid===true) $('secret').textContent='secret retrieved';
 }).catch(()=>{});
-$('join').onsubmit=e=>{
-  e.preventDefault();
-  try{
-    const url=new URL($('invite').value.trim());
-    if(url.origin!==location.origin || !validRoom(url.hash.slice(1))) throw Error();
-    begin(url.hash.slice(1));
-  }catch{$('alert').textContent='Paste a valid Hello call link.'}
-};
-start.onclick=()=>begin(validRoom(invited)?invited:crypto.randomUUID?.().replaceAll('-',''));
-let active=false;
-async function begin(room){
-  if(active) return;
+
+function status(title, intro, badge){
+  $('title').textContent=title;
+  $('intro').textContent=intro;
+  $('badge').textContent=badge;
+}
+start.onclick=async ()=>{
   if(!isSecureContext || !navigator.mediaDevices){
     $('alert').textContent='Open this page over HTTPS or localhost to use your camera and microphone.';
     return;
   }
-  active=true;
   start.disabled=true;
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
-  let local,ws,send,recv,pending,ended=false;
-  const remote=new MediaStream(),device=new Device();
-  const consumers=[];
+  let local,ws,current,pending,deviceReady,ended=false;
+  const device=new Device();
+
+  function clearMatch(){
+    const old=current;
+    current=null;
+    clearTimeout(old?.timer);
+    old?.send?.close();
+    old?.recv?.close();
+    $('remote').srcObject=null;
+    $('remote').controls=false;
+    $('remote').hidden=next.hidden=true;
+    $('stage').classList.remove('paired');
+  }
+  function search(){
+    clearMatch();
+    status('Finding someone…','Your camera is on standby. You’ll connect automatically when someone is available.','Searching…');
+  }
   function finish(message){
     if(ended) return;
     ended=true;
+    clearMatch();
     pending?.reject(Error('Disconnected'));
     ws?.close();
-    send?.close();
-    recv?.close();
     local?.getTracks().forEach(t=>t.stop());
-    $('local').hidden=$('remote').hidden=$('controls').hidden=true;
-    $('title').textContent='Call ended';
-    $('intro').textContent=message;
-    $('badge').textContent='Camera off';
-    $('join').hidden=true;
-    start.disabled=false;
+    $('local').hidden=$('controls').hidden=true;
+    status('Chat ended',message,'Camera off');
+    start.hidden=start.disabled=false;
     start.textContent='Back to home';
-    start.onclick=()=>{history.replaceState(null,'','/');location.reload()};
+    start.onclick=()=>location.reload();
   }
-  const failed=()=>finish('Connection lost. Start a new call to try again.');
+  const failed=()=>finish('Connection lost. Start a new chat to try again.');
   let queue=Promise.resolve();
-  function rpc(op,data){
-    // Serialize requests so asynchronous transport events cannot mix replies.
-    queue=queue.then(()=>new Promise((resolve,reject)=>{
-      if(ended) return reject(Error('Disconnected'));
-      const timer=setTimeout(()=>reject(Error('Connection timed out')),12000);
+  function rpc(op,data,match,matchId=match?.id){
+    // One in-flight request per socket. Ignore stale replies across skips.
+    const task=queue.then(()=>new Promise((resolve,reject)=>{
+      if(ended || (match && match!==current)) return reject(Error('Ended'));
+      const timer=setTimeout(()=>{reject(Error('Timed out'));failed()},12000);
       pending={reject,reply:m=>{
         clearTimeout(timer);
-        if(m.error) reject(Error(m.error)); else resolve(m.result);
+        if(m.error || (match && match!==current)) reject(Error('Ended'));
+        else resolve(m.result);
       }};
-      ws.send(JSON.stringify({op,data}));
+      ws.send(JSON.stringify({op,data,match:matchId}));
     }));
-    return queue;
+    queue=task.catch(()=>{});
+    return task;
   }
-  async function consume(producerId){
-    const params=await rpc('consume',{producerId,rtpCapabilities:device.rtpCapabilities});
-    const consumer=await recv.consume(params);
-    consumers.push(consumer);
-    remote.addTrack(consumer.track);
-    await rpc('resume',consumer.id);
-    $('remote').hidden=false;
-    $('stage').classList.add('paired');
-    $('title').textContent='In a call';
-    $('intro').textContent='You and your guest are here.';
-    $('badge').textContent='Connected';
-    $('remote').play().catch(()=>{
-      $('remote').controls=true;
-      $('intro').textContent='Press play on the video to hear your guest.';
+  function skip(){
+    if(!current) return;
+    const id=current.id;
+    search();
+    rpc('next',null,null,id).catch(failed);
+  }
+  next.onclick=skip;
+  async function setup(call){
+    await deviceReady;
+    for(const dir of ['recv','send']){
+      const params=await rpc('transport',dir,call);
+      const t=call[dir]=dir==='recv'?device.createRecvTransport(params):device.createSendTransport(params);
+      t.on('connect',({dtlsParameters},ok,bad)=>rpc('connect',{direction:dir,dtlsParameters},call).then(ok,bad));
+      t.on('connectionstatechange',state=>{if(state==='failed' && current===call) skip()});
+    }
+    call.send.on('produce',({kind,rtpParameters},ok,bad)=>
+      rpc('produce',{kind,rtpParameters},call).then(id=>ok({id}),bad));
+    for(const track of local.getTracks()){
+      if(call!==current) return;
+      await call.send.produce({track,stopTracks:false});
+    }
+  }
+  async function consume(call,producerId){
+    await call.setup;
+    const params=await rpc('consume',{producerId,rtpCapabilities:device.rtpCapabilities},call);
+    const consumer=await call.recv.consume(params);
+    if(current!==call) return consumer.close();
+    call.stream.addTrack(consumer.track);
+    await rpc('resume',consumer.id,call);
+    if(call.stream.getTracks().length!==2 || call!==current) return;
+    const video=$('remote');
+    video.srcObject=call.stream;
+    video.onplaying=()=>{
+      if(current!==call) return;
+      clearTimeout(call.timer);
+      $('stage').classList.add('paired');
+      status('Say hello!','Choose Next to meet someone else.','Connected');
+    };
+    video.hidden=false;
+    video.play().catch(()=>{
+      if(current!==call) return;
+      video.controls=true;
+      $('stage').classList.add('paired');
+      $('intro').textContent='Press play on the video to hear your partner.';
     });
   }
   try{
     local=await navigator.mediaDevices.getUserMedia({audio:true,video:{width:{ideal:640},height:{ideal:480}}});
     $('local').srcObject=local;
     $('local').hidden=false;
-    $('remote').srcObject=remote;
+    start.hidden=true;
     $('controls').hidden=false;
-    $('leave').onclick=()=>finish('You left the call.');
+    $('leave').onclick=()=>finish('You stopped matching.');
+    window.addEventListener('pagehide',()=>finish('You left the chat.'),{once:true});
     for(const [id,track,on,off] of [
       ['mic',local.getAudioTracks()[0],'Mute microphone','Unmute microphone'],
       ['cam',local.getVideoTracks()[0],'Turn camera off','Turn camera on']
@@ -101,45 +132,33 @@ async function begin(room){
         $(id).setAttribute('aria-label',track.enabled?on:off);
       };
     }
-    ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/call');
+    ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/random');
     ws.onclose=failed;
     ws.onmessage=({data})=>{
+      if(ended) return;
       const m=JSON.parse(data);
-      if(m.event==='left') finish('Your guest left the call.');
-      else if(m.event==='track') consume(m.producerId).catch(failed);
-      else pending?.reply(m);
+      if(m.event==='waiting') search();
+      else if(m.event==='matched'){
+        clearMatch();
+        status('Connecting…','We found a partner. Setting up video…','Connecting…');
+        next.hidden=false;
+        const call=current={id:m.match,stream:new MediaStream()};
+        call.timer=setTimeout(()=>{if(current===call) skip()},20000);
+        call.setup=setup(call);
+        call.setup.catch(()=>{if(current===call) failed()});
+      }else if(m.event==='track'){
+        const call=current;
+        if(call?.id===m.match) consume(call,m.producerId).catch(()=>{if(current===call) failed()});
+      }else pending?.reply(m);
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-    await device.load({routerRtpCapabilities:await rpc('join',room)});
-    send=device.createSendTransport(await rpc('transport','send'));
-    recv=device.createRecvTransport(await rpc('transport','recv'));
-    for(const [direction,t] of [['send',send],['recv',recv]]){
-      t.on('connect',({dtlsParameters},ok,bad)=>rpc('connect',{direction,dtlsParameters}).then(ok,bad));
-      t.on('connectionstatechange',state=>{if(state==='failed') failed();});
-    }
-    send.on('produce',({kind,rtpParameters},ok,bad)=>rpc('produce',{kind,rtpParameters}).then(id=>ok({id}),bad));
-    for(const track of local.getTracks()) await send.produce({track});
-    history.replaceState(null,'','/#'+room);
-    $('title').textContent='You’re in!';
-    $('intro').textContent='Share your link with one person to start chatting.';
-    $('badge').textContent='Waiting for guest';
-    $('join').hidden=true;
-    start.disabled=false;
-    start.textContent='Copy invite link';
-    start.onclick=async()=>{
-      try{
-        await navigator.clipboard.writeText(location.href);
-        start.textContent='Link copied!';
-        setTimeout(()=>start.textContent='Copy invite link',1800);
-      }catch{window.prompt('Copy your invitation',location.href)}
-    };
-    for(const id of await rpc('ready')) await consume(id);
-  }catch(e){
+    deviceReady=rpc('join').then(routerRtpCapabilities=>device.load({routerRtpCapabilities}));
+    await deviceReady;
+  }catch{
     if(!local){
-      active=false;
       start.disabled=false;
       $('badge').textContent='Camera off';
       $('alert').textContent='Check camera and microphone permissions and try again.';
-    }else finish(e?.message==='Room is full'?'This call already has two people.':'Could not connect. Check the network and try again.');
+    }else failed();
   }
-}
+};

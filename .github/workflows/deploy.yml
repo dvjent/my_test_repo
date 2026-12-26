@@ -44,7 +44,7 @@ jobs:
             echo "$id $(sha256sum index.html | cut -d' ' -f1)"
             docker save "$id" | gzip
           } | sudo bash deploy/receive
-      - name: Verify video, audio and room limits
+      - name: Verify audio, video and random partner switching
         env:
           APP_URL: http://localhost:3000
         run: |
