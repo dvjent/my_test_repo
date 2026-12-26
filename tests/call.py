@@ -49,11 +49,31 @@ with sync_playwright() as pw:
               .flat().some(r=>r.type==='inbound-rtp' && r.kind==='audio' && r.totalSamplesReceived>0);
         }""")
         print('Receiving audio and video',flush=True)
+    def counts(page,online,queued):
+        page.wait_for_function("""([online,queued])=>
+          document.querySelector('#online').textContent===String(online) &&
+          document.querySelector('#waiting').textContent===String(queued)""",arg=[online,queued])
+    lobby=browser.new_page()
+    lobby.goto(url)
+    counts(lobby,0,0)
     a=visit(url)
     waiting(a)
+    counts(lobby,1,1)
     b=visit(url)
     connected(a)
     connected(b)
+    counts(lobby,2,0)
+    counts(b,2,0)
+    for width in [1100,375,320]:
+        a.set_viewport_size({'width':width,'height':740})
+        stage=a.locator('#stage').bounding_box()
+        local=a.locator('#local').bounding_box()
+        mic=a.locator('#mic').bounding_box()
+        assert 0<local['x']-stage['x']<=17
+        assert 0<stage['y']+stage['height']-local['y']-local['height']<=17
+        assert local['x']+local['width']<mic['x']
+        assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    a.set_viewport_size({'width':1100,'height':730})
     a.fill('#message','private draft')
     expect_typing(b)
     expect_typing(a,False)
@@ -70,11 +90,13 @@ with sync_playwright() as pw:
     a.click('#next')
     waiting(a)
     waiting(b)
+    counts(lobby,2,2)
     assert a.evaluate("original.getTracks().every(t=>t.readyState==='ended')")
     c=visit(url)
     connected(c)
     chosen,other=(a,b) if a.is_visible('#next') else (b,a)
     connected(chosen)
+    counts(lobby,3,1)
     waiting(other)
     empty_chat(chosen)
     empty_chat(c)
@@ -100,7 +122,10 @@ with sync_playwright() as pw:
     chosen.click('#leave')
     c.click('#leave')
     waiting(other)
+    counts(lobby,1,1)
     other.click('#leave')
+    counts(lobby,0,0)
+    print('Live counts and lower-left self-view passed',flush=True)
     for page in [a,b,c]:
         assert page.eval_on_selector('#local',"v=>v.srcObject.getTracks().every(t=>t.readyState==='ended')")
     print('Random matching, Next, previous partner exclusion, toggles and hang-up passed')

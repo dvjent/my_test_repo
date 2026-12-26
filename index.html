@@ -23,7 +23,7 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 #stage{position:relative;aspect-ratio:4/3;background:#24232e;border-radius:30px;overflow:hidden;color:white;isolation:isolate}
 #art,video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
 #local{transform:scaleX(-1)}
-#stage.paired #local{width:24%;height:26%;inset:16px 16px auto auto;border-radius:16px;border:2px solid white;z-index:1}
+#stage.paired #local{width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
 #controls{position:absolute;bottom:22px;left:0;right:0;justify-content:center}
 #controls button{background:#ffffffed;color:#181820;border-radius:50%;width:50px;height:50px;padding:0}
 #controls button.off,#controls #leave{background:#e24155;color:white}
@@ -52,8 +52,27 @@ main>section{min-width:0}
 #chat-note{grid-column:1/-1;text-align:center}
 #alert{grid-column:1/-1}
 @media(max-width:800px){main:has(.chatting){gap:14px;padding:14px 0}#messages{height:clamp(140px,24svh,260px)}}
+#presence{display:flex;gap:14px;align-items:center;font-size:15px;color:#54535f;font-variant-numeric:tabular-nums}
+#presence b{color:#24232e}
+#presence span+span{border-left:1px solid #d6d5dc;padding-left:14px}
+#presence span:first-child:before{content:"";display:inline-block;width:9px;height:9px;background:#aaa;border-radius:50%;margin-right:8px}
+#presence.live span:first-child:before{background:#289653;box-shadow:0 0 0 4px #28965316}
+#stage{container-type:inline-size}
+@container (max-width:410px){
+  #stage.paired #local{bottom:12px;left:12px;border-radius:12px}
+  #stage.paired #controls{left:26%}
+}
+@media(max-width:450px){
+  #presence{font-size:13px;gap:8px}
+  #presence span+span{padding-left:8px}
+  header strong{font-size:25px}
+  header strong svg{width:30px}
+}
 </style>
-<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><small>Random video chat</small></header>
+<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
+  <span><b id="online">–</b> online</span>
+  <span><b id="waiting">–</b> waiting</span>
+</div></header>
 <main>
 <section id="panel">
 <h1 id="title">Hello, World!</h1>

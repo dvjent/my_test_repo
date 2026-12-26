@@ -6,6 +6,18 @@ fetch('/secret-status').then(r=>r.json()).then(s=>{
   if(s.valid===true) $('secret').textContent='secret retrieved';
 }).catch(()=>{});
 
+const presence=new EventSource('/presence');
+presence.onmessage=({data})=>{
+  const {online,waiting}=JSON.parse(data);
+  $('online').textContent=online;
+  $('waiting').textContent=waiting;
+  $('presence').classList.add('live');
+};
+presence.onerror=()=>{
+  $('presence').classList.remove('live');
+  $('online').textContent=$('waiting').textContent='–';
+};
+
 function status(title, intro, badge){
   $('title').textContent=title;
   $('intro').textContent=intro;

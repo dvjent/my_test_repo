@@ -24,7 +24,27 @@ const files = new Map([
   ['/client.js',['text/javascript',readFileSync('client.js')]],
   ['/secret-status',['application/json', JSON.stringify({valid})]]
 ]);
+// Lobby viewers can watch aggregate counts without taking a chat slot.
+const online = new Set();
+const subscribers = new Set();
+function snapshot(){
+  return 'data: '+JSON.stringify({online:online.size,waiting:waiting.size})+'\n\n';
+}
+function broadcast(data=snapshot()){
+  for(const res of subscribers){
+    if(!res.write(data)) res.destroy();
+  }
+}
+setInterval(()=>broadcast(': keepalive\n\n'),20000).unref();
 const server = createServer((req,res) => {
+  if(req.method==='GET' && req.url==='/presence'){
+    res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform',
+      'X-Accel-Buffering':'no'});
+    res.write(snapshot());
+    subscribers.add(res);
+    res.once('close',()=>subscribers.delete(res));
+    return;
+  }
   const file = files.get(req.url.split('?')[0]);
   if(!file) return res.writeHead(404).end();
   res.writeHead(200,{'Content-Type':file[0]+'; charset=utf-8','Cache-Control':'no-store',
@@ -95,13 +115,16 @@ sockets.on('connection', ws => {
     clearTimeout(timeout);
     clearInterval(heartbeat);
     separate(peer,false);
+    if(online.delete(peer)) broadcast();
   });
   async function handle({op,data:d,match:id}){
     if(op==='join'){
       requireState(!joined);
       joined=true;
       clearTimeout(timeout);
+      online.add(peer);
       enqueue(peer);
+      broadcast();
       return router.rtpCapabilities;
     }
     const match=peer.match;
@@ -128,7 +151,10 @@ sockets.on('connection', ws => {
         send({...message,mine:true});
         return {sent:true};
       }
-      case 'next':return separate(peer,true);
+      case 'next':
+        separate(peer,true);
+        broadcast();
+        return;
       case 'transport': {
         requireState(['send','recv'].includes(d) && !transports.has(d));
         const t=await router.createWebRtcTransport({webRtcServer:media});
