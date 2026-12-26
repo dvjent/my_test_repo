@@ -1,0 +1,83 @@
+#!/bin/bash
+# Run interactively on the existing Ubuntu Hello World server.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+domain=${1:?Provide a domain name}
+ip=${2:?Provide a public IPv4 address}
+python3 - "$domain" "$ip" <<'PY'
+import re,socket,ipaddress,sys
+domain,ip=sys.argv[1:]
+if not re.fullmatch(r'[a-z0-9-]+(?:\.[a-z0-9-]+)+',domain): sys.exit('Invalid domain')
+ipaddress.IPv4Address(ip)
+try: found={r[4][0] for r in socket.getaddrinfo(domain,443)}
+except socket.gaierror: found=set()
+if found!={ip}: sys.exit('DNS is not ready. Expected only '+ip+' and found '+str(found))
+PY
+ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -Fx "$ip" >/dev/null || { echo 'Unexpected server IP'; exit 1; }
+if [[ -n $(ss -H -lntu 'sport = :40000') ]]; then echo 'Media port 40000 is busy'; exit 1; fi
+site=/etc/nginx/sites-enabled/hello-video.conf
+root=/var/www/hello-video-acme
+receiver=/usr/local/sbin/hello-receive
+envfile=/etc/hello-world/.env
+sudo test -x "$receiver"
+sudo test -f "$envfile"
+sudo test -d /etc/nginx/sites-enabled
+sudo nginx -t
+if ! sudo test -e "$site"; then
+  if sudo nginx -T 2>/dev/null | grep -F "$domain" >/dev/null; then
+    echo 'Existing Nginx reference to this domain, review before continuing'; exit 1
+  fi
+elif ! sudo grep -Fxq "# Hello Video for $domain" "$site"; then
+  echo 'Site file belongs to another configuration'; exit 1
+fi
+if ! command -v certbot >/dev/null; then
+  sudo apt-get update
+  sudo apt-get install certbot
+fi
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp"/{http,https,hook,old}; rmdir "$tmp"' EXIT
+apply_site(){
+  if sudo test -e "$site"; then sudo cp "$site" "$tmp/old"; fi
+  sudo install -o root -g root -m 644 "$1" "$site"
+  if ! sudo nginx -t || ! sudo systemctl reload nginx; then
+    if [[ -f "$tmp/old" ]]; then sudo cp "$tmp/old" "$site"; else sudo unlink "$site"; fi
+    exit 1
+  fi
+}
+sudo install -d -m 755 "$root"
+cat > "$tmp/http" <<NGINX
+# Hello Video for $domain
+server {
+  listen 80;
+  server_name $domain;
+  location ^~ /.well-known/acme-challenge/ { root $root; }
+  location / { return 301 https://$domain\$request_uri; }
+}
+NGINX
+if ! sudo test -f "$site"; then apply_site "$tmp/http"; fi
+sudo certbot certonly --webroot -w "$root" --cert-name "$domain" -d "$domain" --keep-until-expiring
+cp "$tmp/http" "$tmp/https"
+cat >> "$tmp/https" <<NGINX
+server {
+  listen 443 ssl;
+  server_name $domain;
+  ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
+NGINX
+cat deploy/video-nginx.conf.example >> "$tmp/https"
+echo '}' >> "$tmp/https"
+apply_site "$tmp/https"
+printf '%s\n' '#!/bin/sh' '/usr/sbin/nginx -t && systemctl reload nginx' > "$tmp/hook"
+sudo install -D -m 755 "$tmp/hook" /etc/letsencrypt/renewal-hooks/deploy/hello-video
+curl --resolve "$domain:443:127.0.0.1" -fsS --max-time 10 "https://$domain/" >/dev/null
+sudo python3 - "$envfile" "$ip" <<'PY'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])
+lines=[s for s in p.read_text().splitlines() if not s.startswith('ANNOUNCED_ADDRESS=')]
+p.write_text('\n'.join(lines+['ANNOUNCED_ADDRESS='+sys.argv[2]])+'\n')
+p.chmod(0o600)
+PY
+sudo cp -n "$receiver" "$receiver.before-video"
+sudo install -o root -g root -m 755 deploy/receive "$receiver"
+echo 'HTTPS and video receiver ready. Allow inbound TCP and UDP 40000 before deploying.'

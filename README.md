@@ -18,6 +18,8 @@ For the automated test, install Python Playwright and Chromium. With the app run
 
 Keep main on the previous release until the server is ready. A manual workflow on a feature branch tests the image without deploying. The main branch deploys after CI succeeds. Deploying interrupts calls.
 
+On the existing Ubuntu server, `bash deploy/enable-video DOMAIN PUBLIC_IPV4` automates steps 1, 3 and 4 below once DNS points directly at the host. It adds a dedicated Nginx site, obtains a certificate interactively with Certbot, reloads Nginx, updates the env file and backs up the old receiver as hello-receive.before-video. You must still permit TCP and UDP 40000 and verify deployment.
+
 1. Prepare a dedicated DNS hostname pointing to the server and a valid HTTPS certificate. Keep other virtual hosts intact. Use deploy/video-nginx.conf.example in the new TLS server block. Test with sudo nginx -t before reloading. Browsers cannot use the camera on a plain HTTP public IP.
 2. Check that port 40000 is free on the server. Permit inbound UDP and TCP 40000 at the provider and host firewalls. Map the same ports through NAT if present. Media goes directly to the server, outside the HTTP proxy. Some restrictive networks may require TURN.
 3. With sudoedit add ANNOUNCED_ADDRESS set to the public IPv4 address in /etc/hello-world/.env. Keep the existing demo variables if desired. The default 127.0.0.1 only works locally.
@@ -39,7 +41,7 @@ In Settings → Secrets and variables → Actions, create two repository secrets
 * HELLO_SERVER holds the single line containing the server address and public SSH host key.
 * HELLO_KEY holds the complete new private key including both marker lines. Copy it directly from the private terminal into GitHub. Close the terminal afterwards.
 
-Run Actions → Hello World → Run workflow on main. Check the deployment log for the verified HTTP response. Later pushes to main deploy automatically. Revert a commit to redeploy earlier content. A failed page check restores the previous container when available. Updates briefly interrupt port 3000.
+Run Actions → Hello Video → Run workflow on main. Check the deployment log for the verified HTTP response. Later pushes to main deploy automatically. Revert a commit to redeploy earlier content. A failed page check restores the previous container when available. Updates briefly interrupt port 3000.
 
 Treat repository write access as privileged. The deployment key cannot run a general shell, but it can submit Docker archives to the host Docker daemon and replace the web application. Protect main and workflow changes. The receiver is installed once. Review and reinstall it manually if changed. Revoke access with the following server command and remove the two GitHub secrets.
 
