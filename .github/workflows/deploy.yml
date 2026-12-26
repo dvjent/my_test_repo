@@ -1,4 +1,4 @@
-name: Hello World
+name: Hello Video
 on:
   push:
     branches: [main]
@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           docker build --provenance=false -t "$IMAGE" .
-          docker run -d --name smoke -p 127.0.0.1:3000:80 "$IMAGE"
+          docker run -d --name smoke -p 127.0.0.1:3000:3000 "$IMAGE"
           curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/actual.html" http://127.0.0.1:3000/
           cmp "$RUNNER_TEMP/actual.html" index.html
           curl -fsS http://127.0.0.1:3000/secret-status | grep -Fx '{"valid":false}'
@@ -33,7 +33,7 @@ jobs:
           for value in wrong "$sample"; do
             result=false
             if [[ $value == "$sample" ]]; then result=true; fi
-            docker run -d --name check-env -p 127.0.0.1:3000:80 \
+            docker run -d --name check-env -p 127.0.0.1:3000:3000 \
               -e HELLO_SECRET="$value" -e HELLO_SHA256="${expected%% *}" "$IMAGE"
             curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/status" http://127.0.0.1:3000/secret-status
             grep -Fx "{\"valid\":$result}" "$RUNNER_TEMP/status"
@@ -44,6 +44,13 @@ jobs:
             echo "$id $(sha256sum index.html | cut -d' ' -f1)"
             docker save "$id" | gzip
           } | sudo bash deploy/receive
+      - name: Verify video, audio and room limits
+        env:
+          APP_URL: http://localhost:3000
+        run: |
+          python3 -m pip install playwright
+          export CHROME="$(command -v google-chrome)"
+          python3 tests/call.py
       - name: Deploy over restricted SSH
         if: github.ref == 'refs/heads/main'
         shell: bash

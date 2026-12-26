@@ -1,0 +1,17 @@
+{
+  "name": "hello-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild browser.js --bundle --minify --outfile=client.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "mediasoup": "3.40.0",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "mediasoup-client": "3.29.2"
+  }
+}

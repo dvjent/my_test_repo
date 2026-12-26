@@ -2,26 +2,68 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hello, World!</title>
+<title>Hello — Video calls</title>
+<link rel="icon" href="data:,">
 <style>
-  body { margin: 0; min-height: 100svh; display: grid; place-items: center;
-         background: #10182b; color: #f6f8ff; font-family: system-ui, sans-serif }
-  h1 { font-size: clamp(2rem, 10vw, 8rem); letter-spacing: -.06em }
-  h1::after { content: ""; display: inline-block; height: .8em; width: .1em;
-              background: #5be3bc; margin-left: .14em; vertical-align: -.04em }
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:#f8f8f3;color:#202023;font:16px Arial,sans-serif;min-height:100svh;display:flex;flex-direction:column}
+header,footer,main{width:min(1160px,90%);margin:auto}header,footer,.row,button{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:30px 0;margin-top:0;border-bottom:1px solid #deded6}
+strong{font-size:31px;letter-spacing:-2px}
+small,footer{font-size:14px;color:#5d5c65}
+main{display:grid;grid-template-columns: 41fr 59fr;gap:6%;align-items:center;padding:54px 0}
+h1{font-size:clamp(46px,5.4vw,80px);line-height:1;margin:0;letter-spacing:-.075em}
+p{line-height:1.55;color:#605f67;font-size:18px;margin:20px 0 32px;max-width:360px}
+button,input{border-radius:14px;padding:0 18px;height:54px;font:inherit}
+button{cursor:pointer;justify-content:center;border:0;background:#24232a;color:white;font-weight:600;transition:transform .16s}
+button:hover{transform:translateY(-2px)}button:disabled{opacity:.6;cursor:wait}
+button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#start{background:#6448e9;width:100%;justify-content:space-between;padding:0 22px;height:60px}
+form{display:flex;gap:8px;margin-top:14px}
+input{background:white;border:1px solid #d9d8df;min-width:0;flex:1}
+#stage{position:relative;aspect-ratio:4/3;background:#24232e;border-radius:30px;overflow:hidden;color:white;isolation:isolate}
+#art,video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+#local{transform:scaleX(-1)}
+#stage.paired #local{width:24%;height:26%;inset:16px 16px auto auto;border-radius:16px;border:2px solid white;z-index:1}
+#controls{position:absolute;bottom:22px;left:0;right:0;justify-content:center}
+#controls button{background:#ffffffed;color:#181820;border-radius:50%;width:50px;height:50px;padding:0}
+#controls button.off,#controls #leave{background:#e24155;color:white}
+.off:after{content:"";position:absolute;width:26px;height:2px;background:white;transform:rotate(45deg);box-shadow:0 1px #e24155}
+#badge{position:absolute;top:20px;left:20px;font-size:13px;background:#15151da8;padding:9px 14px;border-radius:22px}
+#badge:before{content:"";display:inline-block;width:8px;height:8px;background:#bdff7e;margin-right:9px;border-radius:50%}
+#alert{color:#a82c41;font-size:15px;margin:14px 0 0}#alert:empty{display:none}
+footer{margin-bottom:0;padding:24px 0;border-top:1px solid #deded6}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:26px;max-width:530px;padding:28px 0}#stage{grid-row:1}header{padding:16px 0}p{margin:12px 0 22px;font-size:16px}#controls{bottom:12px}#controls button{height:43px;width:43px}footer{font-size:12px}}
 </style>
-<main style="text-align:center">
-  <h1 style="margin:0">Hello, World!</h1>
-  <p role="status" style="color:#5be3bc;font-size:1.25rem;margin:0"></p>
+<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><small>1:1 video calls</small></header>
+<main>
+<section>
+<h1 id="title">Hello, World!</h1>
+<p id="intro">Start a video call and share the link with a friend. No account needed.</p>
+<button id="start">Start a call <svg viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button>
+<form id="join"><input type="text" id="invite" placeholder="Paste a call link" aria-label="Call link" required><button>Join</button></form>
+<div id="alert" role="alert"></div>
+</section>
+<section id="stage">
+<svg id="art" viewBox="0 0 600 450" aria-hidden="true">
+<g fill="none" stroke="#373642" stroke-width="1.5"><circle cx="300" cy="245" r="220"/><circle cx="300" cy="245" r="280"/><circle cx="300" cy="245" r="340"/></g>
+<g fill="#fff"><path d="M464 50q2 24 24 26q-22 2-24 26q-2-24-24-26q22-2 24-26"/><path d="M92 152q2 16 17 18q-15 2-17 18q-2-16-17-18q15-2 17-18"/></g>
+<g stroke="#b29bff" stroke-width="7" stroke-linecap="round"><path d="M288 96l-6-25M311 100l12-22M264 110l-21-14"/></g>
+<g transform="rotate(-14 215 234)"><rect x="104" y="126" width="225" height="225" rx="77" fill="#af99ff"/>
+<g fill="#24232e"><ellipse cx="202" cy="213" rx="10" ry="22"/><ellipse cx="264" cy="213" rx="10" ry="22"/></g>
+<path d="M195 259Q230 317 275 259" fill="none" stroke="#24232e" stroke-width="10" stroke-linecap="round"/></g>
+<g transform="rotate(13 394 255)"><circle cx="394" cy="255" r="106" fill="#c1f584"/>
+<g fill="none" stroke="#24232e" stroke-width="10" stroke-linecap="round"><path d="M329 235q13-28 27 0M395 235q14-28 28 0M343 273q33 46 69 0"/></g></g>
+<path d="M523 306q2 18 19 20q-17 2-19 20q-2-18-19-20q17-2 19-20" fill="white"/>
+</svg>
+<video id="remote" autoplay playsinline hidden></video><video id="local" autoplay muted playsinline hidden></video>
+<div id="badge" role="status">Camera off</div>
+<div class="row" id="controls" hidden>
+<button id="mic" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
+<button id="cam" aria-label="Turn camera off"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg></button>
+<button id="leave" aria-label="Leave call"><svg viewBox="0 0 24 24"><path d="M2 12Q12 3 22 12v5h-5l-1-4q-4-2-8 0l-1 4H2Z"/></svg></button>
+</div></section>
 </main>
-<script>
-  fetch('/secret-status', {cache: 'no-store'})
-    .then(response => response.ok ? response.json() : null)
-    .then(status => {
-      if (status?.valid === true) {
-        document.querySelector('[role=status]').textContent = 'secret retrieved';
-      }
-    })
-    .catch(() => {}); // Leave the greeting alone when verification is unavailable.
-</script>
+<footer><span>Powered by mediasoup</span><span id="secret"></span></footer>
+<script defer src="/client.js"></script>
 </html>

@@ -1,4 +1,6 @@
 *
 !index.html
-!check-secret.sh
-!default.conf
+!package.json
+!package-lock.json
+!browser.js
+!server.js
