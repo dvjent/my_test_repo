@@ -33,3 +33,9 @@ Run Actions → Hello World → Run workflow on main. Check the deployment log f
 Treat repository write access as privileged. The deployment key cannot run a general shell, but it can submit Docker archives to the host Docker daemon and replace the web application. Protect main and workflow changes. The receiver is installed once. Review and reinstall it manually if changed. Revoke access with the following server command and remove the two GitHub secrets.
 
     sudo mv /var/lib/hello-deploy/.ssh/authorized_keys /var/lib/hello-deploy/.ssh/disabled
+
+## Local secret demo
+
+On the existing Ubuntu server run `bash deploy/enable-demo` from this revision, then rerun the workflow on main. The script updates the restricted receiver and creates a root-only /etc/hello-world/.env if absent. It generates a random demo value and its expected digest without printing them. For local Compose (2.24+), put .env beside compose.yaml instead.
+
+Use two unquoted lines, HELLO_SECRET and HELLO_SHA256, each followed by an equals sign and its value. The latter is the expected lowercase SHA-256 of the former without a trailing newline. A matching nonempty value at startup makes /secret-status return {"valid":true}. The page then shows “secret retrieved”. Recreate the container after changes. Docker administrators and the deployed image can access these variables. Use a dedicated test value. Keeping the digest beside the secret tests configuration consistency only and does not authenticate against an external service.

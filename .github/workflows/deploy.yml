@@ -26,7 +26,19 @@ jobs:
           docker run -d --name smoke -p 127.0.0.1:3000:80 "$IMAGE"
           curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/actual.html" http://127.0.0.1:3000/
           cmp "$RUNNER_TEMP/actual.html" index.html
+          curl -fsS http://127.0.0.1:3000/secret-status | grep -Fx '{"valid":false}'
           docker rm -f smoke
+          sample=$(openssl rand -hex 32)
+          expected=$(printf '%s' "$sample" | sha256sum)
+          for value in wrong "$sample"; do
+            result=false
+            if [[ $value == "$sample" ]]; then result=true; fi
+            docker run -d --name check-env -p 127.0.0.1:3000:80 \
+              -e HELLO_SECRET="$value" -e HELLO_SHA256="${expected%% *}" "$IMAGE"
+            curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/status" http://127.0.0.1:3000/secret-status
+            grep -Fx "{\"valid\":$result}" "$RUNNER_TEMP/status"
+            docker rm -f check-env
+          done
           id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
           {
             echo "$id $(sha256sum index.html | cut -d' ' -f1)"

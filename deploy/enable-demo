@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+sudo test -x /usr/local/sbin/hello-receive
+sudo install -d -m 700 -o root -g root /etc/hello-world
+sudo bash -eu <<'ROOT'
+umask 077
+file=/etc/hello-world/.env
+if [[ ! -e $file ]]; then
+  secret=$(openssl rand -hex 32)
+  digest=$(printf '%s' "$secret" | sha256sum)
+  printf 'HELLO_SECRET=%s\nHELLO_SHA256=%s\n' "$secret" "${digest%% *}" > "$file"
+fi
+ROOT
+sudo install -o root -g root -m 755 deploy/receive /usr/local/sbin/hello-receive
+echo "Ready for the next GitHub Actions deployment."

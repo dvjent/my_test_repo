@@ -10,5 +10,18 @@
   h1::after { content: ""; display: inline-block; height: .8em; width: .1em;
               background: #5be3bc; margin-left: .14em; vertical-align: -.04em }
 </style>
-<h1>Hello, World!</h1>
+<main style="text-align:center">
+  <h1 style="margin:0">Hello, World!</h1>
+  <p role="status" style="color:#5be3bc;font-size:1.25rem;margin:0"></p>
+</main>
+<script>
+  fetch('/secret-status', {cache: 'no-store'})
+    .then(response => response.ok ? response.json() : null)
+    .then(status => {
+      if (status?.valid === true) {
+        document.querySelector('[role=status]').textContent = 'secret retrieved';
+      }
+    })
+    .catch(() => {}); // Leave the greeting alone when verification is unavailable.
+</script>
 </html>
