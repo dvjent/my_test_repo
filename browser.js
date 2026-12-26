@@ -111,7 +111,7 @@ start.onclick=async ()=>{
     old?.recv?.close();
     $('remote').srcObject=null;
     $('remote').controls=false;
-    $('remote').hidden=next.hidden=true;
+    $('remote').hidden=next.disabled=true;
     $('stage').classList.remove('paired');
   }
   function search(){
@@ -125,7 +125,7 @@ start.onclick=async ()=>{
     pending?.reject(Error('Disconnected'));
     ws?.close();
     local?.getTracks().forEach(t=>t.stop());
-    $('local').hidden=$('controls').hidden=true;
+    $('local').hidden=$('actions').hidden=$('controls').hidden=true;
     status('Chat ended',message,'Camera off');
     start.hidden=start.disabled=false;
     start.textContent='Back to home';
@@ -199,8 +199,8 @@ start.onclick=async ()=>{
     $('local').srcObject=local;
     $('local').hidden=false;
     start.hidden=true;
-    $('controls').hidden=false;
-    $('leave').onclick=()=>finish('You stopped matching.');
+    $('actions').hidden=$('controls').hidden=false;
+    $('stop').onclick=()=>finish('You stopped matching.');
     window.addEventListener('pagehide',()=>finish('You left the chat.'),{once:true});
     for(const [id,track,on,off] of [
       ['mic',local.getAudioTracks()[0],'Mute microphone','Unmute microphone'],
@@ -222,7 +222,7 @@ start.onclick=async ()=>{
       else if(m.event==='matched'){
         clearMatch();
         status('Connecting…','We found a partner. Setting up video…','Connecting…');
-        next.hidden=false;
+        next.disabled=false;
         resetChat(true);
         const call=current={id:m.match,stream:new MediaStream()};
         call.timer=setTimeout(()=>{if(current===call) skip()},20000);

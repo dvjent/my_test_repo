@@ -20,7 +20,8 @@ with sync_playwright() as pw:
     def waiting(page):
         page.get_by_text('Searching…',exact=True).wait_for()
         assert page.eval_on_selector('#remote','v=>!v.srcObject')
-        assert page.is_hidden('#next')
+        assert page.is_visible('#next') and page.is_disabled('#next')
+        assert page.is_visible('#stop') and page.is_enabled('#stop')
         empty_chat(page)
         assert page.is_hidden('#chat')
     def expect_typing(page,active=True):
@@ -69,6 +70,12 @@ with sync_playwright() as pw:
         stage=a.locator('#stage').bounding_box()
         local=a.locator('#local').bounding_box()
         mic=a.locator('#mic').bounding_box()
+        stop=a.locator('#stop').bounding_box()
+        nxt=a.locator('#next').bounding_box()
+        assert stop['y']==nxt['y'] and stop['x']+stop['width']<nxt['x']
+        assert 0<nxt['y']-stage['y']-stage['height']<=16
+        assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
+        assert a.is_enabled('#next')
         assert 0<local['x']-stage['x']<=17
         assert 0<stage['y']+stage['height']-local['y']-local['height']<=17
         assert local['x']+local['width']<mic['x']
@@ -87,14 +94,16 @@ with sync_playwright() as pw:
     expect_typing(b)
     a.evaluate('window.original=document.querySelector("#remote").srcObject')
     a.click('#mic')
+    before=a.locator('#next').bounding_box()
     a.click('#next')
     waiting(a)
     waiting(b)
+    assert before==a.locator('#next').bounding_box()
     counts(lobby,2,2)
     assert a.evaluate("original.getTracks().every(t=>t.readyState==='ended')")
     c=visit(url)
     connected(c)
-    chosen,other=(a,b) if a.is_visible('#next') else (b,a)
+    chosen,other=(a,b) if a.is_enabled('#next') else (b,a)
     connected(chosen)
     counts(lobby,3,1)
     waiting(other)
@@ -119,14 +128,15 @@ with sync_playwright() as pw:
     a.click('#cam')
     assert not a.eval_on_selector('#local','v=>v.srcObject.getVideoTracks()[0].enabled')
     a.click('#cam')
-    chosen.click('#leave')
-    c.click('#leave')
+    chosen.click('#stop')
+    c.click('#stop')
     waiting(other)
     counts(lobby,1,1)
-    other.click('#leave')
+    other.click('#stop')
     counts(lobby,0,0)
     print('Live counts and lower-left self-view passed',flush=True)
     for page in [a,b,c]:
+        assert page.is_hidden('#actions')
         assert page.eval_on_selector('#local',"v=>v.srcObject.getTracks().every(t=>t.readyState==='ended')")
     print('Random matching, Next, previous partner exclusion, toggles and hang-up passed')
     browser.close()

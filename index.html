@@ -18,26 +18,32 @@ button{border-radius:14px;padding:0 18px;height:54px;font:inherit}
 button{cursor:pointer;justify-content:center;border:0;background:#24232a;color:white;font-weight:600;transition:transform .16s}
 button:hover{transform:translateY(-2px)}button:disabled{opacity:.6;cursor:wait}
 button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#start,#next{background:#6448e9;width:100%;justify-content:space-between;padding:0 22px;height:60px}
-.hint{display:block;line-height:1.5;margin-top:16px}#next[hidden]{display:none}#controls button{position:relative}
+#start{background:#6448e9;width:100%;justify-content:space-between;padding:0 22px;height:60px}
+.hint{display:block;line-height:1.5;margin-top:16px}#controls button{position:relative}
 #stage{position:relative;aspect-ratio:4/3;background:#24232e;border-radius:30px;overflow:hidden;color:white;isolation:isolate}
 #art,video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
 #local{transform:scaleX(-1)}
 #stage.paired #local{width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
 #controls{position:absolute;bottom:22px;left:0;right:0;justify-content:center}
 #controls button{background:#ffffffed;color:#181820;border-radius:50%;width:50px;height:50px;padding:0}
-#controls button.off,#controls #leave{background:#e24155;color:white}
+#controls button.off{background:#e24155;color:white}
 .off:after{content:"";position:absolute;width:26px;height:2px;background:white;transform:rotate(45deg);box-shadow:0 1px #e24155}
 #badge{position:absolute;top:20px;left:20px;font-size:13px;background:#15151da8;padding:9px 14px;border-radius:22px}
 #badge:before{content:"";display:inline-block;width:8px;height:8px;background:#bdff7e;margin-right:9px;border-radius:50%}
 #alert{color:#a82c41;font-size:15px;margin:14px 0 0}#alert:empty{display:none}
 footer{margin-bottom:0;padding:24px 0;border-top:1px solid #deded6}
-@media(max-width:800px){main{grid-template-columns:1fr;gap:26px;max-width:530px;padding:28px 0}#stage{grid-row:1}header{padding:16px 0}p{margin:12px 0 22px;font-size:16px}#controls{bottom:12px}#controls button{height:43px;width:43px}footer{font-size:12px}}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:26px;max-width:530px;padding:28px 0}#video-panel{grid-row:1}header{padding:16px 0}p{margin:12px 0 22px;font-size:16px}#controls{bottom:12px}#controls button{height:43px;width:43px}footer{font-size:12px}}
 main>section{min-width:0}
-#panel.chatting{display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px}
+#panel.chatting{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:14px}
 .chatting #title{font-size:clamp(26px,3vw,40px);letter-spacing:-.05em}
 .chatting #intro,.chatting .hint{display:none}
-.chatting #next{height:44px;padding:0 16px;gap:10px}
+main:has(#actions:not([hidden])){align-items:start;margin-top:0}
+#actions{justify-content:flex-end;margin-top:14px;gap:12px}
+#actions button{width:min(124px,46%);height:48px}
+#stop{background:#cd3047}
+#next{background:#6448e9}
+#next:disabled{cursor:default;background:#e6e2f8;color:#696382;opacity:1;transform:none}
+#actions button:focus-visible{outline:3px solid #24232e;outline-offset:3px}
 #chat{grid-column:1/-1;border-radius:20px;border:1px solid #dedde6;background:white;overflow:hidden}
 #messages{height:clamp(190px,25vw,340px);overflow-y:auto;padding:16px;overscroll-behavior:contain}
 #messages:empty:before{content:"Send a message to your partner.";display:grid;place-items:center;height:100%;font-size:15px;color:#676572}
@@ -51,7 +57,7 @@ main>section{min-width:0}
 #compose button:disabled{cursor:default;background:#ebe9f8;color:#6448e9;opacity:1}
 #chat-note{grid-column:1/-1;text-align:center}
 #alert{grid-column:1/-1}
-@media(max-width:800px){main:has(.chatting){gap:14px;padding:14px 0}#messages{height:clamp(140px,24svh,260px)}}
+@media(max-width:800px){main:has(#actions:not([hidden])){gap:14px;padding:14px 0}#messages{height:clamp(140px,24svh,260px)}}
 #presence{display:flex;gap:14px;align-items:center;font-size:15px;color:#54535f;font-variant-numeric:tabular-nums}
 #presence b{color:#24232e}
 #presence span+span{border-left:1px solid #d6d5dc;padding-left:14px}
@@ -78,7 +84,6 @@ main>section{min-width:0}
 <h1 id="title">Hello, World!</h1>
 <p id="intro">Meet someone at random on live video and text chat. When either of you moves on, you’ll both look for another partner.</p>
 <button id="start">Start video chat <svg viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button>
-<button id="next" hidden>Next <svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
 <div id="chat" hidden>
   <div id="messages" role="log" aria-label="Messages" aria-live="polite" tabindex="0"></div>
   <div id="typing" role="status" aria-live="polite"></div>
@@ -88,10 +93,11 @@ main>section{min-width:0}
   </form>
 </div>
 <small id="chat-note" hidden>Messages clear when either of you leaves or taps Next.</small>
-<small class="hint">You’ll be on camera with strangers. Keep personal details private. Use the red button to stop matching and turn off your camera and mic.</small>
+<small class="hint">You’ll be on camera with strangers. Keep personal details private. Use Stop to stop matching and turn off your camera and mic.</small>
 <div id="alert" role="alert"></div>
 </section>
-<section id="stage">
+<section id="video-panel">
+<div id="stage">
 <svg id="art" viewBox="0 0 600 450" aria-hidden="true">
 <g fill="none" stroke="#373642" stroke-width="1.5"><circle cx="300" cy="245" r="220"/><circle cx="300" cy="245" r="280"/><circle cx="300" cy="245" r="340"/></g>
 <g fill="#fff"><path d="M464 50q2 24 24 26q-22 2-24 26q-2-24-24-26q22-2 24-26"/><path d="M92 152q2 16 17 18q-15 2-17 18q-2-16-17-18q15-2 17-18"/></g>
@@ -108,8 +114,13 @@ main>section{min-width:0}
 <div class="row" id="controls" hidden>
 <button id="mic" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
 <button id="cam" aria-label="Turn camera off"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg></button>
-<button id="leave" aria-label="Leave call"><svg viewBox="0 0 24 24"><path d="M2 12Q12 3 22 12v5h-5l-1-4q-4-2-8 0l-1 4H2Z"/></svg></button>
-</div></section>
+</div>
+</div>
+<div class="row" id="actions" role="group" aria-label="Match controls" hidden>
+  <button id="stop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg> Stop</button>
+  <button id="next" disabled>Next <svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
+</div>
+</section>
 </main>
 <footer><span>Powered by mediasoup</span><span id="secret"></span></footer>
 <script defer src="/client.js"></script>
