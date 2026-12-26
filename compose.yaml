@@ -1,0 +1,12 @@
+name: hello-world-web
+services:
+  web:
+    image: hello-world-web:${TAG:-local}
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--noproxy", "*", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 5

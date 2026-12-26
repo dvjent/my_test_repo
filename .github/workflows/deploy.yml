@@ -1,0 +1,43 @@
+name: Hello World
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: hello-world-web
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      IMAGE: hello-world-web:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test
+        shell: bash
+        run: |
+          docker build -t "$IMAGE" .
+          docker run -d --name smoke -p 127.0.0.1:3000:80 "$IMAGE"
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3000/ | cmp - index.html
+      - name: Deploy over SSH
+        if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != '' && vars.HELLO_WORLD_DEPLOY == 'true'
+        shell: bash
+        env:
+          HOST: ${{ vars.DEPLOY_HOST }}
+          USERNAME: ${{ vars.DEPLOY_USER }}
+          PRIVATE_KEY: ${{ secrets.DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$PRIVATE_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          remote=(ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$USERNAME@$HOST")
+          docker save "$IMAGE" | gzip | "${remote[@]}" docker load
+          "${remote[@]}" "TAG=$GITHUB_SHA docker compose -f - up -d --wait" < compose.yaml
