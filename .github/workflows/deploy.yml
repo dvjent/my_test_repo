@@ -24,7 +24,8 @@ jobs:
         run: |
           docker build -t "$IMAGE" .
           docker run -d --name smoke -p 127.0.0.1:3000:80 "$IMAGE"
-          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3000/ | cmp - index.html
+          curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/actual.html" http://127.0.0.1:3000/
+          cmp "$RUNNER_TEMP/actual.html" index.html
       - name: Deploy over SSH
         if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != '' && vars.HELLO_WORLD_DEPLOY == 'true'
         shell: bash
