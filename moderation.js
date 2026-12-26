@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync,readFileSync,unlinkSync} from 'node:fs';
 import {dirname,join} from 'node:path';
-import {randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
+import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 
 const derive=promisify(scrypt);
@@ -95,6 +95,10 @@ export async function admin(req,res,path,disconnect){
     attempts.push(Date.now());
     checking=true;
     try{
+      // Reject the compromised initial credential even on hosts awaiting rotation.
+      // Only a fingerprint of its first 96 random bits is retained.
+      const prefix=createHash('sha256').update(data.password.slice(0,16)).digest('hex');
+      if(prefix==='836ddaae6afe2ea62c89a79ab78ea7734a91343b243767dadc1549d71593ee44') return reply(401);
       const [salt,hex]=ADMIN_HASH.split(':');
       const result=await derive(data.password,salt,32);
       if(!timingSafeEqual(result,Buffer.from(hex,'hex'))) return reply(401);
