@@ -78,6 +78,25 @@ header{margin-bottom:0}
   header strong{font-size:25px}
   header strong svg{width:30px}
 }
+#safety{position:absolute;right:14px;top:14px;height:44px;padding:0 13px;gap:6px;font-size:14px;background:#171621e6;border:1px solid #ffffff52;border-radius:24px}
+#safety svg{width:18px}
+#notice{position:absolute;top:68px;left:50%;transform:translateX(-50%);background:#171621ed;padding:10px 16px;border-radius:18px;font-size:14px;white-space:nowrap}
+#notice:empty{display:none}
+#review{width:min(390px,94%);padding:22px;border:none;border-radius:22px;color:#24232e}
+#review::backdrop{background:#161427a8}
+#review h2{margin:0 0 18px;font-size:23px}
+#review label{display:block;font-weight:600;font-size:14px}
+#review select{display:block;width:100%;height:46px;padding:0 10px;margin:6px 0 16px;background:white;color:inherit;border:1px solid #cbc9dc;border-radius:10px;font:400 16px Arial}
+#review input{width:18px;height:18px;vertical-align:middle;accent-color:#6448e9;margin:0 6px 0 0}
+#review small{display:block;margin:10px 0 18px;line-height:1.45}
+#review button{height:46px;padding:0 12px;font-size:15px}
+#cancel{background:#efedf7;color:#423b5c}
+#submit-review{background:#6448e9;flex:1}
+#review-error{color:#a82c41;font-size:14px;margin-bottom:12px}
+@container (max-width:350px){
+  #badge{left:9px;top:15px;padding:9px;font-size:12px}
+  #safety{right:8px;top:9px;font-size:12px;padding:0 9px}
+}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -114,6 +133,8 @@ header{margin-bottom:0}
 </svg>
 <video id="remote" autoplay playsinline hidden></video><video id="local" autoplay muted playsinline hidden></video>
 <div id="badge" role="status">Camera off</div>
+<button id="safety" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z M12 7v5m0 4v.1"/></svg>Report / Block</button>
+<div id="notice" role="status"></div>
 <div class="row" id="controls" hidden>
 <button id="mic" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
 <button id="cam" aria-label="Turn camera off"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg></button>
@@ -125,6 +146,26 @@ header{margin-bottom:0}
 </div>
 </section>
 </main>
+<dialog id="review" aria-labelledby="review-title">
+  <h2 id="review-title">Report or block</h2>
+  <label>Who is this about?
+    <select id="who"></select>
+  </label>
+  <label>Report reason
+    <select id="reason">
+      <option value="">No report</option>
+      <option value="harassment">Harassment or threats</option>
+      <option value="sexual">Sexual content</option>
+      <option value="underage">Suspected minor</option>
+      <option value="spam">Spam or scam</option>
+      <option value="other">Other violation</option>
+    </select>
+  </label>
+  <label><input id="block" type="checkbox" checked>Block this partner</label>
+  <small>Blocking ends a current match. It lasts up to 24 hours on these browsers and resets if cookies are cleared or the server restarts. Reports include no messages, video or audio.</small>
+  <div id="review-error" role="alert"></div>
+  <div class="row"><button id="cancel">Cancel</button><button id="submit-review">Block</button></div>
+</dialog>
 <footer><span>Powered by mediasoup</span><span id="secret"></span></footer>
 <script defer src="/client.js"></script>
 </html>

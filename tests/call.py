@@ -85,6 +85,12 @@ with sync_playwright() as pw:
         assert 0<nxt['y']-stage['y']-stage['height']<=16
         assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
         assert a.is_enabled('#next')
+        badge=a.locator('#badge').bounding_box()
+        assert badge['x']+badge['width']<a.locator('#safety').bounding_box()['x']
+        a.click('#safety')
+        assert a.eval_on_selector('#review','d=>d.scrollWidth<=d.clientWidth')
+        assert a.inner_text('#who')=='Current partner'
+        a.click('#cancel')
         assert 0<local['x']-stage['x']<=17
         assert 0<stage['y']+stage['height']-local['y']-local['height']<=17
         assert local['x']+local['width']<mic['x']
@@ -110,6 +116,13 @@ with sync_playwright() as pw:
     assert before==a.locator('#next').bounding_box()
     counts(lobby,2,2)
     assert a.evaluate("original.getTracks().every(t=>t.readyState==='ended')")
+    a.click('#safety')
+    assert a.inner_text('#who')=='Previous partner'
+    a.uncheck('#block')
+    assert a.is_disabled('#submit-review')
+    a.select_option('#reason','spam')
+    a.click('#submit-review')
+    a.get_by_text('Report sent',exact=True).wait_for()
     c=visit(url)
     connected(c)
     chosen,other=(a,b) if a.is_enabled('#next') else (b,a)
@@ -129,6 +142,12 @@ with sync_playwright() as pw:
     waiting(chosen)
     empty_chat(other)
     empty_chat(c)
+    c.set_viewport_size({'width':320,'height':740})
+    c.click('#safety')
+    c.select_option('#who',label='Previous partner')
+    c.select_option('#reason','harassment')
+    c.click('#submit-review')
+    c.get_by_text('Report sent · Partner blocked',exact=True).wait_for()
     message(other,c,'New partner')
     print('Typing, idle expiry, send and Next reset passed',flush=True)
     print('Two-way text, escaping, draft cleanup and immediate rematch isolation passed', flush=True)
@@ -174,4 +193,25 @@ with sync_playwright() as pw:
     other.click('#stop')
     counts(lobby,0,0)
     print('In-place desktop and mobile restarts passed')
+    for p in [c,other]:
+        p.click('#stop')
+    connected(other)
+    other.click('#safety')
+    other.select_option('#reason','sexual')
+    other.click('#submit-review')
+    other.get_by_text('Report sent · Partner blocked',exact=True).wait_for()
+    waiting(c)
+    waiting(other)
+    for p in [c,other]: p.click('#stop')
+    counts(lobby,0,0)
+    c.click('#stop')
+    waiting(c)
+    for blocked in [chosen,other]:
+        blocked.click('#stop')
+        counts(lobby,2,2)
+        waiting(blocked)
+        waiting(c)
+        blocked.click('#stop')
+        counts(lobby,1,1)
+    print('Current and previous partner reports and blocks across restarts passed')
     browser.close()

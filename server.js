@@ -1,6 +1,6 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
-import {createHash, randomInt} from 'node:crypto';
+import {createHash, randomInt, randomUUID} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {createWorker} from 'mediasoup';
 
@@ -36,6 +36,16 @@ function broadcast(data=snapshot()){
   }
 }
 setInterval(()=>broadcast(': keepalive\n\n'),20000).unref();
+// Keep anonymous browser identity across Stop/Start. Never expose it to partners.
+function browserId(req){
+  return req.headers.cookie?.match(/(?:^|; *)chat_id=([a-f0-9-]{36})(?:;|$)/)?.[1];
+}
+const blocks=new Map();
+const pairKey=(a,b)=>[a,b].sort().join(':');
+setInterval(()=>{
+  for(const [pair,until] of blocks) if(until<=Date.now()) blocks.delete(pair);
+},60000).unref();
+
 const server = createServer((req,res) => {
   if(req.method==='GET' && req.url==='/presence'){
     res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform',
@@ -47,6 +57,10 @@ const server = createServer((req,res) => {
   }
   const file = files.get(req.url.split('?')[0]);
   if(!file) return res.writeHead(404).end();
+  if(req.url.split('?')[0]==='/' && !browserId(req)){
+    const secure=env.ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https' ? '; Secure' : '';
+    res.setHeader('Set-Cookie',`chat_id=${randomUUID()}; Path=/; HttpOnly; SameSite=Strict; Max-Age=172800${secure}`);
+  }
   res.writeHead(200,{'Content-Type':file[0]+'; charset=utf-8','Cache-Control':'no-store',
     'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
     'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'"});
@@ -60,7 +74,8 @@ let serial = 0;
 function enqueue(peer) {
   if (peer.ws.readyState !== 1) return;
   const options = [...waiting].filter(p =>
-    p.ws.readyState === 1 && p.last !== peer.id && peer.last !== p.id);
+    p.ws.readyState === 1 && !blocks.has(pairKey(peer.user,p.user)) &&
+    p.last !== peer.id && peer.last !== p.id);
   if (!options.length) {
     waiting.add(peer);
     peer.send({event:'waiting'});
@@ -71,6 +86,7 @@ function enqueue(peer) {
   const match = {id: ++serial, peers:[peer,other]};
   for (const member of match.peers) {
     member.match = match;
+    member.target = {id:match.id,user:match.peers.find(p=>p!==member).user};
     member.send({event:'matched',match:match.id});
   }
 }
@@ -81,6 +97,8 @@ function separate(peer, skip) {
   if (!match) return;
   const other = match.peers.find(p=>p!==peer);
   for (const member of match.peers) {
+    member.previous = member.target;
+    member.target = null;
     member.match = null;
     member.lastTyping = 0;
     member.last = member === peer ? other.id : peer.id;
@@ -96,13 +114,14 @@ function separate(peer, skip) {
 const sockets = new WebSocketServer({server,path:'/random',maxPayload:65536,verifyClient:({origin,req})=>
   origin==='https://'+req.headers.host || origin==='http://'+req.headers.host});
 function requireState(ok){ if(!ok) throw Error('Invalid call state'); }
-sockets.on('connection', ws => {
+sockets.on('connection', (ws,req) => {
+  const user=createHash('sha256').update(browserId(req) || randomUUID()).digest('hex');
   if(sockets.clients.size>12) return ws.close(1013);
   let chatWindow=0, chatCount=0;
   let joined=false, alive=true, busy=false;
   const transports=new Map(), producers=new Map(), consumers=new Map();
   const send = msg => {if(ws.readyState===1) ws.send(JSON.stringify(msg))};
-  const peer={id:++serial,lastTyping:0,ws,send,transports,producers,consumers};
+  const peer={user,id:++serial,lastTyping:0,ws,send,transports,producers,consumers};
   const timeout=setTimeout(()=>ws.terminate(),30000);
   ws.on('error',()=>ws.terminate());
   ws.on('pong',()=>alive=true);
@@ -126,6 +145,28 @@ sockets.on('connection', ws => {
       enqueue(peer);
       broadcast();
       return router.rtpCapabilities;
+    }
+    if(op==='safety'){
+      // Resolve only this socket's own matches, even if a rematch raced the dialog.
+      const target=[peer.target,peer.previous].find(t=>t && t.id===id);
+      requireState(joined && target && typeof d.block==='boolean');
+      requireState(d.reason===null || ['harassment','sexual','underage','spam','other'].includes(d.reason));
+      requireState(d.block || d.reason);
+      const key=pairKey(user,target.user);
+      if(d.block){
+        requireState(blocks.size<10000 || blocks.has(key));
+        blocks.set(key,Date.now()+86400000);
+      }
+      if(d.reason && !target.reported){
+        console.log(JSON.stringify({event:'partner-report',time:new Date().toISOString(),
+          match:id,reporter:user,subject:target.user,reason:d.reason,blocked:d.block}));
+        target.reported=true;
+      }
+      if(d.block && peer.target===target){
+        separate(peer,true);
+        broadcast();
+      }
+      return {ok:true};
     }
     const match=peer.match;
     if(!match || id!==match.id) return;

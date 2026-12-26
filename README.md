@@ -56,3 +56,15 @@ Treat repository write access as privileged. The deployment key cannot run a gen
 On the existing Ubuntu server run `bash deploy/enable-demo` from this revision, then rerun the workflow on main. The script updates the restricted receiver and creates a root-only /etc/hello-world/.env if absent. It generates a random demo value and its expected digest without printing them. For local Compose (2.24+), put .env beside compose.yaml instead.
 
 Use two unquoted lines, HELLO_SECRET and HELLO_SHA256, each followed by an equals sign and its value. The latter is the expected lowercase SHA-256 of the former without a trailing newline. A matching nonempty value at startup makes /secret-status return {"valid":true}. The page then shows “secret retrieved”. Recreate the container after changes. Docker administrators and the deployed image can access these variables. Use a dedicated test value. Keeping the digest beside the secret tests configuration consistency only and does not authenticate against an external service.
+
+## Reports and blocks
+
+Use Report / Block during a match or after Next. The previous match stays available until another match ends or the socket closes. A report alone leaves the call running. Blocking the current partner requeues both users. The server validates match ownership and logs at most one report per side per match. There is no automated ban.
+
+Review reports on the deployment host with
+
+    sudo docker logs hello-world-deploy 2>&1 | grep '"event":"partner-report"'
+
+Reports contain a timestamp, match number, pseudonymous browser hashes, reason and block selection. No chat or media is included. Restrict access to these records. Logs rotate and are deleted when deployment replaces the container. Export before deploying if needed for review.
+
+Blocks are symmetric and stored in server memory for up to 24 hours, with expiry checked every minute. An HttpOnly cookie identifies the browser for two days. Stop and Start preserve blocks while that cookie remains. A server restart, deployment, cookie expiry, clearing cookies or using a different browser can bypass the block. Without cookies, protection lasts only for the socket.

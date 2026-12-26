@@ -109,9 +109,55 @@ async function begin(){
       if(call===current) updateSend();
     }
   };
+  let previous, noticeTimer;
+  const review=$('review'), who=$('who'), reason=$('reason'), block=$('block'), submit=$('submit-review');
+  function updateAction(){
+    submit.disabled=!reason.value && !block.checked;
+    submit.textContent=reason.value ? (block.checked?'Report & block':'Report') : 'Block';
+  }
+  reason.onchange=block.onchange=updateAction;
+  $('cancel').onclick=()=>review.close();
+  $('safety').onclick=()=>{
+    // Freeze the IDs in the options. Never retarget a form while it is open.
+    who.replaceChildren();
+    if(current) who.add(new Option('Current partner',current.id));
+    if(previous) who.add(new Option('Previous partner',previous));
+    reason.value='';
+    block.checked=true;
+    $('review-error').textContent='';
+    updateAction();
+    review.showModal();
+  };
+  submit.onclick=async()=>{
+    const id=Number(who.value);
+    const data={reason:reason.value || null,block:block.checked};
+    submit.disabled=who.disabled=reason.disabled=block.disabled=true;
+    try{
+      const result=await rpc('safety',data,null,id);
+      if(!result?.ok) throw Error();
+      if(ended) return;
+      review.close();
+      clearTimeout(noticeTimer);
+      $('notice').textContent=data.reason ? (data.block?'Report sent · Partner blocked':'Report sent') : 'Partner blocked';
+      noticeTimer=setTimeout(()=>$('notice').textContent='',3500);
+    }catch{
+      if(!ended) $('review-error').textContent='Could not submit. Close and check which partners are still available.';
+    }finally{
+      who.disabled=reason.disabled=block.disabled=false;
+      updateAction();
+    }
+  };
   function clearMatch(){
     resetChat(false);
     const old=current;
+    if(old){
+      previous=old.id;
+      if(review.open){
+        for(const option of who.options){
+          option.text=Number(option.value)===previous?'Previous partner':'Partner no longer available';
+        }
+      }
+    }
     current=null;
     clearTimeout(old?.timer);
     old?.send?.close();
@@ -129,6 +175,10 @@ async function begin(){
   function finish(message){
     if(ended) return;
     ended=true;
+    review.close();
+    clearTimeout(noticeTimer);
+    $('notice').textContent='';
+    $('safety').hidden=true;
     window.removeEventListener('pagehide',onHide);
     clearMatch();
     pending?.reject(Error('Disconnected'));
@@ -231,6 +281,7 @@ async function begin(){
       else if(m.event==='matched'){
         clearMatch();
         status('Connecting…','We found a partner. Setting up video…','Connecting…');
+        $('safety').hidden=false;
         next.disabled=false;
         resetChat(true);
         const call=current={id:m.match,stream:new MediaStream()};
