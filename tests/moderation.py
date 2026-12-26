@@ -1,7 +1,7 @@
 """Exercise the admin UI and restart with the same SQLite database."""
 import hashlib, os, secrets, subprocess, tempfile, time, urllib.request, json
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 url='http://localhost:3389'
 password=secrets.token_hex(20)
 salt=secrets.token_hex(16)
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.wait_for_selector('#empty')
         chat(a)
         chat(b)
-        a.wait_for_function("document.querySelector('#waiting').textContent==='2'",timeout=15000)
+        expect(a.locator("#waiting")).to_have_text("2",timeout=15000)
         admin.select_option('#filter','all')
         admin.wait_for_selector('article:nth-child(2)')
         print('Login, review, import, live disconnect, persistent ban, unban and persistent block passed')
