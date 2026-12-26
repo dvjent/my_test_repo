@@ -1,11 +1,14 @@
-FROM node:24-bookworm-slim AS build
+FROM node:24-trixie-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# Match the Ubuntu x64 kernel 6 target independently of the CI runner kernel.
+RUN npm ci --ignore-scripts --no-audit --no-fund
+ADD --checksum=sha256:1f172ba7777fb1ddd9664e627362a2f0761c09bb2892b2394d62189455892469 https://github.com/versatica/mediasoup/releases/download/3.40.0/mediasoup-worker-3.40.0-linux-x64-kernel6.tgz /tmp/worker.tgz
+RUN mkdir -p node_modules/mediasoup/worker/out/Release && tar xzf /tmp/worker.tgz -C node_modules/mediasoup/worker/out/Release
 COPY browser.js ./
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
-FROM node:24-bookworm-slim
+FROM node:24-trixie-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/client.js ./

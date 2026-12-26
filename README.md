@@ -1,23 +1,34 @@
-# my_test_repo
-my_test_repo
+# Hello Video
 
-## Hello, World!
+Two people can share camera and microphone tracks using one Node server, WebSocket signaling and a mediasoup worker. Anyone with the invite can join until both places are taken. The random room token is in the URL fragment. Calls are forwarded through the server. There is no recording, account system or TURN relay.
 
-Nginx serves index.html. Each push to main builds a Docker image tagged with the commit SHA and checks the HTTP response against the original file. Deployment starts when both GitHub Actions secrets below are set.
+## Try it locally
 
-## Run locally
+Use Node 24 on Linux x64 with ports 3000 and 40000 free. Run the following in this checkout.
 
-From the repository root, with Docker and Compose v2 installed, run
+    npm ci
+    npm run build
+    npm start
 
-    docker build -t hello-world-web:local .
-    docker compose up -d --wait
-    curl -fsS http://localhost:3000/
+Alternatively use Docker Compose 2.24+ with `docker compose up --build`. Visit http://localhost:3000, select Start a call and grant permissions. Copy the invite and open it in a second browser profile on the same machine. Use headphones. Leaving ends the session for both peers.
 
-Open http://localhost:3000/ in your browser. Run `docker compose down` to stop it.
+For the automated test, install Python Playwright and Chromium. With the app running, run `APP_URL=http://localhost:3000 python3 tests/call.py`. Set CHROME to the browser binary if needed. The test uses synthetic devices and checks incoming video, audio samples, capacity, controls and teardown.
 
-## Deploy to Ubuntu 24.04 x86-64
+## Upgrade an existing Hello World host
 
-The server must accept SSH on port 22 from GitHub Actions. Review deploy/setup and deploy/receive first. The setup installs Docker if missing, enables it, creates a dedicated account with a forced SSH command, and prints a one-time key. Use a private terminal with session logging off. The deployment publishes plain HTTP on all IPv4 interfaces on port 3000. Restrict that port at the provider firewall if needed.
+Keep main on the previous release until the server is ready. A manual workflow on a feature branch tests the image without deploying. The main branch deploys after CI succeeds. Deploying interrupts calls.
+
+1. Prepare a dedicated DNS hostname pointing to the server and a valid HTTPS certificate. Keep other virtual hosts intact. Use deploy/video-nginx.conf.example in the new TLS server block. Test with sudo nginx -t before reloading. Browsers cannot use the camera on a plain HTTP public IP.
+2. Check that port 40000 is free on the server. Permit inbound UDP and TCP 40000 at the provider and host firewalls. Map the same ports through NAT if present. Media goes directly to the server, outside the HTTP proxy. Some restrictive networks may require TURN.
+3. With sudoedit add ANNOUNCED_ADDRESS set to the public IPv4 address in /etc/hello-world/.env. Keep the existing demo variables if desired. The default 127.0.0.1 only works locally.
+4. Save the old /usr/local/sbin/hello-receive for rollback. From a reviewed checkout of this revision install the updated receiver with `sudo install -o root -g root -m 755 deploy/receive /usr/local/sbin/hello-receive`. Preserve the existing SSH account and GitHub secrets. Do not repeat the initial setup.
+5. Promote the tested revision to main, verify HTTPS and test a call from two different networks. The web port now binds only to 127.0.0.1:3000. Docker publishes port 40000 for media. The receiver rolls back failed HTTP checks. For a manual rollback to the original static app restore the old receiver before redeploying the prior Git revision.
+
+This demo permits anonymous room creation. Before sharing widely add authentication and rate limits, monitor host capacity and plan for TURN. A single worker and the small server budget are intended for light testing.
+
+## Fresh Ubuntu server only
+
+The server must accept SSH on port 22 from GitHub Actions. Review deploy/setup and deploy/receive first. The setup installs Docker if missing, enables it, creates a dedicated account with a forced SSH command, and prints a one-time key. Use a private terminal with session logging off. Complete the HTTPS and media configuration above before deploying.
 
 Run from the repository root in your server terminal with your server's public IPv4 address as the argument.
 
