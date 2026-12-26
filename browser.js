@@ -273,7 +273,7 @@ async function begin(){
       };
     }
     ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/random');
-    ws.onclose=failed;
+    ws.onclose=e=>e.code===4003?finish('This browser has been banned from matching.'):failed();
     ws.onmessage=({data})=>{
       if(ended) return;
       const m=JSON.parse(data);

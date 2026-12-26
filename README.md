@@ -30,7 +30,7 @@ On the existing Ubuntu server, `bash deploy/enable-video DOMAIN PUBLIC_IPV4` aut
 4. Save the old /usr/local/sbin/hello-receive for rollback. From a reviewed checkout of this revision install the updated receiver with `sudo install -o root -g root -m 755 deploy/receive /usr/local/sbin/hello-receive`. Preserve the existing SSH account and GitHub secrets. Do not repeat the initial setup.
 5. Promote the tested revision to main, verify HTTPS and test a call from two different networks. The web port now binds only to 127.0.0.1:3000. Docker publishes port 40000 for media. The receiver rolls back failed HTTP checks. For a manual rollback to the original static app restore the old receiver before redeploying the prior Git revision.
 
-This demo permits anonymous random video chat. Before sharing widely add moderation, reporting, blocking, access controls and rate limits, monitor host capacity and plan for TURN. A single worker and the small server budget are intended for light testing.
+This demo permits anonymous random video chat. Before sharing widely review access controls and rate limits, monitor host capacity and plan for TURN. A single worker and the small server budget are intended for light testing.
 
 ## Fresh Ubuntu server only
 
@@ -61,10 +61,12 @@ Use two unquoted lines, HELLO_SECRET and HELLO_SHA256, each followed by an equal
 
 Use Report / Block during a match or after Next. The previous match stays available until another match ends or the socket closes. A report alone leaves the call running. Blocking the current partner requeues both users. The server validates match ownership and logs at most one report per side per match. There is no automated ban.
 
-Review reports on the deployment host with
+## Persistent moderation and dashboard
 
-    sudo docker logs hello-world-deploy 2>&1 | grep '"event":"partner-report"'
+Before the first production deployment, run `bash deploy/enable-moderation` in the checkout on the Ubuntu host after video setup. Save the generated password privately. This updates the restricted receiver and stores a salted scrypt hash in /etc/hello-world/.env. Rerun and redeploy to rotate the password. Production requires both a configured hash and writable database. Local development without ADMIN_HASH disables admin APIs.
 
-Reports contain a timestamp, match number, pseudonymous browser hashes, reason and block selection. No chat or media is included. Restrict access to these records. Logs rotate and are deleted when deployment replaces the container. Export before deploying if needed for review.
+Open /admin over HTTPS. Needs review lists pending reports. Mark reviewed archives a report under All reports. Ban browser disconnects that browser and rejects matching until Lift ban is selected in Banned browsers. Bans apply to the reported browser across its reports. There are no accounts. Clearing cookies or changing browsers can bypass restrictions. A browser cookie is refreshed for one year. Admin sessions expire after one hour or on restart.
 
-Blocks are symmetric and stored in server memory for up to 24 hours, with expiry checked every minute. An HttpOnly cookie identifies the browser for two days. Stop and Start preserve blocks while that cookie remains. A server restart, deployment, cookie expiry, clearing cookies or using a different browser can bypass the block. Without cookies, protection lasts only for the socket.
+SQLite stores reports, review state, 24-hour mutual blocks and bans at /var/lib/hello-moderation/moderation.sqlite on the host. Compose uses the moderation volume. Back up the database using SQLite's online backup API. Reports and bans persist until removed. Reports include time, reason, pseudonymous browser hashes and the block selection, without chat or media. During migration, retained legacy report logs are imported, including still-active reported blocks. Old standalone in-memory blocks cannot be recovered.
+
+Run `python3 tests/moderation.py` after npm run build with Chromium and Playwright installed. It uses a temporary database and random test credentials.

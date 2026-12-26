@@ -4,3 +4,6 @@
 !package-lock.json
 !browser.js
 !server.js
+!moderation.js
+!admin.html
+!admin.js

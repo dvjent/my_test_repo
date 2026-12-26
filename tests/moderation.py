@@ -1,0 +1,81 @@
+"""Exercise the admin UI and restart with the same SQLite database."""
+import hashlib, os, secrets, subprocess, tempfile, time, urllib.request, json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+url='http://localhost:3389'
+password=secrets.token_hex(20)
+salt=secrets.token_hex(16)
+digest=hashlib.scrypt(password.encode(),salt=salt.encode(),n=16384,r=8,p=1,dklen=32).hex()
+def start():
+    proc=subprocess.Popen(['node','server.js'],env=dict(os.environ,PORT='3389',MEDIA_PORT='40389',
+      ADMIN_HASH=salt+':'+digest,MODERATION_DB=directory+'/test.sqlite',ANNOUNCED_ADDRESS=''))
+    for _ in range(60):
+        try:
+            urllib.request.urlopen(url,timeout=1).close()
+            return proc
+        except OSError: time.sleep(.1)
+    proc.kill()
+    raise RuntimeError('Startup failed')
+def stop():
+    proc.kill()
+    proc.wait(timeout=15)
+def login():
+    admin.goto(url+'/admin')
+    admin.fill('#password',password)
+    admin.click('#login button')
+    admin.wait_for_selector('#dashboard')
+def chat(page):
+    page.goto(url)
+    page.click('#stop')
+with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
+    Path(directory,'legacy.jsonl').write_text(json.dumps(dict(event='partner-report',reporter='a'*64,
+        subject='b'*64,reason='spam',time='2024-01-01T00:00:00.000Z',blocked=True)))
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
+        args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+    admin=browser.new_page(viewport={'width':320,'height':740})
+    admin.set_default_timeout(15000)
+    admin.on('dialog',lambda d:d.accept())
+    a,b=browser.new_page(),browser.new_page()
+    proc=start()
+    try:
+        admin.goto(url+'/admin')
+        assert admin.evaluate("""async()=> (await fetch('/admin/api/ban',{method:'POST',
+           headers:{'Content-Type':'application/json'},body:'{"id":1}'})).status""")==401
+        admin.fill('#password','wrong')
+        admin.click('#login button')
+        admin.get_by_text('Incorrect password.').wait_for()
+        login()
+        admin.get_by_text('Spam or scam').wait_for()
+        admin.click('text=Mark reviewed')
+        admin.wait_for_selector('#empty')
+        chat(a)
+        chat(b)
+        a.click('#safety')
+        a.select_option('#reason','harassment')
+        a.click('#submit-review')
+        a.get_by_text('Report sent · Partner blocked',exact=True).wait_for()
+        admin.click('#refresh')
+        admin.get_by_text('Harassment or threats').wait_for()
+        assert admin.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        admin.click('text=Ban browser')
+        b.get_by_text('This browser has been banned from matching.').wait_for(timeout=15000)
+        admin.click('#logout')
+        admin.wait_for_selector('#login')
+        stop()
+        proc=start()
+        login()
+        admin.select_option('#filter','banned')
+        admin.get_by_text('Harassment or threats').wait_for()
+        chat(b)
+        b.get_by_text('This browser has been banned from matching.').wait_for(timeout=15000)
+        admin.click('text=Lift ban')
+        admin.wait_for_selector('#empty')
+        chat(a)
+        chat(b)
+        a.wait_for_function("document.querySelector('#waiting').textContent==='2'",timeout=15000)
+        admin.select_option('#filter','all')
+        admin.wait_for_selector('article:nth-child(2)')
+        print('Login, review, import, live disconnect, persistent ban, unban and persistent block passed')
+    finally:
+        stop()
+        browser.close()

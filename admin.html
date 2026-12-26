@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moderation · Hello</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f7f2;color:#23222d;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:920px;margin:auto;padding:0 5% 60px}
+header,nav,article,.actions,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{height:84px;border-bottom:1px solid #deded7}header b{font-size:23px;letter-spacing:-1px}b span{color:#6546dc}
+h1{font-size:clamp(28px,5vw,40px);letter-spacing:-1.4px;margin:24px 0 6px}
+p{margin:0 0 20px;color:#656471}form,article{background:white;border:1px solid #dedee6;border-radius:18px;padding:20px}
+form{max-width:390px;margin:10vh auto 0;padding:26px}form h1{margin-top:0;font-size:30px}
+button,input,select{border:0;border-radius:11px;font:inherit;min-height:44px;padding:9px 15px}
+button,select{cursor:pointer;font-weight:600;font-size:14px;background:#eeebfb;color:#5032ba}
+button:hover{filter:brightness(.94)}button:disabled{opacity:.5;cursor:default}
+input,form button{width:100%;margin-top:10px}input{border:1px solid #bdbbcc}
+form button{background:#6448e9;color:#fff;font-size:16px}
+article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wrap:anywhere}
+.danger{color:#a5233b;background:#ffedf0}em{font:600 12px system-ui;color:#176544;background:#def7e8;padding:4px 8px;border-radius:10px;margin-left:6px}
+#status{color:#a5233b;margin-top:14px}#empty{text-align:center;padding:50px 0}footer{margin-top:20px}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><b><span>Hello</span> / Moderation</b><button id="logout" hidden>Sign out</button></header>
+<div id="status" role="alert"></div>
+<form id="login" hidden method="post">
+<h1>Admin sign in</h1><p>Review reports and manage bans.</p>
+<label>Password<input type="password" autocomplete="current-password" id="password" required></label>
+<button>Sign in</button>
+</form>
+<section id="dashboard" hidden>
+<h1>Partner reports</h1>
+<p>Bans disconnect the reported browser immediately and prevent matching until lifted. A different browser or cleared cookies can bypass a ban.</p>
+<nav><select id="filter" aria-label="Filter reports"><option value="open">Needs review</option><option value="all">All reports</option><option value="banned">Banned browsers</option></select><button id="refresh">Refresh</button></nav>
+<div id="rows"></div><p id="empty" hidden>No reports in this view.</p>
+<footer><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></footer>
+</section>
+</main>
+<script src="/admin.js" defer></script>
+</html>

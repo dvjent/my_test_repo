@@ -1,3 +1,4 @@
+import {admin,blocked,banned,record} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -20,6 +21,9 @@ const router = await worker.createRouter({mediaCodecs:[
   {kind:'video',mimeType:'video/VP8',clockRate:90000}
 ]});
 const files = new Map([
+  ['/admin',['text/html',readFileSync('admin.html')]],
+  ['/admin/',['text/html',readFileSync('admin.html')]],
+  ['/admin.js',['text/javascript',readFileSync('admin.js')]],
   ['/', ['text/html',readFileSync('index.html')]],
   ['/client.js',['text/javascript',readFileSync('client.js')]],
   ['/secret-status',['application/json', JSON.stringify({valid})]]
@@ -40,13 +44,13 @@ setInterval(()=>broadcast(': keepalive\n\n'),20000).unref();
 function browserId(req){
   return req.headers.cookie?.match(/(?:^|; *)chat_id=([a-f0-9-]{36})(?:;|$)/)?.[1];
 }
-const blocks=new Map();
-const pairKey=(a,b)=>[a,b].sort().join(':');
-setInterval(()=>{
-  for(const [pair,until] of blocks) if(until<=Date.now()) blocks.delete(pair);
-},60000).unref();
-
 const server = createServer((req,res) => {
+  if(req.url.startsWith('/admin/api/')){
+    admin(req,res,req.url.slice('/admin/api/'.length),user=>{
+      for(const ws of sockets.clients) if(ws.user===user) ws.close(4003,'Banned');
+    }).catch(()=>res.writeHead(500).end());
+    return;
+  }
   if(req.method==='GET' && req.url==='/presence'){
     res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform',
       'X-Accel-Buffering':'no'});
@@ -57,9 +61,9 @@ const server = createServer((req,res) => {
   }
   const file = files.get(req.url.split('?')[0]);
   if(!file) return res.writeHead(404).end();
-  if(req.url.split('?')[0]==='/' && !browserId(req)){
+  if(req.url.split('?')[0]==='/'){
     const secure=env.ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https' ? '; Secure' : '';
-    res.setHeader('Set-Cookie',`chat_id=${randomUUID()}; Path=/; HttpOnly; SameSite=Strict; Max-Age=172800${secure}`);
+    res.setHeader('Set-Cookie',`chat_id=${browserId(req)||randomUUID()}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure}`);
   }
   res.writeHead(200,{'Content-Type':file[0]+'; charset=utf-8','Cache-Control':'no-store',
     'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
@@ -74,7 +78,7 @@ let serial = 0;
 function enqueue(peer) {
   if (peer.ws.readyState !== 1) return;
   const options = [...waiting].filter(p =>
-    p.ws.readyState === 1 && !blocks.has(pairKey(peer.user,p.user)) &&
+    p.ws.readyState === 1 && !blocked(peer.user,p.user) &&
     p.last !== peer.id && peer.last !== p.id);
   if (!options.length) {
     waiting.add(peer);
@@ -116,6 +120,8 @@ const sockets = new WebSocketServer({server,path:'/random',maxPayload:65536,veri
 function requireState(ok){ if(!ok) throw Error('Invalid call state'); }
 sockets.on('connection', (ws,req) => {
   const user=createHash('sha256').update(browserId(req) || randomUUID()).digest('hex');
+  ws.user=user;
+  if(banned(user)) return ws.close(4003,'Banned');
   if(sockets.clients.size>12) return ws.close(1013);
   let chatWindow=0, chatCount=0;
   let joined=false, alive=true, busy=false;
@@ -152,16 +158,8 @@ sockets.on('connection', (ws,req) => {
       requireState(joined && target && typeof d.block==='boolean');
       requireState(d.reason===null || ['harassment','sexual','underage','spam','other'].includes(d.reason));
       requireState(d.block || d.reason);
-      const key=pairKey(user,target.user);
-      if(d.block){
-        requireState(blocks.size<10000 || blocks.has(key));
-        blocks.set(key,Date.now()+86400000);
-      }
-      if(d.reason && !target.reported){
-        console.log(JSON.stringify({event:'partner-report',time:new Date().toISOString(),
-          match:id,reporter:user,subject:target.user,reason:d.reason,blocked:d.block}));
-        target.reported=true;
-      }
+      record(user,target.user,target.reported?null:d.reason,d.block);
+      if(d.reason) target.reported=true;
       if(d.block && peer.target===target){
         separate(peer,true);
         broadcast();
@@ -227,6 +225,7 @@ sockets.on('connection', (ws,req) => {
     }
   }
   ws.on('message',async raw=>{
+    if(ws.readyState!==1) return;
     if(busy) return ws.close(1008);
     busy=true;
     try{send({result:await handle(JSON.parse(raw))});}

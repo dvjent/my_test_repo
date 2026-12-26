@@ -12,7 +12,9 @@ FROM node:24-trixie-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/client.js ./
-COPY --chmod=644 index.html server.js package.json ./
+COPY --chmod=644 index.html server.js moderation.js admin.html admin.js package.json ./
+RUN mkdir /data && chown node:node /data
+ENV MODERATION_DB=/data/moderation.sqlite
 USER node
 EXPOSE 3000 40000/tcp 40000/udp
 CMD ["node","server.js"]

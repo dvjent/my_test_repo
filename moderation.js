@@ -1,0 +1,131 @@
+import {DatabaseSync} from 'node:sqlite';
+import {existsSync,readFileSync,unlinkSync} from 'node:fs';
+import {dirname,join} from 'node:path';
+import {randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
+import {promisify} from 'node:util';
+
+const derive=promisify(scrypt);
+const {ADMIN_HASH,MODERATION_DB,ANNOUNCED_ADDRESS}=process.env;
+delete process.env.ADMIN_HASH;
+const configured=/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(ADMIN_HASH||'');
+if(ANNOUNCED_ADDRESS && (!MODERATION_DB || MODERATION_DB===':memory:' || !configured))
+  throw Error('Run deploy/enable-moderation before deploying');
+const db=new DatabaseSync(MODERATION_DB || 'moderation.sqlite');
+db.exec(`
+  PRAGMA journal_mode=WAL;
+  PRAGMA synchronous=FULL;
+  CREATE TABLE IF NOT EXISTS reports(
+    id INTEGER PRIMARY KEY, time TEXT NOT NULL, reporter TEXT NOT NULL, subject TEXT NOT NULL,
+    reason TEXT NOT NULL, blocked INTEGER NOT NULL, reviewed INTEGER DEFAULT 0,
+    UNIQUE(time,reporter,subject)
+  );
+  CREATE INDEX IF NOT EXISTS subjects ON reports(subject);
+  CREATE TABLE IF NOT EXISTS blocks(pair TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS bans(subject TEXT PRIMARY KEY, created TEXT NOT NULL);
+`);
+const insert=db.prepare('INSERT OR IGNORE INTO reports(time,reporter,subject,reason,blocked) VALUES(?,?,?,?,?)');
+const addBlock=db.prepare('INSERT OR REPLACE INTO blocks VALUES(?,?)');
+const checkBlock=db.prepare('SELECT 1 FROM blocks WHERE pair=? AND expires>?');
+const checkBan=db.prepare('SELECT 1 FROM bans WHERE subject=?');
+const pair=(a,b)=>[a,b].sort().join(':');
+export const blocked=(a,b)=>!!checkBlock.get(pair(a,b),Date.now());
+export const banned=user=>!!checkBan.get(user);
+const expire=db.prepare('DELETE FROM blocks WHERE expires<=?');
+expire.run(Date.now());
+setInterval(()=>expire.run(Date.now()),60000).unref();
+
+export function record(reporter,subject,reason,block,time=new Date().toISOString()){
+  db.exec('BEGIN');
+  try{
+    if(reason) insert.run(time,reporter,subject,reason,Number(block));
+    const until=Date.parse(time)+86400000;
+    if(block && until>Date.now()) addBlock.run(pair(reporter,subject),until);
+    db.exec('COMMIT');
+  }catch(err){
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+if(MODERATION_DB && MODERATION_DB!==':memory:'){
+  const file=join(dirname(MODERATION_DB),'legacy.jsonl');
+  if(existsSync(file)){
+    for(const line of readFileSync(file,'utf8').split('\n')){
+      if(!line) continue;
+      const r=JSON.parse(line);
+      if(r.event==='partner-report') record(r.reporter,r.subject,r.reason,r.blocked,r.time);
+    }
+    unlinkSync(file);
+  }
+}
+
+const sessions=new Map();
+let attempts=[], checking=false;
+const validSession=token=>sessions.get(token)>Date.now();
+const list=db.prepare(`SELECT r.id,r.time,r.reason,r.blocked,r.reviewed,
+  substr(r.reporter,1,12) reporter,substr(r.subject,1,12) subject,
+  b.created banned,(SELECT count(DISTINCT reporter) FROM reports WHERE subject=r.subject) reporters
+  FROM reports r LEFT JOIN bans b ON r.subject=b.subject
+  WHERE (?='all' OR (?='open' AND reviewed=0) OR (?='banned' AND b.subject IS NOT NULL))
+  ORDER BY r.id DESC LIMIT 26 OFFSET ?`);
+export async function admin(req,res,path,disconnect){
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Content-Type','application/json');
+  const reply=(code,data={})=>res.writeHead(code).end(JSON.stringify(data));
+  const secure=!!ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https';
+  const cookie=(value,age)=>res.setHeader('Set-Cookie',
+    `moderator=${value}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${age}${secure?'; Secure':''}`);
+  if(!configured) return reply(503);
+  if(req.method!=='POST' || req.headers.origin!==(secure?'https://':'http://')+req.headers.host ||
+     req.headers['content-type']!=='application/json') return reply(403);
+  const token=req.headers.cookie?.match(/(?:^|; *)moderator=([a-f0-9]{64})(?:;|$)/)?.[1];
+  if(path!=='login' && !validSession(token)) return reply(401);
+  let body='',data;
+  try{
+    for await(const chunk of req){
+      body+=chunk;
+      if(body.length>2048) return reply(413);
+    }
+    data=JSON.parse(body);
+    if(!data || typeof data!=='object') return reply(400);
+  }catch{return reply(400);}
+  if(path==='login'){
+    attempts=attempts.filter(t=>t>Date.now()-60000);
+    if(checking || attempts.length>=8) return reply(429);
+    if(typeof data.password!=='string') return reply(400);
+    attempts.push(Date.now());
+    checking=true;
+    try{
+      const [salt,hex]=ADMIN_HASH.split(':');
+      const result=await derive(data.password,salt,32);
+      if(!timingSafeEqual(result,Buffer.from(hex,'hex'))) return reply(401);
+    }finally{checking=false;}
+    for(const key of sessions.keys()) if(!validSession(key)) sessions.delete(key);
+    sessions.delete(token);
+    const key=randomBytes(32).toString('hex');
+    sessions.set(key,Date.now()+3600000);
+    cookie(key,3600);
+    return reply(200);
+  }
+  if(!validSession(token)) return reply(401);
+  if(path==='logout'){
+    sessions.delete(token);
+    cookie('',0);
+    return reply(200);
+  }
+  if(path==='reports'){
+    const {filter,page}=data;
+    if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
+    return reply(200,{rows:list.all(filter,filter,filter,page*25)});
+  }
+  if(!Number.isSafeInteger(data.id)) return reply(400);
+  const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);
+  if(!report) return reply(404);
+  if(path==='ban'){
+    db.prepare('INSERT OR IGNORE INTO bans VALUES(?,?)').run(report.subject,new Date().toISOString());
+    disconnect(report.subject);
+  }else if(path==='unban'){
+    db.prepare('DELETE FROM bans WHERE subject=?').run(report.subject);
+  }else if(path!=='review') return reply(404);
+  db.prepare('UPDATE reports SET reviewed=1 WHERE id=?').run(data.id);
+  return reply(200);
+}

@@ -51,6 +51,19 @@ jobs:
           python3 -m pip install playwright
           export CHROME="$(command -v google-chrome)"
           python3 tests/call.py
+      - name: Verify SQLite survives container replacement
+        run: |
+          id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
+          {
+            echo "$id $(sha256sum index.html | cut -d' ' -f1)"
+            docker save "$id" | gzip
+          } | sudo bash deploy/receive
+          docker exec hello-world-deploy node --input-type=module -e '
+            import { DatabaseSync } from "node:sqlite";
+            const db=new DatabaseSync("/data/moderation.sqlite",{readOnly:true});
+            for(const table of ["reports","blocks"]){
+              if(!db.prepare("SELECT 1 FROM "+table).get()) process.exit(1);
+            }'
       - name: Deploy over restricted SSH
         if: github.ref == 'refs/heads/main'
         shell: bash
