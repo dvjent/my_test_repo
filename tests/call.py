@@ -128,6 +128,14 @@ with sync_playwright() as pw:
     a.click('#cam')
     assert not a.eval_on_selector('#local','v=>v.srcObject.getVideoTracks()[0].enabled')
     a.click('#cam')
+    def positions(page):
+        return [page.locator(sel).bounding_box() for sel in ['#stop','#next']]
+    c.set_viewport_size({'width':375,'height':850})
+    other.set_viewport_size({'width':1100,'height':900})
+    original={p:positions(p) for p in [c,other]}
+    for p in original:
+        p.evaluate('window.sameDocument=true')
+    c.click('#mic')
     chosen.click('#stop')
     c.click('#stop')
     waiting(other)
@@ -136,7 +144,25 @@ with sync_playwright() as pw:
     counts(lobby,0,0)
     print('Live counts and lower-left self-view passed',flush=True)
     for page in [a,b,c]:
-        assert page.is_hidden('#actions')
+        assert page.is_visible('#actions') and page.is_disabled('#next')
+        assert page.locator('#stop').inner_text().strip()=='Start'
+        assert page.is_hidden('#start')
         assert page.eval_on_selector('#local',"v=>v.srcObject.getTracks().every(t=>t.readyState==='ended')")
     print('Random matching, Next, previous partner exclusion, toggles and hang-up passed')
+    for p in original:
+        assert positions(p)==original[p], (positions(p),original[p])
+        p.get_by_role('button',name='Start',exact=True).click()
+    for p in original:
+        connected(p)
+        assert p.evaluate('window.sameDocument')
+        assert positions(p)==original[p], (positions(p),original[p])
+        assert p.locator('#stop').inner_text().strip()=='Stop'
+        empty_chat(p)
+    counts(lobby,2,0)
+    assert not c.eval_on_selector('#local','v=>v.srcObject.getAudioTracks()[0].enabled')
+    c.click('#stop')
+    waiting(other)
+    other.click('#stop')
+    counts(lobby,0,0)
+    print('In-place desktop and mobile restarts passed')
     browser.close()

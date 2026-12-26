@@ -23,12 +23,19 @@ function status(title, intro, badge){
   $('intro').textContent=intro;
   $('badge').textContent=badge;
 }
-start.onclick=async ()=>{
+const toggle=$('stop');
+function setStopped(stopped){
+  toggle.classList.toggle('restart',stopped);
+  toggle.querySelector('span').textContent=stopped?'Start':'Stop';
+  toggle.disabled=false;
+}
+start.onclick=begin;
+async function begin(){
   if(!isSecureContext || !navigator.mediaDevices){
     $('alert').textContent='Open this page over HTTPS or localhost to use your camera and microphone.';
     return;
   }
-  start.disabled=true;
+  start.disabled=toggle.disabled=true;
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
   let local,ws,current,pending,deviceReady,ended=false;
@@ -118,18 +125,21 @@ start.onclick=async ()=>{
     clearMatch();
     status('Finding someone…','Your camera is on standby. You’ll connect automatically when someone is available.','Searching…');
   }
+  const onHide=()=>finish('You left the chat.');
   function finish(message){
     if(ended) return;
     ended=true;
+    window.removeEventListener('pagehide',onHide);
     clearMatch();
     pending?.reject(Error('Disconnected'));
     ws?.close();
     local?.getTracks().forEach(t=>t.stop());
-    $('local').hidden=$('actions').hidden=$('controls').hidden=true;
+    $('local').hidden=$('controls').hidden=true;
+    $('actions').hidden=false;
     status('Chat ended',message,'Camera off');
-    start.hidden=start.disabled=false;
-    start.textContent='Back to home';
-    start.onclick=()=>location.reload();
+    start.hidden=true;
+    setStopped(true);
+    toggle.onclick=begin;
   }
   const failed=()=>finish('Connection lost. Start a new chat to try again.');
   let queue=Promise.resolve();
@@ -200,12 +210,14 @@ start.onclick=async ()=>{
     $('local').hidden=false;
     start.hidden=true;
     $('actions').hidden=$('controls').hidden=false;
-    $('stop').onclick=()=>finish('You stopped matching.');
-    window.addEventListener('pagehide',()=>finish('You left the chat.'),{once:true});
+    setStopped(false);
+    toggle.onclick=()=>finish('You stopped matching. Press Start to match again.');
+    window.addEventListener('pagehide',onHide,{once:true});
     for(const [id,track,on,off] of [
       ['mic',local.getAudioTracks()[0],'Mute microphone','Unmute microphone'],
       ['cam',local.getVideoTracks()[0],'Turn camera off','Turn camera on']
     ]){
+      track.enabled=!$(id).classList.contains('off');
       track.onended=failed;
       $(id).onclick=()=>{
         track.enabled=!track.enabled;
@@ -245,9 +257,9 @@ start.onclick=async ()=>{
     await deviceReady;
   }catch{
     if(!local){
-      start.disabled=false;
+      start.disabled=toggle.disabled=false;
       $('badge').textContent='Camera off';
       $('alert').textContent='Check camera and microphone permissions and try again.';
     }else failed();
   }
-};
+}

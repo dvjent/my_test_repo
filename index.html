@@ -39,8 +39,12 @@ main>section{min-width:0}
 .chatting #intro,.chatting .hint{display:none}
 main:has(#actions:not([hidden])){align-items:start;margin-top:0}
 #actions{justify-content:flex-end;margin-top:14px;gap:12px}
-#actions button{width:min(124px,46%);height:48px}
+#actions button{transform:none;transition:filter .16s;width:min(124px,46%);height:48px}
+#actions button:enabled:hover{filter:brightness(.92)}
 #stop{background:#cd3047}
+#stop.restart{background:#187449}
+#stop.restart rect,#stop:not(.restart) path{display:none}
+body:has(#actions:not([hidden])) header{margin-bottom:0}
 #next{background:#6448e9}
 #next:disabled{cursor:default;background:#e6e2f8;color:#696382;opacity:1;transform:none}
 #actions button:focus-visible{outline:3px solid #24232e;outline-offset:3px}
@@ -93,7 +97,7 @@ main:has(#actions:not([hidden])){align-items:start;margin-top:0}
   </form>
 </div>
 <small id="chat-note" hidden>Messages clear when either of you leaves or taps Next.</small>
-<small class="hint">You’ll be on camera with strangers. Keep personal details private. Use Stop to stop matching and turn off your camera and mic.</small>
+<small class="hint">You’ll be on camera with strangers. Keep personal details private. Stop ends matching and turns off your camera and mic.</small>
 <div id="alert" role="alert"></div>
 </section>
 <section id="video-panel">
@@ -117,7 +121,7 @@ main:has(#actions:not([hidden])){align-items:start;margin-top:0}
 </div>
 </div>
 <div class="row" id="actions" role="group" aria-label="Match controls" hidden>
-  <button id="stop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg> Stop</button>
+  <button id="stop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/><path d="M6 4L19 12L6 20Z" fill="currentColor"/></svg><span>Stop</span></button>
   <button id="next" disabled>Next <svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
 </div>
 </section>
