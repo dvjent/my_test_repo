@@ -1,0 +1,23 @@
+#!/bin/bash
+# Run as ubuntu from the repository. The password stays on this terminal.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+sudo python3 - <<'PY'
+import hashlib, os, secrets, tempfile
+from pathlib import Path
+env=Path('/etc/hello-world/.env')
+lines=env.read_text().splitlines()
+password=secrets.token_urlsafe(24)
+salt=secrets.token_hex(16)
+digest=hashlib.scrypt(password.encode(),salt=salt.encode(),n=16384,r=8,p=1,dklen=32).hex()
+with tempfile.NamedTemporaryFile('w',dir=env.parent,delete=False) as f:
+    for line in lines:
+        if not line.startswith('ADMIN_HASH='): print(line,file=f)
+    print('ADMIN_HASH='+salt+':'+digest,file=f)
+os.replace(f.name,env)
+print('Save this new dashboard password in your password manager now. Do not paste it into chat.')
+print(password)
+PY
+sudo install -d -m 700 -o 101 -g 101 /var/lib/hello-moderation
+sudo install -o root -g root -m 755 deploy/receive /usr/local/sbin/hello-receive
+echo 'Moderation storage and receiver ready for deployment.'

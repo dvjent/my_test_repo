@@ -18,12 +18,25 @@ env_args=()
 if [[ -f /etc/hello-world/.env ]]; then
   env_args=(--env-file /etc/hello-world/.env)
 fi
+data=/var/lib/hello-moderation
+install -d -m 700 -o 101 -g 101 "$data"
 if [[ -n $previous ]]; then
   [[ $(docker inspect -f '{{index .Config.Labels "hello.managed"}}' "$name") == yes ]]
   docker rename "$name" "$name-old"
   docker stop "$name-old"
+  # Capture final legacy reports before the old container is deleted.
+  if ! docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$name-old" | grep -qx /data; then
+    tmp=$(mktemp /var/lib/hello-reports.XXXXXX)
+    if ! (docker logs "$name-old" | awk '/^\{"event":"partner-report",/' > "$tmp" &&
+          chown 101:101 "$tmp" && mv -T "$tmp" "$data/legacy.jsonl"); then
+      docker rename "$name-old" "$name"
+      docker start "$name"
+      exit 1
+    fi
+  fi
 fi
 if docker run -d --name "$name" --label hello.managed=yes --restart unless-stopped \
+    --mount "type=bind,src=$data,dst=/data" -e MODERATION_DB=/data/moderation.sqlite \
     --user 101:101 --cap-drop ALL --security-opt no-new-privileges --read-only \
     --tmpfs /run:uid=101 --tmpfs /var/cache/nginx:uid=101 --tmpfs /tmp \
     --init --memory 192m --pids-limit 64 --cpus 0.5 --log-opt max-size=2m --log-opt max-file=2 \
