@@ -30,6 +30,12 @@ if ! sudo test -e "$site"; then
 elif ! sudo grep -Fxq "# Hello Video for $domain" "$site"; then
   echo 'Site file belongs to another configuration'; exit 1
 fi
+if [[ ${3:-} == --resume ]]; then
+  sudo grep -Fxq "  ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;" "$site" || {
+    echo 'HTTPS site not installed. Run setup without --resume.' >&2
+    exit 1
+  }
+else
 if ! command -v certbot >/dev/null; then
   sudo apt-get update
   sudo apt-get install certbot
@@ -69,7 +75,20 @@ echo '}' >> "$tmp/https"
 apply_site "$tmp/https"
 printf '%s\n' '#!/bin/sh' '/usr/sbin/nginx -t && systemctl reload nginx' > "$tmp/hook"
 sudo install -D -m 755 "$tmp/hook" /etc/letsencrypt/renewal-hooks/deploy/hello-video
-curl --resolve "$domain:443:127.0.0.1" -fsS --max-time 10 "https://$domain/" >/dev/null
+fi
+# Nginx reload is asynchronous. Check the actual site address with SNI and
+# full certificate validation before touching the environment or receiver.
+verify_site() {
+  for attempt in {1..10}; do
+    if curl --noproxy '*' --resolve "$domain:443:$ip" -fsS --max-time 5 "https://$domain/" >/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "HTTPS check failed. Receiver and environment unchanged." >&2
+  return 1
+}
+verify_site
 sudo python3 - "$envfile" "$ip" <<'PY'
 from pathlib import Path
 import sys
