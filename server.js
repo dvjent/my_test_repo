@@ -77,6 +77,7 @@ const sockets = new WebSocketServer({server,path:'/random',maxPayload:65536,veri
 function requireState(ok){ if(!ok) throw Error('Invalid call state'); }
 sockets.on('connection', ws => {
   if(sockets.clients.size>12) return ws.close(1013);
+  let chatWindow=0, chatCount=0;
   let joined=false, alive=true, busy=false;
   const transports=new Map(), producers=new Map(), consumers=new Map();
   const send = msg => {if(ws.readyState===1) ws.send(JSON.stringify(msg))};
@@ -106,6 +107,17 @@ sockets.on('connection', ws => {
     if(!match || id!==match.id) return;
     const partner=match.peers.find(p=>p!==peer);
     switch(op){
+      case 'chat': {
+        requireState(typeof d==='string' && d.length<=500 && d.trim());
+        const now=Date.now();
+        if(now-chatWindow>=5000){chatWindow=now;chatCount=0;}
+        if(++chatCount>10) return {limited:true};
+        requireState(partner.ws.readyState===1);
+        const message={event:'chat',match:id,text:d.trim()};
+        partner.send(message);
+        send({...message,mine:true});
+        return {sent:true};
+      }
       case 'next':return separate(peer,true);
       case 'transport': {
         requireState(['send','recv'].includes(d) && !transports.has(d));

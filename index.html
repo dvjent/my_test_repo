@@ -33,14 +33,40 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 #alert{color:#a82c41;font-size:15px;margin:14px 0 0}#alert:empty{display:none}
 footer{margin-bottom:0;padding:24px 0;border-top:1px solid #deded6}
 @media(max-width:800px){main{grid-template-columns:1fr;gap:26px;max-width:530px;padding:28px 0}#stage{grid-row:1}header{padding:16px 0}p{margin:12px 0 22px;font-size:16px}#controls{bottom:12px}#controls button{height:43px;width:43px}footer{font-size:12px}}
+main>section{min-width:0}
+#panel.chatting{display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px}
+.chatting #title{font-size:clamp(26px,3vw,40px);letter-spacing:-.05em}
+.chatting #intro,.chatting .hint{display:none}
+.chatting #next{height:44px;padding:0 16px;gap:10px}
+#chat{grid-column:1/-1;border-radius:20px;border:1px solid #dedde6;background:white;overflow:hidden}
+#messages{height:clamp(190px,25vw,340px);overflow-y:auto;padding:16px;overscroll-behavior:contain}
+#messages:empty:before{content:"Send a message to your partner.";display:grid;place-items:center;height:100%;font-size:15px;color:#676572}
+.bubble{width:fit-content;max-width:85%;line-height:1.4;background:#efeff4;padding:10px 14px;border-radius:16px 16px 16px 4px;overflow-wrap:anywhere;white-space:pre-wrap}
+.bubble+.bubble{margin-top:8px}
+.mine{margin-left:auto;background:#6448e9;color:white;border-radius:16px 16px 4px}
+#compose{display:flex;gap:8px;border-top:1px solid #ecebf0;padding:10px}
+#message{flex:1;min-width:0;border:0;padding:8px;font:inherit}
+#compose button{height:42px;width:42px;padding:0;background:#6448e9}
+#compose button:disabled{cursor:default;background:#ebe9f8;color:#6448e9;opacity:1}
+#chat-note{grid-column:1/-1;text-align:center}
+#alert{grid-column:1/-1}
+@media(max-width:800px){main:has(.chatting){gap:14px;padding:14px 0}#messages{height:clamp(140px,24svh,260px)}}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><small>Random video chat</small></header>
 <main>
-<section>
+<section id="panel">
 <h1 id="title">Hello, World!</h1>
-<p id="intro">Meet someone at random on live video. When either of you moves on, you’ll both look for another partner.</p>
+<p id="intro">Meet someone at random on live video and text chat. When either of you moves on, you’ll both look for another partner.</p>
 <button id="start">Start video chat <svg viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button>
 <button id="next" hidden>Next <svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
+<div id="chat" hidden>
+  <div id="messages" role="log" aria-label="Messages" aria-live="polite" tabindex="0"></div>
+  <form id="compose" autocomplete="off">
+    <input id="message" aria-label="Message" placeholder="Type a message…" maxlength="500" enterkeyhint="send" disabled>
+    <button id="send" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M3 3l19 9-19 9 4-9-4-9zm4 9h15"/></svg></button>
+  </form>
+</div>
+<small id="chat-note" hidden>Messages clear when either of you leaves or taps Next.</small>
 <small class="hint">You’ll be on camera with strangers. Keep personal details private. Use the red button to stop matching and turn off your camera and mic.</small>
 <div id="alert" role="alert"></div>
 </section>

@@ -21,6 +21,18 @@ with sync_playwright() as pw:
         page.get_by_text('Searching…',exact=True).wait_for()
         assert page.eval_on_selector('#remote','v=>!v.srcObject')
         assert page.is_hidden('#next')
+        empty_chat(page)
+        assert page.is_hidden('#chat')
+    def empty_chat(page):
+        assert page.locator('#messages .bubble').count()==0
+        assert page.input_value('#message')==''
+    def message(sender,receiver,text,enter=False):
+        sender.fill('#message',text)
+        if enter: sender.press('#message','Enter')
+        else: sender.click('#send')
+        for page,selector in [(sender,'.mine'),(receiver,'.bubble:not(.mine)')]:
+            page.locator('#messages '+selector).filter(has_text=text).first.wait_for(timeout=3000)
+            assert page.locator('#messages img').count()==0
     def connected(page):
         page.get_by_text('Connected',exact=True).wait_for()
         page.wait_for_function("""async () => {
@@ -36,6 +48,10 @@ with sync_playwright() as pw:
     b=visit(url)
     connected(a)
     connected(b)
+    message(a,b,'Hello 👋',True)
+    message(b,a,'<img src=x onerror=alert(1)>')
+    for page in [a,b]:
+        page.fill('#message','unsent draft')
     a.evaluate('window.original=document.querySelector("#remote").srcObject')
     a.click('#mic')
     a.click('#next')
@@ -47,10 +63,18 @@ with sync_playwright() as pw:
     chosen,other=(a,b) if a.is_visible('#next') else (b,a)
     connected(chosen)
     waiting(other)
+    empty_chat(chosen)
+    empty_chat(c)
+    message(c,chosen,'Second chat')
+    empty_chat(other)
     c.click('#next')
     connected(other)
     connected(c)
     waiting(chosen)
+    empty_chat(other)
+    empty_chat(c)
+    message(other,c,'New partner')
+    print('Two-way text, escaping, draft cleanup and immediate rematch isolation passed', flush=True)
     assert not a.eval_on_selector('#local','v=>v.srcObject.getAudioTracks()[0].enabled')
     a.click('#mic')
     a.click('#cam')

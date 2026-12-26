@@ -22,7 +22,49 @@ start.onclick=async ()=>{
   let local,ws,current,pending,deviceReady,ended=false;
   const device=new Device();
 
+  const input=$('message'), log=$('messages');
+  function resetChat(visible){
+    $('panel').classList.toggle('chatting',visible);
+    $('chat').hidden=$('chat-note').hidden=input.disabled=!visible;
+    log.replaceChildren();
+    input.value='';
+    $('send').disabled=true;
+    $('alert').textContent='';
+  }
+  function showMessage({text,mine}){
+    const bubble=document.createElement('div');
+    bubble.className=mine?'bubble mine':'bubble';
+    bubble.dir='auto';
+    bubble.textContent=text;
+    log.append(bubble);
+    if(log.childElementCount>100) log.firstElementChild.remove();
+    log.scrollTop=log.scrollHeight;
+  }
+  input.oninput=()=>{ $('send').disabled=Boolean(current?.sending) || !input.value.trim(); };
+  $('compose').onsubmit=async event=>{
+    event.preventDefault();
+    const call=current, text=input.value.trim();
+    if(!call || !text || call.sending) return;
+    call.sending=true;
+    input.value='';
+    input.focus();
+    $('send').disabled=true;
+    $('alert').textContent='';
+    try{
+      const reply=await rpc('chat',text,call);
+      if(call===current && reply?.limited){
+        if(!input.value) input.value=text;
+        $('alert').textContent='Slow down a little. Try sending again in a few seconds.';
+      }
+    }catch{
+      if(call===current) $('alert').textContent='Message could not be sent.';
+    }finally{
+      call.sending=false;
+      if(call===current) input.oninput();
+    }
+  };
   function clearMatch(){
+    resetChat(false);
     const old=current;
     current=null;
     clearTimeout(old?.timer);
@@ -142,10 +184,13 @@ start.onclick=async ()=>{
         clearMatch();
         status('Connecting…','We found a partner. Setting up video…','Connecting…');
         next.hidden=false;
+        resetChat(true);
         const call=current={id:m.match,stream:new MediaStream()};
         call.timer=setTimeout(()=>{if(current===call) skip()},20000);
         call.setup=setup(call);
         call.setup.catch(()=>{if(current===call) failed()});
+      }else if(m.event==='chat'){
+        if(current && m.match===current.id) showMessage(m);
       }else if(m.event==='track'){
         const call=current;
         if(call?.id===m.match) consume(call,m.producerId).catch(()=>{if(current===call) failed()});

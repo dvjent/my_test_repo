@@ -2,6 +2,10 @@
 
 Two people can share camera and microphone tracks using one Node server, WebSocket signaling and a mediasoup worker. Selecting Start video chat enters an in-memory queue. The server picks a random eligible waiting peer. Next closes both media transports on each side, then requeues both users. The last partner is excluded while either still remembers that pairing. With only two people, both wait for someone else. This exclusion lasts within the connection and does not block someone who reconnects. Calls are forwarded through the server. There is no recording, account system or TURN relay.
 
+## Text chat
+
+During a match, use Enter or the send button. The server relays plain text over the signaling socket only to the active pair. Messages are visible to the server in transit and are not saved to a database or browser storage. Each browser keeps up to 100 messages in the current view. Next, hang-up and partner changes clear the view and draft. Messages are limited to 500 UTF-16 code units and ten sends per five seconds per socket.
+
 ## Try it locally
 
 Use Node 24 on Linux x64 with ports 3000 and 40000 free. Run the following in this checkout.
