@@ -62,6 +62,7 @@ function separate(peer, skip) {
   const other = match.peers.find(p=>p!==peer);
   for (const member of match.peers) {
     member.match = null;
+    member.lastTyping = 0;
     member.last = member === peer ? other.id : peer.id;
     for (const t of member.transports.values()) t.close();
     member.transports.clear();
@@ -81,7 +82,7 @@ sockets.on('connection', ws => {
   let joined=false, alive=true, busy=false;
   const transports=new Map(), producers=new Map(), consumers=new Map();
   const send = msg => {if(ws.readyState===1) ws.send(JSON.stringify(msg))};
-  const peer={id:++serial,ws,send,transports,producers,consumers};
+  const peer={id:++serial,lastTyping:0,ws,send,transports,producers,consumers};
   const timeout=setTimeout(()=>ws.terminate(),30000);
   ws.on('error',()=>ws.terminate());
   ws.on('pong',()=>alive=true);
@@ -107,6 +108,15 @@ sockets.on('connection', ws => {
     if(!match || id!==match.id) return;
     const partner=match.peers.find(p=>p!==peer);
     switch(op){
+      case 'typing': {
+        requireState(typeof d==='boolean');
+        const now=Date.now();
+        if(d && now-peer.lastTyping<400) return;
+        if(!d && !peer.lastTyping) return;
+        peer.lastTyping=d ? now : 0;
+        partner.send({event:'typing',match:id,active:d});
+        return;
+      }
       case 'chat': {
         requireState(typeof d==='string' && d.length<=500 && d.trim());
         const now=Date.now();

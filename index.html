@@ -44,6 +44,7 @@ main>section{min-width:0}
 .bubble{width:fit-content;max-width:85%;line-height:1.4;background:#efeff4;padding:10px 14px;border-radius:16px 16px 16px 4px;overflow-wrap:anywhere;white-space:pre-wrap}
 .bubble+.bubble{margin-top:8px}
 .mine{margin-left:auto;background:#6448e9;color:white;border-radius:16px 16px 4px}
+#typing{min-height:24px;padding:0 16px;color:#6044c8;font-size:14px;line-height:20px}
 #compose{display:flex;gap:8px;border-top:1px solid #ecebf0;padding:10px}
 #message{flex:1;min-width:0;border:0;padding:8px;font:inherit}
 #compose button{height:42px;width:42px;padding:0;background:#6448e9}
@@ -61,6 +62,7 @@ main>section{min-width:0}
 <button id="next" hidden>Next <svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
 <div id="chat" hidden>
   <div id="messages" role="log" aria-label="Messages" aria-live="polite" tabindex="0"></div>
+  <div id="typing" role="status" aria-live="polite"></div>
   <form id="compose" autocomplete="off">
     <input id="message" aria-label="Message" placeholder="Type a message…" maxlength="500" enterkeyhint="send" disabled>
     <button id="send" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M3 3l19 9-19 9 4-9-4-9zm4 9h15"/></svg></button>

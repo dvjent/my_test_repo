@@ -23,7 +23,28 @@ start.onclick=async ()=>{
   const device=new Device();
 
   const input=$('message'), log=$('messages');
+  let idleTimer, partnerTimer;
+  function showTyping(active){
+    clearTimeout(partnerTimer);
+    const label=active?'Partner is typing…':'';
+    if($('typing').textContent!==label) $('typing').textContent=label;
+    // Expire even when a background tab delays its stop notification.
+    if(active) partnerTimer=setTimeout(()=>showTyping(false),3500);
+  }
+  function typing(active){
+    const call=current;
+    if(!call) return;
+    clearTimeout(idleTimer);
+    if(active) idleTimer=setTimeout(()=>typing(false),1800);
+    const now=performance.now();
+    if(active && call.lastTyped!==undefined && now-call.lastTyped<800) return;
+    if(!active && call.lastTyped===undefined) return;
+    call.lastTyped=active ? now : undefined;
+    rpc('typing',active,call).catch(()=>{});
+  }
   function resetChat(visible){
+    clearTimeout(idleTimer);
+    showTyping(false);
     $('panel').classList.toggle('chatting',visible);
     $('chat').hidden=$('chat-note').hidden=input.disabled=!visible;
     log.replaceChildren();
@@ -40,11 +61,17 @@ start.onclick=async ()=>{
     if(log.childElementCount>100) log.firstElementChild.remove();
     log.scrollTop=log.scrollHeight;
   }
-  input.oninput=()=>{ $('send').disabled=Boolean(current?.sending) || !input.value.trim(); };
+  function updateSend(){ $('send').disabled=Boolean(current?.sending) || !input.value.trim(); }
+  input.oninput=()=>{
+    updateSend();
+    typing(Boolean(input.value.trim()));
+  };
+  input.onblur=()=>typing(false);
   $('compose').onsubmit=async event=>{
     event.preventDefault();
     const call=current, text=input.value.trim();
     if(!call || !text || call.sending) return;
+    typing(false);
     call.sending=true;
     input.value='';
     input.focus();
@@ -60,7 +87,7 @@ start.onclick=async ()=>{
       if(call===current) $('alert').textContent='Message could not be sent.';
     }finally{
       call.sending=false;
-      if(call===current) input.oninput();
+      if(call===current) updateSend();
     }
   };
   function clearMatch(){
@@ -189,8 +216,13 @@ start.onclick=async ()=>{
         call.timer=setTimeout(()=>{if(current===call) skip()},20000);
         call.setup=setup(call);
         call.setup.catch(()=>{if(current===call) failed()});
+      }else if(m.event==='typing'){
+        if(current && m.match===current.id) showTyping(m.active);
       }else if(m.event==='chat'){
-        if(current && m.match===current.id) showMessage(m);
+        if(current && m.match===current.id){
+          if(!m.mine) showTyping(false);
+          showMessage(m);
+        }
       }else if(m.event==='track'){
         const call=current;
         if(call?.id===m.match) consume(call,m.producerId).catch(()=>{if(current===call) failed()});

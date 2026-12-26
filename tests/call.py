@@ -23,13 +23,19 @@ with sync_playwright() as pw:
         assert page.is_hidden('#next')
         empty_chat(page)
         assert page.is_hidden('#chat')
+    def expect_typing(page,active=True):
+        page.wait_for_function("text=>document.querySelector('#typing').textContent===text",
+                               arg='Partner is typing…' if active else '',timeout=4500)
     def empty_chat(page):
+        assert page.inner_text('#typing')==''
         assert page.locator('#messages .bubble').count()==0
         assert page.input_value('#message')==''
     def message(sender,receiver,text,enter=False):
         sender.fill('#message',text)
+        expect_typing(receiver)
         if enter: sender.press('#message','Enter')
         else: sender.click('#send')
+        expect_typing(receiver,False)
         for page,selector in [(sender,'.mine'),(receiver,'.bubble:not(.mine)')]:
             page.locator('#messages '+selector).filter(has_text=text).first.wait_for(timeout=3000)
             assert page.locator('#messages img').count()==0
@@ -48,10 +54,17 @@ with sync_playwright() as pw:
     b=visit(url)
     connected(a)
     connected(b)
+    a.fill('#message','private draft')
+    expect_typing(b)
+    expect_typing(a,False)
+    assert 'private draft' not in b.inner_text('body')
+    expect_typing(b,False)
     message(a,b,'Hello 👋',True)
     message(b,a,'<img src=x onerror=alert(1)>')
     for page in [a,b]:
         page.fill('#message','unsent draft')
+    expect_typing(a)
+    expect_typing(b)
     a.evaluate('window.original=document.querySelector("#remote").srcObject')
     a.click('#mic')
     a.click('#next')
@@ -67,6 +80,9 @@ with sync_playwright() as pw:
     empty_chat(c)
     message(c,chosen,'Second chat')
     empty_chat(other)
+    chosen.fill('#message','old match')
+    expect_typing(c)
+    empty_chat(other)
     c.click('#next')
     connected(other)
     connected(c)
@@ -74,6 +90,7 @@ with sync_playwright() as pw:
     empty_chat(other)
     empty_chat(c)
     message(other,c,'New partner')
+    print('Typing, idle expiry, send and Next reset passed',flush=True)
     print('Two-way text, escaping, draft cleanup and immediate rematch isolation passed', flush=True)
     assert not a.eval_on_selector('#local','v=>v.srcObject.getAudioTracks()[0].enabled')
     a.click('#mic')
