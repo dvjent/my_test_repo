@@ -16,29 +16,44 @@ jobs:
     env:
       IMAGE: hello-world-web:${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Build and test
         shell: bash
         run: |
-          docker build -t "$IMAGE" .
+          docker build --provenance=false -t "$IMAGE" .
           docker run -d --name smoke -p 127.0.0.1:3000:80 "$IMAGE"
           curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/actual.html" http://127.0.0.1:3000/
           cmp "$RUNNER_TEMP/actual.html" index.html
-      - name: Deploy over SSH
-        if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != '' && vars.HELLO_WORLD_DEPLOY == 'true'
+          docker rm -f smoke
+          id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
+          {
+            echo "$id $(sha256sum index.html | cut -d' ' -f1)"
+            docker save "$id" | gzip
+          } | sudo bash deploy/receive
+      - name: Deploy over restricted SSH
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
-          HOST: ${{ vars.DEPLOY_HOST }}
-          USERNAME: ${{ vars.DEPLOY_USER }}
-          PRIVATE_KEY: ${{ secrets.DEPLOY_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SERVER: ${{ secrets.HELLO_SERVER }}
+          KEY: ${{ secrets.HELLO_KEY }}
         run: |
+          if [[ -z "$SERVER" && -z "$KEY" ]]; then
+            echo "::notice::Build only. Server credentials are not configured."
+            exit 0
+          fi
           umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$PRIVATE_KEY" > ~/.ssh/deploy
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          remote=(ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$USERNAME@$HOST")
-          docker save "$IMAGE" | gzip | "${remote[@]}" docker load
-          "${remote[@]}" "TAG=$GITHUB_SHA docker compose -f - up -d --wait" < compose.yaml
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$KEY" | tr -d '\r' > "$dir/key"
+          printf '%s\n' "$SERVER" > "$dir/known_hosts"
+          host=${SERVER%% *}
+          [[ "$host" =~ ^[0-9.]+$ ]]
+          id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
+          {
+            echo "$id $(sha256sum index.html | cut -d' ' -f1)"
+            docker save "$id" | gzip
+          } | ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$dir/known_hosts" "hello-deploy@$host" deploy

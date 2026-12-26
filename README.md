@@ -3,7 +3,7 @@ my_test_repo
 
 ## Hello, World!
 
-Nginx serves index.html. Each push to main builds a Docker image tagged with the commit SHA and checks the HTTP response against the original file. Deployment is skipped until HELLO_WORLD_DEPLOY is set to true and DEPLOY_HOST is configured.
+Nginx serves index.html. Each push to main builds a Docker image tagged with the commit SHA and checks the HTTP response against the original file. Deployment starts when both GitHub Actions secrets below are set.
 
 ## Run locally
 
@@ -15,21 +15,21 @@ From the repository root, with Docker and Compose v2 installed, run
 
 Open http://localhost:3000/ in your browser. Run `docker compose down` to stop it.
 
-## Enable deployment
+## Deploy to Ubuntu 24.04 x86-64
 
-Use an x86-64 Linux server reachable from GitHub Actions over SSH on port 22. Install Docker with Compose v2 supporting --wait. Ensure the deploy user can run Docker without sudo. Docker access is highly privileged. Restrict who can modify main and the workflow.
+The server must accept SSH on port 22 from GitHub Actions. Review deploy/setup and deploy/receive first. The setup installs Docker if missing, enables it, creates a dedicated account with a forced SSH command, and prints a one-time key. Use a private terminal with session logging off. The deployment publishes plain HTTP on all IPv4 interfaces on port 3000. Restrict that port at the provider firewall if needed.
 
-Create a dedicated SSH key pair on a trusted computer. Put the public key in the deploy user's ~/.ssh/authorized_keys. Verify the server host key through your provider's console.
+Run from the repository root in your server terminal with your server's public IPv4 address as the argument.
 
-In GitHub under Settings → Secrets and variables → Actions, add these repository settings.
+    bash deploy/setup YOUR_SERVER_IP
 
-| Kind | Name | Value |
-| --- | --- | --- |
-| Secret | DEPLOY_KEY | Complete dedicated private key without a passphrase |
-| Secret | DEPLOY_KNOWN_HOSTS | Verified known_hosts line for the server, including hostname, key type and public key |
-| Variable | DEPLOY_USER | SSH username |
-| Variable | DEPLOY_HOST | Matching DNS name or IP address without a URL scheme |
+In Settings → Secrets and variables → Actions, create two repository secrets.
 
-Set the repository variable HELLO_WORLD_DEPLOY to true when ready. Run Actions → Hello World → Run workflow on main. The workflow sends the tested image directly over SSH and waits for Compose to report healthy. No registry login is needed.
+* HELLO_SERVER holds the single line containing the server address and public SSH host key.
+* HELLO_KEY holds the complete new private key including both marker lines. Copy it directly from the private terminal into GitHub. Close the terminal afterwards.
 
-Visit http://YOUR_SERVER:3000/ from an allowed client. Compose publishes unencrypted HTTP on all interfaces. Restrict inbound TCP 3000 to trusted clients using your provider firewall. Use HTTPS before serving sensitive traffic.
+Run Actions → Hello World → Run workflow on main. Check the deployment log for the verified HTTP response. Later pushes to main deploy automatically. Revert a commit to redeploy earlier content. A failed page check restores the previous container when available. Updates briefly interrupt port 3000.
+
+Treat repository write access as privileged. The deployment key cannot run a general shell, but it can submit Docker archives to the host Docker daemon and replace the web application. Protect main and workflow changes. The receiver is installed once. Review and reinstall it manually if changed. Revoke access with the following server command and remove the two GitHub secrets.
+
+    sudo mv /var/lib/hello-deploy/.ssh/authorized_keys /var/lib/hello-deploy/.ssh/disabled

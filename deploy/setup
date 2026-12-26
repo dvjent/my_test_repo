@@ -1,0 +1,36 @@
+#!/bin/bash
+# Run from the checked-out repository as the normal Ubuntu administrator.
+set -euo pipefail
+umask 077
+host=${1:?Supply the public IPv4 address}
+[[ $host =~ ^[0-9.]+$ ]]
+test -s /etc/ssh/ssh_host_ed25519_key.pub
+if ! command -v docker >/dev/null; then
+  sudo apt-get update
+  sudo apt-get install -y docker.io
+fi
+sudo systemctl enable --now docker
+sudo docker info >/dev/null
+if [[ -n $(ss -H -ltn 'sport = :3000') ]]; then
+  echo "Port 3000 is already in use. Stopping." >&2
+  exit 1
+fi
+if id hello-deploy &>/dev/null; then
+  echo "Account hello-deploy exists. Check it before continuing." >&2
+  exit 1
+fi
+work=$(mktemp -d)
+trap 'rm -f "$work/key" "$work/key.pub" "$work/authorized_keys" "$work/policy"; rmdir "$work"' EXIT
+ssh-keygen -q -t ed25519 -N '' -C hello-actions -f "$work/key"
+echo 'hello-deploy ALL=(root) NOPASSWD: /usr/local/sbin/hello-receive ""' > "$work/policy"
+sudo visudo -cf "$work/policy"
+printf 'restrict,command="sudo -n /usr/local/sbin/hello-receive" %s\n' "$(cat "$work/key.pub")" > "$work/authorized_keys"
+sudo useradd --no-create-home --home-dir /var/lib/hello-deploy --shell /bin/sh hello-deploy
+sudo install -d -o root -g root -m 755 /var/lib/hello-deploy /var/lib/hello-deploy/.ssh
+sudo install -o root -g root -m 755 deploy/receive /usr/local/sbin/hello-receive
+sudo install -o root -g root -m 440 "$work/policy" /etc/sudoers.d/hello-deploy
+sudo install -o root -g root -m 644 "$work/authorized_keys" /var/lib/hello-deploy/.ssh/authorized_keys
+echo "Copy the next line to the GitHub Actions secret HELLO_SERVER"
+awk -v host="$host" '{print host, $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub
+echo "Copy the entire private key below to the GitHub Actions secret HELLO_KEY only. Never paste into chat."
+cat "$work/key"

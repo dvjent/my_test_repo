@@ -1,0 +1,49 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/local/bin
+name=hello-world-deploy
+port=3000
+exec 9>/run/hello-world-deploy.lock
+flock -n 9
+read -r image checksum
+[[ $image =~ ^sha256:[0-9a-f]{64}$ && $checksum =~ ^[0-9a-f]{64}$ ]]
+# The sender saves by ID so the archive has no repository tags.
+timeout 180 docker load -q
+docker image inspect "$image" >/dev/null
+previous=$(docker inspect --type container -f '{{.Image}}' "$name" 2>/dev/null || true)
+check_page() {
+  curl -fsS --max-time 3 "http://127.0.0.1:$port/" | sha256sum | grep -q "^$checksum "
+}
+if [[ $previous == "$image" ]] && check_page; then
+  echo "Already serving the tested page"
+  exit 0
+fi
+if [[ -n $previous ]]; then
+  [[ $(docker inspect -f '{{index .Config.Labels "hello.managed"}}' "$name") == yes ]]
+  docker rename "$name" "$name-old"
+  docker stop "$name-old"
+fi
+if docker run -d --name "$name" --label hello.managed=yes --restart unless-stopped \
+    --user 101:101 --cap-drop ALL --security-opt no-new-privileges --read-only \
+    --tmpfs /run:uid=101 --tmpfs /var/cache/nginx:uid=101 --tmpfs /tmp \
+    --memory 96m --pids-limit 64 --cpus 0.5 --log-opt max-size=2m --log-opt max-file=2 \
+    -p "$port:80" "$image"; then
+  for attempt in {1..15}; do
+    sleep 1
+    if check_page; then
+      echo "Verified HTTP response on port $port for $image"
+      if [[ -n $previous ]]; then
+        docker rm "$name-old"
+        if [[ $previous != "$image" ]]; then docker image rm "$previous" || true; fi
+      fi
+      exit 0
+    fi
+  done
+fi
+echo "Deployment failed. Restoring previous container if present." >&2
+docker rm -f "$name" || true
+if [[ -n $previous ]]; then
+  docker rename "$name-old" "$name"
+  docker start "$name"
+fi
+exit 1
