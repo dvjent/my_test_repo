@@ -14,7 +14,8 @@ with sync_playwright() as pw:
           }""")
         page.goto(url)
         page.set_default_timeout(14000)
-        page.click('#start')
+        assert page.is_disabled('#next')
+        page.get_by_role('button',name='Start video chat',exact=True).click()
         return page
     url=os.getenv('APP_URL','http://localhost:3300')
     def waiting(page):
@@ -57,6 +58,13 @@ with sync_playwright() as pw:
     lobby=browser.new_page()
     lobby.goto(url)
     counts(lobby,0,0)
+    initial={}
+    for width in [1100,375,320]:
+        lobby.set_viewport_size({'width':width,'height':740})
+        assert lobby.is_visible('#next') and lobby.is_disabled('#next')
+        assert lobby.get_by_role('button',name='Start video chat',exact=True).count()==1
+        assert lobby.eval_on_selector('#stop','b=>b.scrollWidth<=b.clientWidth')
+        initial[width]=[lobby.locator(sel).bounding_box() for sel in ['#stop','#next']]
     a=visit(url)
     waiting(a)
     counts(lobby,1,1)
@@ -72,6 +80,7 @@ with sync_playwright() as pw:
         mic=a.locator('#mic').bounding_box()
         stop=a.locator('#stop').bounding_box()
         nxt=a.locator('#next').bounding_box()
+        assert [stop,nxt]==initial[width]
         assert stop['y']==nxt['y'] and stop['x']+stop['width']<nxt['x']
         assert 0<nxt['y']-stage['y']-stage['height']<=16
         assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
@@ -146,7 +155,7 @@ with sync_playwright() as pw:
     for page in [a,b,c]:
         assert page.is_visible('#actions') and page.is_disabled('#next')
         assert page.locator('#stop').inner_text().strip()=='Start'
-        assert page.is_hidden('#start')
+        assert page.locator('#actions button').count()==2
         assert page.eval_on_selector('#local',"v=>v.srcObject.getTracks().every(t=>t.readyState==='ended')")
     print('Random matching, Next, previous partner exclusion, toggles and hang-up passed')
     for p in original:

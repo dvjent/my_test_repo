@@ -1,6 +1,6 @@
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
-const start=$('start'), next=$('next');
+const next=$('next');
 if(location.hash) history.replaceState(null,'','/');
 fetch('/secret-status').then(r=>r.json()).then(s=>{
   if(s.valid===true) $('secret').textContent='secret retrieved';
@@ -29,13 +29,13 @@ function setStopped(stopped){
   toggle.querySelector('span').textContent=stopped?'Start':'Stop';
   toggle.disabled=false;
 }
-start.onclick=begin;
+toggle.onclick=begin;
 async function begin(){
   if(!isSecureContext || !navigator.mediaDevices){
     $('alert').textContent='Open this page over HTTPS or localhost to use your camera and microphone.';
     return;
   }
-  start.disabled=toggle.disabled=true;
+  toggle.disabled=true;
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
   let local,ws,current,pending,deviceReady,ended=false;
@@ -135,9 +135,7 @@ async function begin(){
     ws?.close();
     local?.getTracks().forEach(t=>t.stop());
     $('local').hidden=$('controls').hidden=true;
-    $('actions').hidden=false;
     status('Chat ended',message,'Camera off');
-    start.hidden=true;
     setStopped(true);
     toggle.onclick=begin;
   }
@@ -208,8 +206,7 @@ async function begin(){
     local=await navigator.mediaDevices.getUserMedia({audio:true,video:{width:{ideal:640},height:{ideal:480}}});
     $('local').srcObject=local;
     $('local').hidden=false;
-    start.hidden=true;
-    $('actions').hidden=$('controls').hidden=false;
+    $('controls').hidden=false;
     setStopped(false);
     toggle.onclick=()=>finish('You stopped matching. Press Start to match again.');
     window.addEventListener('pagehide',onHide,{once:true});
@@ -257,7 +254,7 @@ async function begin(){
     await deviceReady;
   }catch{
     if(!local){
-      start.disabled=toggle.disabled=false;
+      toggle.disabled=false;
       $('badge').textContent='Camera off';
       $('alert').textContent='Check camera and microphone permissions and try again.';
     }else failed();

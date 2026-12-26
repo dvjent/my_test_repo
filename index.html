@@ -18,7 +18,6 @@ button{border-radius:14px;padding:0 18px;height:54px;font:inherit}
 button{cursor:pointer;justify-content:center;border:0;background:#24232a;color:white;font-weight:600;transition:transform .16s}
 button:hover{transform:translateY(-2px)}button:disabled{opacity:.6;cursor:wait}
 button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#start{background:#6448e9;width:100%;justify-content:space-between;padding:0 22px;height:60px}
 .hint{display:block;line-height:1.5;margin-top:16px}#controls button{position:relative}
 #stage{position:relative;aspect-ratio:4/3;background:#24232e;border-radius:30px;overflow:hidden;color:white;isolation:isolate}
 #art,video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
@@ -37,14 +36,15 @@ main>section{min-width:0}
 #panel.chatting{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:14px}
 .chatting #title{font-size:clamp(26px,3vw,40px);letter-spacing:-.05em}
 .chatting #intro,.chatting .hint{display:none}
-main:has(#actions:not([hidden])){align-items:start;margin-top:0}
+main{align-items:start;margin-top:0}
 #actions{justify-content:flex-end;margin-top:14px;gap:12px}
-#actions button{transform:none;transition:filter .16s;width:min(124px,46%);height:48px}
+#actions button{transform:none;transition:filter .16s;width:min(124px,39%);height:48px}
 #actions button:enabled:hover{filter:brightness(.92)}
-#stop{background:#cd3047}
-#stop.restart{background:#187449}
+#actions #stop{background:#cd3047;width:min(190px,57%);padding:0 8px;white-space:nowrap}
+@media(max-width:400px){#stop{font-size:15px;gap:5px}#next{padding:0 8px}}
+#actions #stop.restart{background:#187449}
 #stop.restart rect,#stop:not(.restart) path{display:none}
-body:has(#actions:not([hidden])) header{margin-bottom:0}
+header{margin-bottom:0}
 #next{background:#6448e9}
 #next:disabled{cursor:default;background:#e6e2f8;color:#696382;opacity:1;transform:none}
 #actions button:focus-visible{outline:3px solid #24232e;outline-offset:3px}
@@ -61,7 +61,7 @@ body:has(#actions:not([hidden])) header{margin-bottom:0}
 #compose button:disabled{cursor:default;background:#ebe9f8;color:#6448e9;opacity:1}
 #chat-note{grid-column:1/-1;text-align:center}
 #alert{grid-column:1/-1}
-@media(max-width:800px){main:has(#actions:not([hidden])){gap:14px;padding:14px 0}#messages{height:clamp(140px,24svh,260px)}}
+@media(max-width:800px){main{gap:14px;padding:14px 0}#messages{height:clamp(140px,24svh,260px)}}
 #presence{display:flex;gap:14px;align-items:center;font-size:15px;color:#54535f;font-variant-numeric:tabular-nums}
 #presence b{color:#24232e}
 #presence span+span{border-left:1px solid #d6d5dc;padding-left:14px}
@@ -87,7 +87,6 @@ body:has(#actions:not([hidden])) header{margin-bottom:0}
 <section id="panel">
 <h1 id="title">Hello, World!</h1>
 <p id="intro">Meet someone at random on live video and text chat. When either of you moves on, you’ll both look for another partner.</p>
-<button id="start">Start video chat <svg viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button>
 <div id="chat" hidden>
   <div id="messages" role="log" aria-label="Messages" aria-live="polite" tabindex="0"></div>
   <div id="typing" role="status" aria-live="polite"></div>
@@ -120,8 +119,8 @@ body:has(#actions:not([hidden])) header{margin-bottom:0}
 <button id="cam" aria-label="Turn camera off"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg></button>
 </div>
 </div>
-<div class="row" id="actions" role="group" aria-label="Match controls" hidden>
-  <button id="stop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/><path d="M6 4L19 12L6 20Z" fill="currentColor"/></svg><span>Stop</span></button>
+<div class="row" id="actions" role="group" aria-label="Match controls">
+  <button id="stop" class="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/><path d="M6 4L19 12L6 20Z" fill="currentColor"/></svg><span>Start video chat</span></button>
   <button id="next" disabled>Next <svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
 </div>
 </section>
