@@ -7,16 +7,26 @@ password=secrets.token_hex(20)
 salt=secrets.token_hex(16)
 digest=hashlib.scrypt(password.encode(),salt=salt.encode(),n=16384,r=8,p=1,dklen=32).hex()
 def start():
-    proc=subprocess.Popen(['node','server.js'],env=dict(os.environ,PORT='3389',MEDIA_PORT='40389',
-      ADMIN_HASH=salt+':'+digest,MODERATION_DB=directory+'/test.sqlite',ANNOUNCED_ADDRESS=''))
+    env=dict(os.environ,PORT='3389',MEDIA_PORT='40389',ADMIN_HASH=salt+':'+digest,
+             MODERATION_DB=directory+'/test.sqlite',ANNOUNCED_ADDRESS='')
+    if os.getenv('MODERATION_TEST_IMAGE'):
+        proc=subprocess.check_output(['docker','run','-d','--rm','--network','host',
+            '--user',f'{os.getuid()}:{os.getgid()}','--mount',f'type=bind,src={directory},dst=/data',
+            '-e','PORT','-e','MEDIA_PORT','-e','ADMIN_HASH',os.environ['MODERATION_TEST_IMAGE']],
+            env=env,text=True).strip()
+    else:
+        proc=subprocess.Popen(['node','server.js'],env=env)
     for _ in range(60):
         try:
             urllib.request.urlopen(url,timeout=1).close()
             return proc
         except OSError: time.sleep(.1)
-    proc.kill()
+    stop(proc)
     raise RuntimeError('Startup failed')
-def stop():
+def stop(proc):
+    if isinstance(proc,str):
+        subprocess.run(['docker','kill',proc],check=True)
+        return
     proc.kill()
     proc.wait(timeout=15)
 def login():
@@ -61,7 +71,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         b.get_by_text('This browser has been banned from matching.').wait_for(timeout=15000)
         admin.click('#logout')
         admin.wait_for_selector('#login')
-        stop()
+        stop(proc)
         proc=start()
         login()
         admin.select_option('#filter','banned')
@@ -77,5 +87,5 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.wait_for_selector('article:nth-child(2)')
         print('Login, review, import, live disconnect, persistent ban, unban and persistent block passed')
     finally:
-        stop()
+        stop(proc)
         browser.close()
