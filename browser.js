@@ -17,6 +17,43 @@ for(const button of layouts){
   };
 }
 
+// Keep the same controls and media elements when crossing the desktop breakpoint.
+const desktop=matchMedia('(min-width:801px) and (min-height:521px)');
+const backdrop=$('backdrop');
+let paintTimer;
+function updateBackdrop(){
+  clearInterval(paintTimer);
+  const ctx=backdrop.getContext('2d');
+  if(!ctx) return;
+  ctx.clearRect(0,0,backdrop.width,backdrop.height);
+  if(!desktop.matches || !$('stage').classList.contains('paired')) return;
+  // A tiny, infrequently sampled canvas supplies color behind the uncropped feeds.
+  function paint(){
+    const mode=$('stage').dataset.layout;
+    const w=backdrop.width/(mode==='split'?2:1);
+    const h=backdrop.height/(mode==='stacked'?2:1);
+    ctx.clearRect(0,0,backdrop.width,backdrop.height);
+    if($('remote').readyState>=2) ctx.drawImage($('remote'),0,0,w,h);
+    if(mode!=='pip' && $('local').readyState>=2){
+      ctx.save();
+      ctx.translate(backdrop.width,backdrop.height-h);
+      ctx.scale(-1,1);
+      ctx.drawImage($('local'),0,0,w,h);
+      ctx.restore();
+    }
+  }
+  paint();
+  paintTimer=setInterval(paint,200);
+}
+function dockControls(){
+  if(desktop.matches) $('actions').prepend($('controls'));
+  else $('stage').append($('controls'));
+  updateBackdrop();
+}
+desktop.addEventListener('change',dockControls);
+dockControls();
+new MutationObserver(updateBackdrop).observe($('stage'),{attributes:true,attributeFilter:['class','data-layout']});
+
 // Some mobile keyboards shrink only the visual viewport.
 function fitChat(){
   if(!document.body.classList.contains('in-call')) return;

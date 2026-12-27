@@ -102,26 +102,35 @@ with sync_playwright() as pw:
         a.click('#cancel')
         assert 0<local['x']-stage['x']<=17
         assert 0<stage['y']+stage['height']-local['y']-local['height']<=17
-        assert local['x']+local['width']<mic['x']
+        if width>800:
+            assert mic['y']==stop['y'] and mic['x']==stage['x']
+        else:
+            assert local['x']+local['width']<mic['x']
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
     a.evaluate('window.streams=[document.querySelector("#remote").srcObject,document.querySelector("#local").srcObject]')
     assert a.locator('#layouts button').count()==3
     assert a.is_hidden('#title')
-    for width,height in [(1440,1000),(1366,768),(375,812),(320,640),(844,390),(375,430),(667,375)]:
+    for width,height in [(2048,1180),(1440,1000),(1366,768),(801,521),(375,812),(320,640),(844,390),(375,430),(667,375)]:
         a.set_viewport_size({'width':width,'height':height})
-        for layout in ['stacked','split']:
+        desktop=width>800 and height>520
+        anchors=['#chat','#compose','#mic','#cam','#stop','#next','#stage']
+        fixed=[a.locator(s).bounding_box() for s in anchors]
+        for layout in ['stacked','split','pip'] if desktop else ['stacked','split']:
             a.click('#layouts [data-layout='+layout+']')
             stage=a.locator('#stage').bounding_box()
             remote=a.locator('#remote').bounding_box()
             own=a.locator('#local').bounding_box()
-            assert a.eval_on_selector_all('video',"vs=>vs.every(v=>getComputedStyle(v).objectFit==='contain')")
+            assert a.eval_on_selector_all('#remote' if layout=='pip' else 'video',"vs=>vs.every(v=>getComputedStyle(v).objectFit==='contain')")
             assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
-            axis,size=('y','height') if layout=='stacked' else ('x','width')
-            assert abs(own[size]-remote[size])<1
-            assert abs(own[axis]-remote[axis]-remote[size]-2)<1
-            if width==1440:
-                expected=(640,720) if layout=='stacked' else (840,360)
-                assert (stage['width'],stage['height'])==expected,stage
+            if layout!='pip':
+                axis,size=('y','height') if layout=='stacked' else ('x','width')
+                assert abs(own[size]-remote[size])<1
+                assert abs(own[axis]-remote[axis]-remote[size]-2)<1
+            if desktop:
+                assert fixed==[a.locator(s).bounding_box() for s in anchors],(width,height,layout)
+                assert stage['width']>width*.55 and stage['height']>height*.65,stage
+                assert a.is_visible('#backdrop')
+                assert a.evaluate('document.documentElement.scrollHeight<=innerHeight')
             for selector in ['#message','#send','#stop','#next','#mic','#cam','#safety']:
                 assert a.eval_on_selector(selector,'b=>{const r=b.getBoundingClientRect();return r.height>0 && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth}'),(width,height,selector,a.locator(selector).bounding_box())
             box=a.locator('#chat').bounding_box()
@@ -229,7 +238,7 @@ with sync_playwright() as pw:
     for page in [a,b,c]:
         assert page.is_visible('#actions') and page.is_disabled('#next')
         assert page.locator('#stop').inner_text().strip()=='Start'
-        assert page.locator('#actions button').count()==2
+        assert page.locator('#actions button:visible').count()==2
         assert page.eval_on_selector('#local',"v=>v.srcObject.getTracks().every(t=>t.readyState==='ended')")
     print('Random matching, Next, previous partner exclusion, toggles and hang-up passed')
     for p in original:

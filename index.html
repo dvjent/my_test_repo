@@ -126,16 +126,7 @@ header{margin-bottom:0}
 #stage[data-layout=split]{width:100%;aspect-ratio:7/3;min-height:220px}
 #stage:not([data-layout=pip]) :is(video,#art){object-fit:contain}
 #stage:not([data-layout=pip]) #controls{bottom:10px}
-@media(min-width:801px){
-  #video-panel{grid-area:1/1}
-  main:has(#stage[data-layout=split]){
-    width:min(1260px,94%);grid-template-columns:min(67%,840px) minmax(270px,1fr);gap:3%;
-  }
-  main:has(#stage[data-layout=stacked]) #video-panel{width:min(100%,640px);justify-self:center}
-}
-@media(min-width:801px) and (max-width:960px){
-  main:has(#stage[data-layout=split]){grid-template-columns:minmax(0,1fr) 270px}
-}
+@media(min-width:801px){#video-panel{grid-area:1/1}}
 @media(max-width:800px){
   main:has(#stage[data-layout=split]){width:96%;max-width:760px}
   #stage[data-layout=split]{min-height:min(36vw + 120px,405px)}
@@ -151,12 +142,42 @@ header{margin-bottom:0}
 #message{font-size:16px}
 body.in-call{--visible:100dvh}
 .in-call #stage{width:100%;min-height:0;max-height:calc(var(--visible) - 250px)}
+#chat h2,#backdrop{display:none}
+/* The desktop viewport sizes both columns. Only the feeds change layout. */
 @media(min-width:801px) and (min-height:521px){
-  .in-call main{padding-bottom:0}
-  .in-call main:has(#stage[data-layout=stacked]){padding-top:12px}
-  .in-call #stage{max-height:calc(var(--visible) - 285px)}
-  .in-call #stage[data-layout=stacked]{max-height:calc(var(--visible) - 245px)}
-  .in-call footer{padding:12px 0}
+  body{--gutter:clamp(14px,1.5vw,32px);height:100dvh;padding:0 var(--gutter)}
+  header,footer,main{width:100%;margin:0;padding:0;border:0}
+  header{flex:none;height:76px}
+  footer,.in-call footer{flex:none;height:28px;padding:0;font-size:12px}
+  main{
+    flex:1;min-height:0;grid-template-columns:minmax(0,1fr) clamp(300px,27vw,480px);
+    grid-template-rows:minmax(0,1fr);gap:var(--gutter);align-items:stretch;
+  }
+  #video-panel{display:flex;flex-direction:column;min-height:0}
+  #layouts{position:absolute;top:15px;left:50%;transform:translateX(-50%);margin:0}
+  #layouts button{height:38px;width:auto;padding:0 12px;font-size:13px;gap:7px}
+  #layouts svg{width:22px;height:22px}
+  @media(min-width:1050px){#layouts button:after{content:attr(aria-label)}}
+  #video-panel #stage{width:100%;flex:1;min-height:0;max-height:none;aspect-ratio:auto;border-radius:22px;background:#24232e}
+  #stage.paired video{object-fit:contain;background:transparent}
+  #stage.paired[data-layout=pip] #local{width:21%;background:#24232e;object-fit:cover}
+  #stage.paired:after{content:"You";position:absolute;bottom:14px;left:14px;z-index:2;
+    background:#151420bf;padding:6px 10px;border-radius:20px;font-size:13px;pointer-events:none}
+  #stage.paired[data-layout=pip]:after{bottom:24px;left:24px}
+  #stage.paired[data-layout=split]:after{left:calc(50% + 14px)}
+  #stage.paired canvas{display:block;width:100%;height:100%;position:absolute;inset:0;filter:blur(30px) brightness(.55);transform:scale(1.1)}
+  #actions{flex:none}
+  #actions #controls{position:static;margin-right:auto}
+  #controls button{width:48px;height:48px;border:1px solid #dedce6}
+  #actions #stop{width:170px}
+  #actions #next{width:120px}
+  #panel:not(.chatting){overflow:auto;padding:20px;background:white;border:1px solid #dedde6;border-radius:20px}
+  #title{font-size:34px}
+  #chat h2{display:block;margin:0;padding:20px;font-size:19px;letter-spacing:-.5px;border-bottom:1px solid #ecebf0}
+  #messages{padding:20px;align-content:safe end}
+  .bubble.mine{background:#ede8ff;color:#38227b}
+  #compose{padding:14px}
+  @media(max-width:900px){#actions #stop{width:152px;font-size:14px}#actions #next{width:98px}}
 }
 /* Keep the composer above browser chrome and the on-screen keyboard. */
 @media(max-width:800px), (max-height:520px){
@@ -267,6 +288,7 @@ body.in-call{--visible:100dvh}
   <small id="topic-help">We’ll try shared topics first, then match you randomly.</small>
 </form>
 <div id="chat" hidden>
+  <h2>Messages</h2>
   <div id="shared" role="status"></div>
   <div id="messages" role="log" aria-label="Messages" aria-live="polite" tabindex="0"></div>
   <div id="typing" role="status" aria-live="polite"></div>
@@ -296,6 +318,7 @@ body.in-call{--visible:100dvh}
 <g fill="none" stroke="#24232e" stroke-width="10" stroke-linecap="round"><path d="M329 235q13-28 27 0M395 235q14-28 28 0M343 273q33 46 69 0"/></g></g>
 <path d="M523 306q2 18 19 20q-17 2-19 20q-2-18-19-20q17-2 19-20" fill="white"/>
 </svg>
+<canvas id="backdrop" width="80" height="60" aria-hidden="true"></canvas>
 <video id="remote" autoplay playsinline hidden></video><video id="local" autoplay muted playsinline hidden></video>
 <div id="badge" role="status">Camera off</div>
 <button id="safety" title="Report / Block" aria-label="Report / Block" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z M12 7v5m0 4v.1"/></svg></button>
