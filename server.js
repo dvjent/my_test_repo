@@ -1,3 +1,4 @@
+import {monitorTurn,turnHealth} from './turn-health.js';
 import {turnConfigured,iceServers} from './turn.js';
 import {detectCountry} from './country.js';
 import {countries,topicKey,topicLimit,preferences,accepts,fallbackSeconds} from './topics.js';
@@ -48,6 +49,10 @@ function browserId(req){
   return req.headers.cookie?.match(/(?:^|; *)chat_id=([a-f0-9-]{36})(?:;|$)/)?.[1];
 }
 const server = createServer((req,res) => {
+  if(req.method==='GET' && req.url==='/turn-health'){
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+    return res.end(JSON.stringify(turnHealth()));
+  }
   if(req.url.startsWith('/admin/api/')){
     admin(req,res,req.url.slice('/admin/api/'.length),user=>{
       for(const ws of sockets.clients) if(ws.user===user) ws.close(4003,'Banned');
@@ -320,4 +325,5 @@ sockets.on('connection', (ws,req) => {
     finally{busy=false;}
   });
 });
+monitorTurn();
 server.listen(Number(env.PORT || 3000),'0.0.0.0');

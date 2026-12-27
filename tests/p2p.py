@@ -73,6 +73,15 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.click('#login button')
         expect(admin.locator('#dashboard')).to_be_visible()
         expect(admin.locator('#mode')).to_have_value('mediasoup')
+        admin.click('#test-turn')
+        for protocol in ['udp','tcp']:
+            expect(admin.locator('#browser-'+protocol)).to_have_text('Healthy',timeout=16000)
+        admin.reload()
+        for protocol in ['udp','tcp']:
+            expect(admin.locator('#server-'+protocol)).to_have_text('Healthy',timeout=35000)
+        expect(admin.locator('#mode')).to_have_value('mediasoup')
+        assert admin.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        print('Authenticated server and browser TURN checks passed',flush=True)
         admin.select_option('#mode','p2p')
         admin.click('#apply')
         expect(admin.locator('#mode-status')).to_contain_text('P2P active',timeout=16000)

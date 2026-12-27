@@ -67,6 +67,7 @@ $('save-filters').onclick=async()=>{
 let activeMode,applying=false;
 function showMode(mode,turn){
   activeMode=mode;
+  $('test-turn').disabled=!turn;
   $('mode').value=mode;
   $('mode').querySelector('[value=p2p]').disabled=!turn;
   $('apply').disabled=true;
@@ -74,23 +75,72 @@ function showMode(mode,turn){
     mode==='p2p'?'P2P active with TURN fallback.':'Mediasoup active. Applying P2P will test TURN first.';
 }
 $('mode').onchange=()=>{$('apply').disabled=activeMode===$('mode').value;};
-async function checkRelay(){
-  const config=await request('turn-test');
-  if(!config) return false;
-  const pc=new RTCPeerConnection({iceServers:config.iceServers,iceTransportPolicy:'relay'});
-  let timer;
+const protocols=['udp','tcp'];
+function indicator(source,protocol,value){
+  const el=$(source+'-'+protocol);
+  el.textContent=value;
+  el.dataset.state=value==='Healthy'?'ok':['Pending','Testing…','Not tested'].includes(value)?'idle':'bad';
+}
+async function refreshHealth(){
+  if($('dashboard').hidden) return;
   try{
+    const response=await fetch('/turn-health',{cache:'no-store'});
+    if(!response.ok) throw Error();
+    const health=await response.json();
+    const stale=health.checkedAt && Date.now()-Date.parse(health.checkedAt)>420000;
+    for(const p of protocols) indicator('server',p,stale?'Stale':health[p]);
+    $('turn-time').textContent=health.checkedAt?'Server checked '+new Date(health.checkedAt).toLocaleString()+' · Every 5 minutes':'Waiting for the first server check.';
+    if(health.lastFailure) $('turn-time').textContent+=' Last failure '+new Date(health.lastFailure.checkedAt).toLocaleString()+'.';
+  }catch{
+    for(const p of protocols) indicator('server',p,'Unavailable');
+    $('turn-time').textContent='Could not read the server check.';
+  }
+}
+setInterval(refreshHealth,30000);
+
+async function allocation(server){
+  if(!server) return 'Missing URL';
+  let pc,timer,lastCode;
+  try{
+    pc=new RTCPeerConnection({iceServers:[server],iceTransportPolicy:'relay'});
     const result=new Promise(resolve=>{
-      timer=setTimeout(()=>resolve(false),12000);
+      timer=setTimeout(()=>resolve(lastCode?'ICE '+lastCode:'Timeout'),12000);
+      pc.onicecandidateerror=e=>{lastCode=e.errorCode;};
       pc.onicecandidate=({candidate})=>{
-        if(!candidate || candidate.type==='relay') resolve(!!candidate);
+        if(!candidate) resolve(lastCode?'ICE '+lastCode:'No relay');
+        else if(candidate.type==='relay') resolve('Healthy');
       };
     });
     pc.createDataChannel('probe');
     await pc.setLocalDescription(await pc.createOffer());
     return await result;
-  }finally{clearTimeout(timer);pc.close();}
+  }catch{return 'Browser error';}
+  finally{clearTimeout(timer);pc?.close();}
 }
+async function checkRelay(){
+  $('test-turn').disabled=$('apply').disabled=$('mode').disabled=true;
+  $('turn-result').textContent='Testing this browser’s connection…';
+  for(const p of protocols) indicator('browser',p,'Testing…');
+  try{
+    const config=await request('turn-test');
+    const results=await Promise.all(protocols.map(async p=>{
+      const server=config?.iceServers.find(s=>s.urls.endsWith('transport='+p));
+      const value=config?await allocation(server):'Config unavailable';
+      indicator('browser',p,value);
+      return value==='Healthy';
+    }));
+    $('turn-result').textContent=(results.every(Boolean)?'Both transports allocated a relay.':results.some(Boolean)?'One transport failed. Compare with the server check.':'Neither transport allocated a relay. Check the network and relay credentials.')+' '+new Date().toLocaleTimeString();
+    return results.some(Boolean);
+  }finally{
+    $('test-turn').disabled=false;
+    if(!applying){
+      $('mode').disabled=false;
+      $('mode').onchange();
+    }
+    refreshHealth();
+  }
+}
+$('test-turn').onclick=checkRelay;
 $('apply').onclick=async()=>{
   const mode=$('mode').value;
   applying=$('mode').disabled=$('apply').disabled=true;
@@ -118,7 +168,8 @@ async function load(){
   if(!result || seq!==version) return;
   signedIn(true);
   displayFilters(result.filters);
-  if(!applying) showMode(result.mode,result.turn);
+  if(!applying && !$('mode').disabled) showMode(result.mode,result.turn);
+  refreshHealth();
   if(page && !result.rows.length){page--;return load();}
   $('rows').replaceChildren(...result.rows.slice(0,25).map(card));
   $('empty').hidden=!!result.rows.length;

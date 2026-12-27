@@ -105,3 +105,11 @@ The app uses Google STUN on port 19302 and stun-turn.chattooi.com for STUN and T
 The browser needs the static credential for TURN. Matched P2P participants and administrators testing TURN can inspect and reuse it. Use a dedicated account with quotas and rotate it at the provider if exposed. Never commit it or include it in the browser bundle.
 
 Choosing P2P and clicking Apply tests a TURN allocation from the administrator’s browser. If the test fails, the existing mode stays in place. GitHub Actions uses a disposable local TURN account to test direct and relayed calls independently of production.
+
+### TURN diagnostics and recovery
+
+The app makes authenticated IPv4 TURN allocations at startup and every five minutes over both UDP and TCP to port 3478. Each probe requests a short allocation and sends a zero-lifetime refresh to release it. The public, no-store GET /turn-health endpoint returns only transport results, the check time and the most recent failure since startup. No request to that endpoint triggers network traffic to the relay. Treat results older than seven minutes as stale. These tests cover allocation, not end-to-end media delivery.
+
+In /admin, Test TURN makes separate browser allocations without changing the active mode. If only browser checks fail, compare another network. If both sources fail, check the relay, firewall, DNS and credential. The existing P2P mode check requires at least one working transport.
+
+The separate TURN host runs coturn.service under systemd. Check with systemctl show coturn -p Restart -p ActiveState -p UnitFileState. Restart=on-failure recovers from crashes, subject to systemd start limits. A hung service or firewall failure can still require intervention.

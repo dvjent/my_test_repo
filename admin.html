@@ -21,10 +21,18 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 [hidden]{display:none!important}
 #matching input{width:20px;min-height:20px;margin:0;accent-color:#6448e9}
 #matching label{display:flex;align-items:center;gap:6px}
-#matching,#routing{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
+#relay,#matching,#routing{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
 #routing select{max-width:100%;font-size:16px}
 #routing button{color:white;background:#6448e9}
 #routing small{margin:10px 0 0}
+#relay table{width:100%;border-collapse:collapse;margin-top:12px;text-align:left;font-size:14px}
+#relay th,#relay td{border-top:1px solid #eeedf3;padding:10px 2px;overflow-wrap:anywhere}
+#relay td{font-weight:600;color:#656471}
+#relay [data-state=ok]{color:#167141}
+#relay [data-state=bad]{color:#a5233b}
+#relay [data-state]:before{content:"● ";font-size:11px}
+#test-turn{background:#6448e9;color:white}
+@media(max-width:450px){#relay{padding:12px}#relay table{table-layout:fixed;font-size:13px}}
 </style>
 <main>
 <header><b><span>Hello</span> / Moderation</b><button id="logout" hidden>Sign out</button></header>
@@ -42,6 +50,18 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
   </nav>
   <small id="mode-status" role="status"></small>
   <small>Changes apply to new matches. Direct connections may reveal partners’ public IP addresses. Mediasoup keeps them private from each other.</small>
+</section>
+<section id="relay">
+  <nav><b>TURN health</b><button id="test-turn">Test TURN</button></nav>
+  <table aria-label="TURN allocation results">
+    <thead><tr><th>Source</th><th>UDP</th><th>TCP</th></tr></thead>
+    <tbody>
+      <tr><th>Server</th><td id="server-udp">Pending</td><td id="server-tcp">Pending</td></tr>
+      <tr><th>Browser</th><td id="browser-udp">Not tested</td><td id="browser-tcp">Not tested</td></tr>
+    </tbody>
+  </table>
+  <small id="turn-time"></small>
+  <small id="turn-result" role="status">Test TURN checks this browser without changing the video connection or using your camera.</small>
 </section>
 <section id="matching">
   <b>Match filters</b>
