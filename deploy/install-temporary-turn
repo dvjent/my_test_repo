@@ -1,0 +1,79 @@
+#!/bin/bash
+# Install an independent instance without restarting the shared Chattooi service.
+set -euo pipefail
+umask 077
+ip=208.113.133.124
+conf=/etc/hello-turn.conf
+unit=/etc/systemd/system/hello-turn.service
+[[ $EUID == 0 && -x /usr/bin/turnserver ]]
+ip -4 -o addr show | grep -F " $ip/" >/dev/null
+[[ $(timedatectl show -p NTPSynchronized --value) == yes ]]
+[[ $(systemctl --version | awk 'NR==1{print $2}') -ge 247 ]]
+if [[ -e $conf || -e $unit ]] || systemctl cat hello-turn.service >/dev/null 2>&1; then
+  echo 'Existing setup found. No changes made.'
+  exit 1
+fi
+busy=$(ss -H -antu 'sport = :3479 or ( sport >= :48000 and sport <= :48199 )')
+if [[ -n $busy ]]; then echo 'New TURN ports in use. No changes made.'; exit 1; fi
+secret=$(openssl rand -hex 32)
+cat > "$conf" <<CFG
+listening-ip=$ip
+relay-ip=$ip
+listening-port=3479
+min-port=48000
+max-port=48199
+realm=omegle18.me
+fingerprint
+use-auth-secret
+static-auth-secret=$secret
+no-tls
+no-dtls
+no-cli
+no-tcp-relay
+no-multicast-peers
+no-software-attribute
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=224.0.0.0-255.255.255.255
+user-quota=8
+total-quota=100
+max-bps=500000
+relay-threads=1
+pidfile=/tmp/hello-turn.pid
+userdb=/tmp/hello-turn.db
+log-file=stdout
+CFG
+cat > "$unit" <<'UNIT'
+[Unit]
+Description=Hello temporary TURN relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+LoadCredential=turn.conf:/etc/hello-turn.conf
+ExecStart=/usr/bin/turnserver -c %d/turn.conf
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+chmod 644 "$unit"
+systemctl daemon-reload
+systemctl enable --now hello-turn.service
+sleep 3
+systemctl is-active hello-turn.service coturn.service
+for proto in udp tcp; do
+  ss -H -ln --"$proto" 'sport = :3479' | grep -F "$ip:3479" >/dev/null
+done
+echo 'New listener ready. Keep /etc/hello-turn.conf private.'
