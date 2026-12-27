@@ -19,6 +19,7 @@ jobs:
                   tx=secrets.token_bytes(12)
                   try:
                       s.connect(addr)
+                      if kind==socket.SOCK_STREAM: print(label,'TCP connected')
                       s.sendall(struct.pack('!HHI12sHHI',3,8,0x2112a442,tx,25,4,17<<24))
                       data=s.recv(2048)
                       if data[8:20]!=tx:
@@ -33,6 +34,21 @@ jobs:
                           pos+=4+((size+3)//4)*4
                       print(label,'TURN message',data[:2].hex())
                   except OSError as e: print(label,str(e))
-          with concurrent.futures.ThreadPoolExecutor(4) as pool:
+          def stun(host,port):
+              with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:
+                  s.settimeout(4)
+                  tx=secrets.token_bytes(12)
+                  s.connect((host,port))
+                  for i in range(2):
+                      try:
+                          s.sendall(struct.pack('!HHI12s',1,0,0x2112a442,tx))
+                          if s.recv(2048)[8:20]==tx:
+                              print(host,port,'STUN reply')
+                              return
+                      except OSError as e: print(host,port,str(e))
+          with concurrent.futures.ThreadPoolExecutor(8) as pool:
+              pool.submit(stun,'stun1.l.google.com',19302)
+              pool.submit(stun,'stun.cloudflare.com',3478)
+              pool.submit(stun,host,3478)
               list(pool.map(check,[i for t in (socket.SOCK_STREAM,socket.SOCK_DGRAM) for i in socket.getaddrinfo(host,3478,type=t)]))
           PY
