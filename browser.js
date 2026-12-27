@@ -2,6 +2,21 @@ import {topicKey,topicLimit} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
 const next=$('next');
+const layouts=[...$('layouts').querySelectorAll('button')];
+function selectLayout(name){
+  if(!layouts.some(button=>button.dataset.layout===name)) name='pip';
+  $('stage').dataset.layout=name;
+  for(const button of layouts) button.setAttribute('aria-pressed',String(button.dataset.layout===name));
+}
+// Storage may be unavailable in private browsing. The controls still work in memory.
+try{selectLayout(localStorage.getItem('hello.videoLayout'));}catch{}
+for(const button of layouts){
+  button.onclick=()=>{
+    selectLayout(button.dataset.layout);
+    try{localStorage.setItem('hello.videoLayout',button.dataset.layout);}catch{}
+  };
+}
+
 if(location.hash) history.replaceState(null,'','/');
 fetch('/secret-status').then(r=>r.json()).then(s=>{
   if(s.valid===true) $('secret').textContent='secret retrieved';

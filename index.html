@@ -21,8 +21,21 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 .hint{display:block;line-height:1.5;margin-top:16px}#controls button{position:relative}
 #stage{position:relative;aspect-ratio:4/3;background:#24232e;border-radius:30px;overflow:hidden;color:white;isolation:isolate}
 #art,video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+#layouts{display:flex;justify-content:center;gap:4px;width:fit-content;padding:4px;margin:0 auto 12px;background:#e9e8e6;border-radius:16px}
+#layouts button{width:54px;height:44px;padding:0;border-radius:12px;background:transparent;color:#26252d;transform:none}
+#layouts button:hover{background:#fff9}
+#layouts button[aria-pressed=true]{background:#6448e9;color:white}
+#layouts button:focus-visible{outline:2px solid #24232e;outline-offset:1px}
+#layouts svg{width:26px;height:26px}
 #local{transform:scaleX(-1)}
-#stage.paired #local{width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
+#stage.paired #art{display:none}
+#stage.paired{background:#f8f8f3}
+#stage.paired video{background:#24232e}
+#stage.paired[data-layout=stacked] video{height:calc(50% - 1px)}
+#stage.paired[data-layout=stacked] #local{top:auto}
+#stage.paired[data-layout=split] video{width:calc(50% - 1px)}
+#stage.paired[data-layout=split] #local{left:auto}
+#stage.paired[data-layout=pip] #local{width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
 #controls{position:absolute;bottom:22px;left:0;right:0;justify-content:center}
 #controls button{background:#ffffffed;color:#181820;border-radius:50%;width:50px;height:50px;padding:0}
 #controls button.off{background:#e24155;color:white}
@@ -69,8 +82,8 @@ header{margin-bottom:0}
 #presence.live span:first-child:before{background:#289653;box-shadow:0 0 0 4px #28965316}
 #stage{container-type:inline-size}
 @container (max-width:410px){
-  #stage.paired #local{bottom:12px;left:12px;border-radius:12px}
-  #stage.paired #controls{left:26%}
+  #stage.paired[data-layout=pip] #local{bottom:12px;left:12px;border-radius:12px}
+  #stage.paired[data-layout=pip] #controls{left:26%}
 }
 @media(max-width:450px){
   #presence{font-size:13px;gap:8px}
@@ -78,8 +91,8 @@ header{margin-bottom:0}
   header strong{font-size:25px}
   header strong svg{width:30px}
 }
-#safety{position:absolute;right:14px;top:14px;height:44px;padding:0 13px;gap:6px;font-size:14px;background:#171621e6;border:1px solid #ffffff52;border-radius:24px}
-#safety svg{width:18px}
+#safety{position:absolute;right:14px;top:14px;width:44px;height:44px;padding:0;background:#171621e6;border:1px solid #ffffff52;border-radius:24px}
+#safety svg{width:21px}
 #notice{position:absolute;top:68px;left:50%;transform:translateX(-50%);background:#171621ed;padding:10px 16px;border-radius:18px;font-size:14px;white-space:nowrap}
 #notice:empty{display:none}
 #review{width:min(390px,94%);padding:22px;border:none;border-radius:22px;color:#24232e}
@@ -147,7 +160,12 @@ header{margin-bottom:0}
 <div id="alert" role="alert"></div>
 </section>
 <section id="video-panel">
-<div id="stage">
+<div id="layouts" role="group" aria-label="Video layout">
+  <button data-layout="pip" aria-pressed="true" title="Picture-in-picture" aria-label="Picture-in-picture"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="5" y="12" width="7" height="5" rx=".6"/></svg></button>
+  <button data-layout="stacked" aria-pressed="false" title="Stacked" aria-label="Stacked"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 12h20"/></svg></button>
+  <button data-layout="split" aria-pressed="false" title="Side-by-side" aria-label="Side-by-side"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/></svg></button>
+</div>
+<div id="stage" data-layout="pip">
 <svg id="art" viewBox="0 0 600 450" aria-hidden="true">
 <g fill="none" stroke="#373642" stroke-width="1.5"><circle cx="300" cy="245" r="220"/><circle cx="300" cy="245" r="280"/><circle cx="300" cy="245" r="340"/></g>
 <g fill="#fff"><path d="M464 50q2 24 24 26q-22 2-24 26q-2-24-24-26q22-2 24-26"/><path d="M92 152q2 16 17 18q-15 2-17 18q-2-16-17-18q15-2 17-18"/></g>
@@ -161,7 +179,7 @@ header{margin-bottom:0}
 </svg>
 <video id="remote" autoplay playsinline hidden></video><video id="local" autoplay muted playsinline hidden></video>
 <div id="badge" role="status">Camera off</div>
-<button id="safety" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z M12 7v5m0 4v.1"/></svg>Report / Block</button>
+<button id="safety" title="Report / Block" aria-label="Report / Block" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z M12 7v5m0 4v.1"/></svg></button>
 <div id="notice" role="status"></div>
 <div class="row" id="controls" hidden>
 <button id="mic" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
