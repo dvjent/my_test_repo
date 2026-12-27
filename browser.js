@@ -98,7 +98,7 @@ function summarize(){
   const selected=[];
   if(destination) selected.push(names.of(destination)+(worldwide?' → Worldwide':' only'));
   if(seeking) selected.push(seeking);
-  if(!selected.length && fields.some(id=>$(id).value)) selected.push('Preferences set');
+  if(!selected.length && ($('gender').value || (enabled.country && $('country').selectedIndex>0))) selected.push('Preferences set');
   $('selected').textContent=selected.join(' · ');
 }
 $('open-filters').onclick=()=>$('preferences').showModal();
@@ -116,9 +116,19 @@ function applyFilters(filters){
   for(const key of ['country','gender']){
     const group=$(key+'-fields');
     group.hidden=!filters[key];
-    if(group.hidden) for(const select of group.querySelectorAll('select')) select.value='';
+    if(group.hidden) for(const select of group.querySelectorAll('select')){
+      if(select.id!=='country' || select.value!=='auto') select.value='';
+    }
   }
-  if(!filters.country) $('worldwide').checked=true;
+  $('flag-hint').hidden=!filters.country;
+  if(!filters.country){
+    $('worldwide').checked=true;
+    $('country').options[0].text='Automatic (IP)';
+  }else{
+    fetch('/country').then(r=>r.json()).then(({country})=>{
+      if(enabled.country && countries.includes(country)) $('country').options[0].text='Automatic · '+names.of(country);
+    }).catch(()=>{});
+  }
   summarize();
   for(const el of document.querySelectorAll('#topics label,#topic-count,#topic-box,#topic-error,#topic-help')) el.hidden=!filters.topics;
   if(!filters.topics){
@@ -326,6 +336,7 @@ async function begin(){
         }
       }
     }
+    $('badge').querySelector('img')?.remove();
     current=null;
     clearTimeout(old?.timer);
     old?.pc?.close();
@@ -460,6 +471,13 @@ async function begin(){
       clearTimeout(call.timer);
       $('stage').classList.add('paired');
       $('badge').textContent='Connected';
+      if(countries.includes(call.flag)){
+        const flag=new Image();
+        flag.src='/flags/'+call.flag+'.svg';
+        flag.alt=flag.title='Partner’s approximate country · '+names.of(call.flag);
+        flag.onerror=()=>flag.remove();
+        $('badge').append(flag);
+      }
     };
     video.hidden=false;
     video.play().catch(()=>{
@@ -502,7 +520,7 @@ async function begin(){
         next.disabled=false;
         resetChat(true);
         if(m.shared?.length) $('shared').textContent='In common · '+m.shared.join(' · ');
-        const call=current={id:m.match,stream:new MediaStream()};
+        const call=current={id:m.match,flag:m.flag,stream:new MediaStream()};
         call.timer=setTimeout(()=>{if(current===call) skip()},20000);
         if(m.mode==='p2p' && !consented){
           consented=confirm('Direct video chat may reveal your public IP address to partners. Allow P2P with TURN fallback until you press Stop?');

@@ -1,0 +1,35 @@
+"""Simulate the trusted local proxy for two callers without sending real IPs."""
+from playwright.sync_api import sync_playwright,expect
+import os
+
+url=os.getenv('APP_URL','http://localhost:3300')
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
+        args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+    def join(ip,width,height):
+        page=browser.new_page(viewport={'width':width,'height':height},extra_http_headers={'X-Real-IP':ip})
+        page.goto(url)
+        page.click('#stop')
+        return page
+    a=join('2001:4860:4860::8888',1440,900)
+    b=join('81.2.69.142',320,568)
+    for page,code in [(a,'GB'),(b,'US')]:
+        expect(page.locator('#badge')).to_have_text('Connected',timeout=15000)
+        flag=page.locator('#badge img')
+        expect(flag).to_have_attribute('src','/flags/'+code+'.svg')
+        page.wait_for_function("document.querySelector('#badge img')?.naturalWidth>0")
+        assert page.evaluate("document.querySelector('#badge').getBoundingClientRect().right<document.querySelector('#safety').getBoundingClientRect().left")
+    a.click('#next')
+    for page in (a,b):
+        expect(page.locator('#badge img')).to_have_count(0)
+    a.click('#stop')
+    b.click('#stop')
+    a.click('#open-filters')
+    a.select_option('#country','')
+    a.click('#preferences button:last-child')
+    a.click('#stop')
+    b.click('#stop')
+    expect(b.locator('#badge')).to_have_text('Connected',timeout=15000)
+    expect(b.locator('#badge img')).to_have_count(0)
+    print('Desktop and mobile partner flags, Next cleanup and opt-out passed')
+    browser.close()

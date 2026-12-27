@@ -73,9 +73,15 @@ Run `python3 tests/moderation.py` after npm run build with Chromium and Playwrig
 
 ## Match preferences
 
-Open Filters beside Topics before starting or after Stop. Country and gender are optional and self-reported. Both callers must meet each other’s gender preferences. A selected country limits matching for five seconds each time you enter the queue. Uncheck worldwide fallback to keep that limit until you stop. Country and gender stay in memory and are never sent to the partner as profile fields. A match can still imply a selected attribute.
+Open Filters beside Topics before starting or after Stop. Country defaults to automatic IP detection. Only in automatic mode does the partner receive a country code for the Connected flag. A manual country is used for matching only. Prefer not to say hides the flag and omits your country from matching. Gender is optional and self-reported. Both callers must meet each other’s gender preferences. A selected country limits matching for five seconds each time you enter the queue. Uncheck worldwide fallback to keep that limit until you stop. Preferences stay in memory. A match can still imply a selected attribute.
 
 In /admin, use Match filters to switch country, gender and topics on or off independently. All three default to on. SQLite stores these switches. Disabling a filter clears its values for connected users and retries the queue without ending current calls.
+
+### Country lookup
+
+Nginx must overwrite X-Real-IP with $remote_addr as in deploy/video-nginx.conf.example. Keep the container HTTP port bound to host loopback. If Docker uses a different host gateway from 172.17.0.1, set PROXY_GATEWAY to that address. GET /country returns the caller’s own estimate, or an empty country if unavailable. VPNs and network routing affect accuracy.
+
+The local @ip-location-db/geo-whois-asn-country-mmdb snapshot includes data from the [Number Resource Organization](https://www.nro.net/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Update the pinned package and rebuild periodically. SVGs come from [flag-icons](https://github.com/lipis/flag-icons) under MIT.
 
 ## Optional topics
 

@@ -284,6 +284,7 @@ body.in-call{--visible:100dvh}
 #selected{display:block;margin-top:6px;overflow-wrap:anywhere;color:#5036bb}
 #selected:empty{display:none}
 @media(max-width:400px){#topics label small{display:none}}
+#badge img{vertical-align:middle;width:20px;height:15px;margin-left:8px;border-radius:2px;box-shadow:0 0 0 1px #fff4}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -318,7 +319,7 @@ body.in-call{--visible:100dvh}
     <button id="send" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M3 3l19 9-19 9 4-9-4-9zm4 9h15"/></svg></button>
   </form>
 </div>
-<small class="hint">You’ll be on camera with strangers. Stop turns off your camera and mic.</small>
+<small class="hint"><span id="flag-hint">Hide your country flag in Filters. </span>Stop turns off your camera and mic.</small>
 <div id="alert" role="alert"></div>
 </section>
 <section id="video-panel">
@@ -378,9 +379,10 @@ body.in-call{--visible:100dvh}
 <dialog id="preferences" aria-labelledby="pref-title">
   <form method="dialog" autocomplete="off">
     <h2 id="pref-title">Match preferences</h2>
-    <small>Optional and self-reported. We use these choices for matching only. They’re cleared when you reload.</small>
+    <small>Choices reset when you reload. Gender is self-reported and used only for matching.</small>
     <div id="country-fields">
-      <label>My country<select id="country"><option value="">Prefer not to say</option></select></label>
+      <label>My country<select id="country"><option value="auto">Automatic (IP)</option><option value="">Prefer not to say</option></select></label>
+      <small>Automatic shows your approximate country flag to matches. Choose another country for matching only, or “Prefer not to say” to hide both. VPNs can affect detection.</small>
       <label>Partner’s country<select id="destination"><option value="">Worldwide</option></select></label>
       <label id="fallback" hidden><input type="checkbox" id="worldwide" checked>Search worldwide after 5 seconds</label>
     </div>

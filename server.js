@@ -1,5 +1,6 @@
 import {turnConfigured,iceServers} from './turn.js';
-import {topicKey,topicLimit,preferences,accepts,fallbackSeconds} from './topics.js';
+import {detectCountry} from './country.js';
+import {countries,topicKey,topicLimit,preferences,accepts,fallbackSeconds} from './topics.js';
 import {admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
@@ -53,6 +54,16 @@ const server = createServer((req,res) => {
     },refreshFilters).catch(()=>res.writeHead(500).end());
     return;
   }
+  if(req.method==='GET' && req.url==='/country'){
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store'});
+    return res.end(JSON.stringify({country:filters.country?detectCountry(req):''}));
+  }
+  const flag=req.url.match(/^\/flags\/([A-Z]{2})\.svg$/)?.[1];
+  if(req.method==='GET' && countries.includes(flag)){
+    res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'public, max-age=86400',
+      'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; sandbox"});
+    return res.end(readFileSync('node_modules/flag-icons/flags/4x3/'+flag.toLowerCase()+'.svg'));
+  }
   if(req.method==='GET' && req.url==='/presence'){
     res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform',
       'X-Accel-Buffering':'no'});
@@ -81,6 +92,7 @@ function refreshFilters(){
   // Clear disabled fields even for callers who will requeue via Next.
   for(const peer of online){
     Object.assign(peer,preferences(peer,filters));
+    if(!filters.country) peer.flag='';
     if(!filters.topics) peer.topics=[];
   }
   for(const peer of waiting) tryMatch(peer);
@@ -135,9 +147,10 @@ function tryMatch(peer){
   const match = {id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
   for (const member of match.peers) {
     member.match = match;
-    member.target = {id:match.id,user:match.peers.find(p=>p!==member).user};
+    const partner=match.peers.find(p=>p!==member);
+    member.target = {id:match.id,user:partner.user};
     member.signals=0;
-    member.send({event:'matched',match:match.id,shared,mode:match.mode,
+    member.send({event:'matched',match:match.id,flag:partner.flag,shared,mode:match.mode,
       ...(p2p?{offerer:member===peer,iceServers:iceServers()}:{})});
   }
   return true;
@@ -195,7 +208,10 @@ sockets.on('connection', (ws,req) => {
       requireState(!joined);
       const data=Array.isArray(d)?{topics:d}:d??{};
       const topics=data.topics??[];
-      Object.assign(peer,preferences(data,filters));
+      // Only automatic mode shares a server-derived flag. A manual country
+      // remains a matching preference and can never supply the badge.
+      peer.flag=filters.country && data.country==='auto'?detectCountry(req):'';
+      Object.assign(peer,preferences({...data,country:peer.flag || data.country},filters));
       requireState(Array.isArray(topics) && topics.length<=topicLimit);
       peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))]:[];
       joined=true;
