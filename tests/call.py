@@ -58,6 +58,15 @@ with sync_playwright() as pw:
     lobby=browser.new_page()
     lobby.goto(url)
     counts(lobby,0,0)
+    assert lobby.is_hidden('#title')
+    for width,height in [(412,720),(360,630),(320,568),(375,380)]:
+        lobby.set_viewport_size({'width':width,'height':height})
+        for layout in ['split','stacked','pip']:
+            lobby.click('#layouts [data-layout='+layout+']')
+            assert lobby.evaluate("""document.querySelector('.hint').getBoundingClientRect().bottom <=
+                                     document.querySelector('footer').getBoundingClientRect().top""")
+            if height>=568:
+                assert lobby.evaluate('document.documentElement.scrollHeight<=innerHeight+1'),(width,height,layout)
     initial={}
     for width in [1100,375,320]:
         lobby.set_viewport_size({'width':width,'height':740})
@@ -118,6 +127,7 @@ with sync_playwright() as pw:
             box=a.locator('#chat').bounding_box()
             if width>800:
                 video=a.locator('#video-panel').bounding_box()
+                assert video['x']+video['width']<=box['x'],(video,box)
                 assert abs(box['y']-video['y'])<1 and abs(box['height']-video['height'])<1,(box,video)
             else:
                 assert a.is_hidden('footer')

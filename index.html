@@ -11,7 +11,7 @@ header,footer,main{width:min(1160px,90%);margin:auto}header,footer,.row,button{d
 header{padding:30px 0;margin-top:0;border-bottom:1px solid #deded6}
 strong{font-size:31px;letter-spacing:-2px}
 small,footer{font-size:14px;color:#5d5c65}
-main{display:grid;grid-template-columns: 41fr 59fr;gap:6%;align-items:center;padding:54px 0}
+main{display:grid;grid-template-columns: 59fr 41fr;gap:6%;align-items:center;padding:54px 0}
 h1{font-size:clamp(46px,5.4vw,80px);line-height:1;margin:0;letter-spacing:-.075em}
 p{line-height:1.55;color:#605f67;font-size:18px;margin:20px 0 32px;max-width:360px}
 button{border-radius:14px;padding:0 18px;height:54px;font:inherit}
@@ -127,13 +127,14 @@ header{margin-bottom:0}
 #stage:not([data-layout=pip]) :is(video,#art){object-fit:contain}
 #stage:not([data-layout=pip]) #controls{bottom:10px}
 @media(min-width:801px){
+  #video-panel{grid-area:1/1}
   main:has(#stage[data-layout=split]){
-    width:min(1260px,94%);grid-template-columns:minmax(270px,1fr) min(67%,840px);gap:3%;
+    width:min(1260px,94%);grid-template-columns:min(67%,840px) minmax(270px,1fr);gap:3%;
   }
   main:has(#stage[data-layout=stacked]) #video-panel{width:min(100%,640px);justify-self:center}
 }
 @media(min-width:801px) and (max-width:960px){
-  main:has(#stage[data-layout=split]){grid-template-columns:270px minmax(0,1fr)}
+  main:has(#stage[data-layout=split]){grid-template-columns:minmax(0,1fr) 270px}
 }
 @media(max-width:800px){
   main:has(#stage[data-layout=split]){width:96%;max-width:760px}
@@ -189,9 +190,9 @@ body.in-call{--visible:100dvh}
     .in-call #shared{display:none}
   }
   @container (min-width:600px) and (max-height:520px){
-    body.in-call main:has(#stage){display:grid;width:96%;max-width:none;grid-template-columns:40fr 60fr;grid-template-rows:minmax(0,1fr);gap:12px}
-    body.in-call main:has(#stage) #panel{grid-area:1/1;width:100%;margin:0}
-    body.in-call main:has(#stage) #video-panel{grid-area:1/2;max-height:100%;height:100%}
+    body.in-call main:has(#stage){display:grid;width:96%;max-width:none;grid-template-columns:60fr 40fr;grid-template-rows:minmax(0,1fr);gap:12px}
+    body.in-call main:has(#stage) #panel{grid-area:1/2;width:100%;margin:0}
+    body.in-call main:has(#stage) #video-panel{grid-area:1/1;max-height:100%;height:100%}
     .in-call #stage{flex:1}
   }
   @container (max-height:405px) and (max-width:599px){
@@ -209,6 +210,41 @@ body.in-call{--visible:100dvh}
     .in-call #layouts{display:none}
   }
 }
+#title:empty{display:none}
+@media(max-width:800px){
+  /* Let the camera preview yield space to the form and browser controls.
+     When the keyboard or many chips need more room, allow normal scrolling. */
+  body:not(.in-call){
+    height:100dvh;min-height:0;padding-bottom:env(safe-area-inset-bottom);
+  }
+  body:not(.in-call) :is(header,footer){flex:none}
+  body:not(.in-call) footer{padding:8px 0}
+  body:not(.in-call) header{order:-2;margin-top:0;margin-bottom:0}
+  body:not(.in-call) main{display:contents}
+  body:not(.in-call) #video-panel{
+    order:-1;display:flex;flex-direction:column;min-height:238px;
+    width:min(90%,530px);margin:14px auto 12px;
+  }
+  body:not(.in-call) main:has(#stage[data-layout=split]) #video-panel{width:min(96%,760px)}
+  body:not(.in-call) #stage{width:100%;min-height:112px;flex:0 1 auto}
+  body:not(.in-call) #stage[data-layout=split]{flex-basis:min(36vw + 120px,405px)}
+  body:not(.in-call) #art{object-fit:contain}
+  body:not(.in-call) :is(#panel,#actions,#layouts){flex:none}
+  body:not(.in-call) #panel{width:min(90%,530px);margin:0 auto 12px}
+  #title{font-size:28px;letter-spacing:-.04em;margin-bottom:6px}
+  #intro{margin:0;line-height:1.3;max-width:none}
+  #topics,.hint{margin-top:10px}
+  .hint,#topic-help{display:block;line-height:1.35;font-size:13px}
+  .chatting .hint{display:none}
+  #topic-box{margin:6px 0}
+}
+@media(max-width:800px) and (max-height:680px){
+  body:not(.in-call) header{padding:7px 0}
+  body:not(.in-call) #panel{margin-bottom:6px}
+  body:not(.in-call) #layouts{margin-bottom:6px}
+  body:not(.in-call) #actions{margin-top:6px}
+  body:not(.in-call) #video-panel{min-height:224px;margin:6px auto 8px}
+}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -216,7 +252,7 @@ body.in-call{--visible:100dvh}
 </div></header>
 <main>
 <section id="panel">
-<h1 id="title">Hello, World!</h1>
+<h1 id="title"></h1>
 <p id="intro">Meet someone new on video and text chat.</p>
 <form id="topics" autocomplete="off">
   <div class="row"><label for="topic">Topics <small>(optional)</small></label><small id="topic-count"></small></div>
@@ -228,7 +264,7 @@ body.in-call{--visible:100dvh}
     </div>
   </div>
   <div id="topic-error" role="alert"></div>
-  <small id="topic-help">Press Enter to add a topic or × to remove it. We’ll look for shared topics first, then match you randomly.</small>
+  <small id="topic-help">We’ll try shared topics first, then match you randomly.</small>
 </form>
 <div id="chat" hidden>
   <div id="shared" role="status"></div>
@@ -239,7 +275,7 @@ body.in-call{--visible:100dvh}
     <button id="send" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M3 3l19 9-19 9 4-9-4-9zm4 9h15"/></svg></button>
   </form>
 </div>
-<small class="hint">You’ll be on camera with strangers. Keep personal details private. Stop ends matching and turns off your camera and mic.</small>
+<small class="hint">You’ll be on camera with strangers. Stop turns off your camera and mic.</small>
 <div id="alert" role="alert"></div>
 </section>
 <section id="video-panel">
