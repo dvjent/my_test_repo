@@ -1,0 +1,69 @@
+#!/bin/bash
+set -euo pipefail
+ip=199.19.74.162
+image=coturn/coturn@sha256:ccdbc51e6f072130b0fc9eebda21f8d026d0a25581746c52557e887818011a3f
+ip -4 -o addr show | grep -F " $ip/" >/dev/null || { echo 'Expected public interface missing'; exit 1; }
+sudo bash -s -- "$ip" "$image" <<'ROOT'
+set -euo pipefail
+umask 077
+ip=$1
+image=$2
+dir=/var/lib/hello-moderation
+conf=/etc/hello-world/turnserver.conf
+test -d "$dir"
+if docker container inspect hello-turn >/dev/null 2>&1; then
+  echo 'hello-turn already exists. Check sudo docker logs hello-turn.'
+  exit 1
+fi
+if [[ -n $(ss -H -lntu 'sport = :3478 or ( sport >= :49160 and sport <= :49259 )') ]]; then
+  echo 'TURN ports in use. No changes made.'
+  exit 1
+fi
+docker pull "$image"
+secret=$(openssl rand -hex 32)
+cat > "$conf" <<CFG
+listening-ip=$ip
+relay-ip=$ip
+listening-port=3478
+min-port=49160
+max-port=49259
+realm=omegle18.me
+fingerprint
+use-auth-secret
+static-auth-secret=$secret
+no-cli
+no-tls
+no-dtls
+no-tcp-relay
+no-multicast-peers
+no-software-attribute
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=224.0.0.0-255.255.255.255
+user-quota=6
+total-quota=60
+max-bps=500000
+relay-threads=1
+pidfile=/tmp/turn.pid
+userdb=/tmp/turndb
+log-file=stdout
+CFG
+chown root:65534 "$conf"
+chmod 640 "$conf"
+docker run -d --name hello-turn --restart unless-stopped --network host \
+  --user 65534:65534 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+  --memory 96m --cpus 0.35 --log-opt max-size=1m --log-opt max-file=2 \
+  --mount "type=bind,src=$conf,dst=/turn.conf,readonly" --entrypoint turnserver "$image" -c /turn.conf
+sleep 3
+ss -H -lntu 'sport = :3478' | grep -F "$ip:3478" >/dev/null || { echo 'Check sudo docker logs hello-turn'; exit 1; }
+tmp=$(mktemp)
+printf '%s\n' "$secret" > "$tmp"
+install -o 101 -g 101 -m 400 "$tmp" "$dir/turn.secret"
+rm -f "$tmp"
+echo 'TURN ready. Allow inbound TCP and UDP 3478 and UDP 49160-49259.'
+ROOT
