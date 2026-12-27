@@ -97,6 +97,21 @@ header{margin-bottom:0}
   #badge{left:9px;top:15px;padding:9px;font-size:12px}
   #safety{right:8px;top:9px;font-size:12px;padding:0 9px}
 }
+#topics{margin-top:20px}
+#topics label{font-weight:700}
+#topics label small{font-weight:400}
+#topic-box{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0;padding:7px;border-radius:16px;background:white;border:1px solid #cbc9db}
+#topic-box:focus-within{outline:2px solid #795ef1;outline-offset:1px}
+#chips{display:contents}
+#topic-box button{height:36px;padding:0 12px;font-size:14px;color:#5036bb;background:#eeeaff;border-radius:10px;max-width:100%;overflow-wrap:anywhere;transform:none}
+#chips button{height:auto;min-height:36px;padding:8px 12px}
+#topic-entry{display:flex;align-items:center;flex:1 1 186px;min-width:0}
+#topic{width:0;flex:1;min-width:0;padding:6px;border:0;font:inherit;outline:none}
+#topic-entry button{background:#6448e9;color:white}
+#topics small{line-height:1.45}
+#topic-error{color:#a82c41;font-size:14px}
+#shared{padding:12px 16px;background:#eeeaff;color:#5238af;font-weight:600;font-size:15px;overflow-wrap:anywhere}
+#shared:empty{display:none}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -105,8 +120,21 @@ header{margin-bottom:0}
 <main>
 <section id="panel">
 <h1 id="title">Hello, World!</h1>
-<p id="intro">Meet someone at random on live video and text chat. When either of you moves on, you’ll both look for another partner.</p>
+<p id="intro">Meet someone new on video and text chat.</p>
+<form id="topics" autocomplete="off">
+  <div class="row"><label for="topic">Topics <small>(optional)</small></label><small id="topic-count"></small></div>
+  <div id="topic-box">
+    <div id="chips"></div>
+    <div id="topic-entry">
+      <input id="topic" maxlength="32" enterkeyhint="done" aria-describedby="topic-help topic-error">
+      <button type="submit">Add</button>
+    </div>
+  </div>
+  <div id="topic-error" role="alert"></div>
+  <small id="topic-help">Press Enter to add a topic or × to remove it. We’ll look for shared topics first, then match you randomly.</small>
+</form>
 <div id="chat" hidden>
+  <div id="shared" role="status"></div>
   <div id="messages" role="log" aria-label="Messages" aria-live="polite" tabindex="0"></div>
   <div id="typing" role="status" aria-live="polite"></div>
   <form id="compose" autocomplete="off">

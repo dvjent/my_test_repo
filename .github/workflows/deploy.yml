@@ -51,6 +51,7 @@ jobs:
           python3 -m pip install playwright
           export CHROME="$(command -v google-chrome)"
           python3 tests/call.py
+          python3 tests/topics.py
           MODERATION_TEST_IMAGE="$IMAGE" python3 tests/moderation.py
       - name: Verify SQLite survives container replacement
         run: |

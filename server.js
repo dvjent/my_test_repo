@@ -1,3 +1,4 @@
+import {topicKey,topicLimit} from './topics.js';
 import {admin,blocked,banned,record} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
@@ -77,26 +78,56 @@ let serial = 0;
 // numeric ID so a disconnected socket cannot be kept alive by its partner.
 function enqueue(peer) {
   if (peer.ws.readyState !== 1) return;
-  const options = [...waiting].filter(p =>
-    p.ws.readyState === 1 && !blocked(peer.user,p.user) &&
-    p.last !== peer.id && peer.last !== p.id);
-  if (!options.length) {
-    waiting.add(peer);
-    peer.send({event:'waiting'});
-    return;
+  waiting.add(peer);
+  peer.flexible=false;
+  if(tryMatch(peer)) return;
+  peer.send({event:'waiting'});
+  if(peer.topics.length){
+    peer.fallback=setTimeout(()=>{
+      if(!waiting.has(peer)) return;
+      peer.flexible=true;
+      if(tryMatch(peer)) broadcast();
+    },5000);
   }
-  const other = options[randomInt(options.length)];
-  waiting.delete(other);
+}
+
+function dequeue(peer){
+  clearTimeout(peer.fallback);
+  waiting.delete(peer);
+}
+
+function tryMatch(peer){
+  if(peer.ws.readyState!==1) return false;
+  let best=-1;
+  const choices=[];
+  for(const p of waiting){
+    if(p===peer || p.ws.readyState!==1 || p.last===peer.id || peer.last===p.id ||
+       blocked(peer.user,p.user)) continue;
+    const shared=peer.topics.filter(t=>p.topics.includes(t)).sort();
+    if(!shared.length && (p.topics.length || peer.topics.length) &&
+       !peer.flexible && !p.flexible) continue;
+    if(shared.length<best) continue;
+    if(shared.length>best){
+      choices.length=0;
+      best=shared.length;
+    }
+    choices.push({other:p,shared});
+  }
+  if(!choices.length) return false;
+  const {other,shared}=choices[randomInt(choices.length)];
+  dequeue(peer);
+  dequeue(other);
   const match = {id: ++serial, peers:[peer,other]};
   for (const member of match.peers) {
     member.match = match;
     member.target = {id:match.id,user:match.peers.find(p=>p!==member).user};
-    member.send({event:'matched',match:match.id});
+    member.send({event:'matched',match:match.id,shared});
   }
+  return true;
 }
 
 function separate(peer, skip) {
-  waiting.delete(peer);
+  dequeue(peer);
   const match = peer.match;
   if (!match) return;
   const other = match.peers.find(p=>p!==peer);
@@ -145,6 +176,9 @@ sockets.on('connection', (ws,req) => {
   async function handle({op,data:d,match:id}){
     if(op==='join'){
       requireState(!joined);
+      const topics=d ?? [];
+      requireState(Array.isArray(topics) && topics.length<=topicLimit);
+      peer.topics=[...new Set(topics.map(topicKey).filter(Boolean))];
       joined=true;
       clearTimeout(timeout);
       online.add(peer);

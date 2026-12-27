@@ -1,3 +1,4 @@
+import {topicKey,topicLimit} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
 const next=$('next');
@@ -23,6 +24,47 @@ function status(title, intro, badge){
   $('intro').textContent=intro;
   $('badge').textContent=badge;
 }
+const topics=new Set(), topicInput=$('topic');
+function drawTopics(){
+  $('chips').replaceChildren();
+  for(const key of topics){
+    const chip=document.createElement('button');
+    chip.type='button';
+    chip.textContent=key+' ×';
+    chip.setAttribute('aria-label','Remove '+key);
+    chip.onclick=()=>{
+      topics.delete(key);
+      $('topic-error').textContent='';
+      drawTopics();
+      topicInput.focus();
+    };
+    $('chips').append(chip);
+  }
+  $('topic-count').textContent=topics.size+' / '+topicLimit;
+  topicInput.placeholder=topics.size?'Add another topic':'Try music, food or travel';
+}
+function addTopic(){
+  const key=topicKey(topicInput.value);
+  const error=$('topic-error');
+  error.textContent='';
+  if(!topicInput.value.trim()) return true;
+  if(!key || (!topics.has(key) && topics.size>=topicLimit)){
+    error.textContent=!key?'Use letters or numbers and up to 32 characters.':'Remove a topic before adding another.';
+    topicInput.focus();
+    return false;
+  }
+  topics.add(key);
+  topicInput.value='';
+  drawTopics();
+  return true;
+}
+$('topics').onsubmit=e=>{
+  e.preventDefault();
+  addTopic();
+  topicInput.focus();
+};
+topicInput.oninput=()=>$('topic-error').textContent='';
+drawTopics();
 const toggle=$('stop');
 function setStopped(stopped){
   toggle.classList.toggle('restart',stopped);
@@ -35,6 +77,8 @@ async function begin(){
     $('alert').textContent='Open this page over HTTPS or localhost to use your camera and microphone.';
     return;
   }
+  if(!addTopic()) return;
+  $('topics').hidden=true;
   toggle.disabled=true;
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
@@ -148,6 +192,7 @@ async function begin(){
     }
   };
   function clearMatch(){
+    $('shared').textContent='';
     resetChat(false);
     const old=current;
     if(old){
@@ -169,7 +214,7 @@ async function begin(){
   }
   function search(){
     clearMatch();
-    status('Finding someone…','Your camera is on standby. You’ll connect automatically when someone is available.','Searching…');
+    status('Finding someone…',topics.size?'Looking for shared topics first, then any available partner. Stop to edit your topics.':'Your camera is on standby. You’ll connect automatically when someone is available.','Searching…');
   }
   const onHide=()=>finish('You left the chat.');
   function finish(message){
@@ -186,6 +231,7 @@ async function begin(){
     local?.getTracks().forEach(t=>t.stop());
     $('local').hidden=$('controls').hidden=true;
     status('Chat ended',message,'Camera off');
+    $('topics').hidden=false;
     setStopped(true);
     toggle.onclick=begin;
   }
@@ -284,6 +330,7 @@ async function begin(){
         $('safety').hidden=false;
         next.disabled=false;
         resetChat(true);
+        if(m.shared?.length) $('shared').textContent='In common · '+m.shared.join(' · ');
         const call=current={id:m.match,stream:new MediaStream()};
         call.timer=setTimeout(()=>{if(current===call) skip()},20000);
         call.setup=setup(call);
@@ -301,10 +348,11 @@ async function begin(){
       }else pending?.reply(m);
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-    deviceReady=rpc('join').then(routerRtpCapabilities=>device.load({routerRtpCapabilities}));
+    deviceReady=rpc('join',[...topics]).then(routerRtpCapabilities=>device.load({routerRtpCapabilities}));
     await deviceReady;
   }catch{
     if(!local){
+      $('topics').hidden=false;
       toggle.disabled=false;
       $('badge').textContent='Camera off';
       $('alert').textContent='Check camera and microphone permissions and try again.';

@@ -70,3 +70,9 @@ Open /admin over HTTPS. Needs review lists pending reports. Mark reviewed archiv
 SQLite stores reports, review state, 24-hour mutual blocks and bans at /var/lib/hello-moderation/moderation.sqlite on the host. Compose uses the moderation volume. Back up the database using SQLite's online backup API. Reports and bans persist until removed. Reports include time, reason, pseudonymous browser hashes and the block selection, without chat or media. During migration, retained legacy report logs are imported, including still-active reported blocks. Old standalone in-memory blocks cannot be recovered.
 
 Run `python3 tests/moderation.py` after npm run build with Chromium and Playwright installed. It uses a temporary database and random test credentials.
+
+## Optional topics
+
+Enter up to five topics before starting. Press Enter or Add to create a chip and tap × to remove it. Stop makes them editable again. The page keeps topics across matches until you reload. The server holds them only for the current connection.
+
+Matching compares normalized, case-insensitive topic names and chooses the eligible waiting partner with the most shared topics. Ties are random. A participant with topics opens up to random matches after five seconds. Two people with no topics can match immediately. Blocks, bans and previous-partner exclusions still apply. Only shared topics are sent to the other browser.
