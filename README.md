@@ -1,6 +1,6 @@
 # Hello Video
 
-Two people can share camera and microphone tracks using one Node server, WebSocket signaling and a mediasoup worker. Selecting Start video chat enters an in-memory queue. The server picks a random eligible waiting peer. Next closes both media transports on each side, then requeues both users. The last partner is excluded while either still remembers that pairing. With only two people, both wait for someone else. This exclusion lasts within the connection and does not block someone who reconnects. Calls are forwarded through the server. There is no recording, account system or TURN relay.
+Two people can share camera and microphone tracks using one Node server, WebSocket signaling and a mediasoup worker. Selecting Start video chat enters an in-memory queue. The server picks a random eligible waiting peer. Next closes both media transports on each side, then requeues both users. The last partner is excluded while either still remembers that pairing. With only two people, both wait for someone else. This exclusion lasts within the connection and does not block someone who reconnects. Calls are forwarded through the server. There is no recording or account system. An external TURN relay is optional.
 
 ## Text chat
 
@@ -93,7 +93,7 @@ Matching compares normalized, case-insensitive topic names and prioritizes prefe
 
 Open /admin and use **Video connection**. The initial value is Mediasoup. Apply changes only to future matches. Existing calls keep their current routing. SQLite stores the selection across deployments. The same signaling connection limit, matching rules, reporting and text chat apply to both modes.
 
-- Mediasoup forwards tracks through the server. Partners do not exchange ICE addresses.
+- Mediasoup forwards tracks through the server. Partners do not exchange ICE addresses. When TURN is configured, ICE can use the relay for either the send or receive connection to the same media server. Direct connections to mediasoup remain available.
 - P2P asks for consent before sharing connection details with a partner, once per Start session. Public IPs may be visible to strangers. The browser gathers direct and relay candidates and selects a usable route. TURN relays encrypted media when necessary.
 
 ### Chattooi TURN
@@ -102,9 +102,9 @@ On the Ubuntu host, edit `/etc/hello-world/.env` with sudo and set one unquoted 
 
 The app uses Google STUN on port 19302 and stun-turn.chattooi.com for STUN and TURN over UDP and TCP on port 3478. No local coturn installation or new ports on the web server are required. Without a credential, the dashboard disables P2P and new calls use mediasoup.
 
-The browser needs the static credential for TURN. Matched P2P participants and administrators testing TURN can inspect and reuse it. Use a dedicated account with quotas and rotate it at the provider if exposed. Never commit it or include it in the browser bundle.
+The browser needs the static credential for TURN. Matched participants in either mode and administrators testing TURN can inspect and reuse it. Use a dedicated account with quotas and rotate it at the provider if exposed. Never commit it or include it in the browser bundle.
 
-Choosing P2P and clicking Apply tests a TURN allocation from the administrator’s browser. If the test fails, the existing mode stays in place. GitHub Actions uses a disposable local TURN account to test direct and relayed calls independently of production.
+Choosing P2P and clicking Apply tests a TURN allocation from the administrator’s browser. If the test fails, the existing mode stays in place. GitHub Actions uses a disposable local TURN account to test direct and relayed calls independently of production, including Firefox and Chrome together on mediasoup.
 
 ### TURN diagnostics and recovery
 

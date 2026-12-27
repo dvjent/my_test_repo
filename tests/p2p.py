@@ -52,6 +52,61 @@ def chat(relay):
         p.close()
     print('Verified media, chat and Next over',kind,flush=True)
 
+def mediasoup_call(firefox, relay):
+    pages=[]
+    try:
+        for engine in (browser,firefox):
+            p=engine.new_page()
+            pages.append(p)
+            p.add_init_script("""window.transports=[];
+              window.RTCPeerConnection=class extends RTCPeerConnection {
+                constructor(config){
+                  const monitored=config?.iceServers?.some(s=>String(s.urls).startsWith('turn:'));
+                  super(monitored && FORCE_RELAY ? {...config,iceTransportPolicy:'relay'} : config);
+                  if(monitored) transports.push(this);
+                }
+              }""".replace('FORCE_RELAY','true' if relay else 'false'))
+            p.goto(url)
+            p.click('#stop')
+        for p in pages:
+            expect(p.locator('#route')).to_have_text('Via mediasoup',timeout=10000)
+            expect(p.locator('#badge')).to_have_text('Connected',timeout=23000)
+            p.wait_for_function("""()=>transports.length===2 &&
+                transports.every(pc=>pc.connectionState==='connected') &&
+                document.querySelector('#remote').videoWidth>0""",timeout=12000)
+        # Confirm both directions stay active and receive fresh audio and video.
+        def sample(p):
+            return p.evaluate("""async()=>{
+              const stats=await Promise.all(transports.map(pc=>pc.getStats()));
+              const paths=stats.map(s=>{
+                const rows=[...s.values()];
+                const selected=rows.find(r=>r.type==='transport' && r.selectedCandidatePairId);
+                const pair=s.get(selected?.selectedCandidatePairId) ||
+                  rows.find(r=>r.type==='candidate-pair' && r.nominated && r.state==='succeeded');
+                return s.get(pair?.localCandidateId)?.candidateType;
+              });
+              const media=stats.flatMap(s=>[...s.values()]).filter(r=>r.type==='inbound-rtp');
+              return {paths, audio:media.find(r=>r.kind==='audio')?.bytesReceived || 0,
+                      video:media.find(r=>r.kind==='video')?.framesDecoded || 0};
+            }""")
+        initial=[sample(p) for p in pages]
+        pages[0].wait_for_timeout(6000)
+        for name,p,old in zip(['Chrome','Firefox'],pages,initial):
+            result=sample(p)
+            print(name,'mediasoup', 'forced TURN' if relay else 'automatic ICE',result,flush=True)
+            assert all(result[k]>old[k] for k in ['audio','video']), (old,result)
+            assert all(result['paths'])
+            if relay: assert result['paths']==['relay','relay']
+        pages[0].fill('#message','Firefox and Chrome')
+        pages[0].press('#message','Enter')
+        expect(pages[1].locator('.bubble')).to_have_text('Firefox and Chrome')
+        pages[1].click('#next')
+        for p in pages:
+            expect(p.locator('#badge')).to_have_text('Searching…')
+            assert p.evaluate("transports.every(pc=>pc.connectionState==='closed')")
+    finally:
+        for p in pages: p.close()
+
 with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
     key=secrets.token_hex(32)
     Path(directory,'relay.env').write_text('TURN_CREDENTIAL='+key+'\n')
@@ -93,6 +148,12 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(admin.locator('#mode')).to_have_value('p2p')
         chat(False)
         chat(True)
+        firefox=pw.firefox.launch(firefox_user_prefs={'media.navigator.streams.fake':True,
+            'media.navigator.permission.disabled':True,'media.peerconnection.ice.loopback':True})
+        print('Chrome',browser.version,'Firefox',firefox.version,flush=True)
+        mediasoup_call(firefox,False)
+        mediasoup_call(firefox,True)
+        firefox.close()
         browser.close()
     finally:
         if ids: subprocess.run(['docker','kill',*ids],check=False)
