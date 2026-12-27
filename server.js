@@ -287,7 +287,9 @@ sockets.on('connection', (ws,req) => {
         if(peer.match!==match) return t.close();
         transports.set(d,t);
         const {id,iceParameters,iceCandidates,dtlsParameters}=t;
-        return {id,iceParameters,iceCandidates,dtlsParameters};
+        // Let ICE reach the same SFU through TURN on restricted networks.
+        return {id,iceParameters,iceCandidates,dtlsParameters,
+          ...(turnConfigured()?{iceServers:iceServers()}:{})};
       }
       case 'connect':
         return transports.get(d.direction).connect({dtlsParameters:d.dtlsParameters});
