@@ -1,5 +1,6 @@
+import {turnKey,iceServers} from './turn.js';
 import {topicKey,topicLimit} from './topics.js';
-import {admin,blocked,banned,record} from './moderation.js';
+import {admin,blocked,banned,record,mediaMode} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -117,11 +118,15 @@ function tryMatch(peer){
   const {other,shared}=choices[randomInt(choices.length)];
   dequeue(peer);
   dequeue(other);
-  const match = {id: ++serial, peers:[peer,other]};
+  // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
+  const key=mediaMode()==='p2p' && turnKey();
+  const match = {id: ++serial, peers:[peer,other],mode:key?'p2p':'mediasoup'};
   for (const member of match.peers) {
     member.match = match;
     member.target = {id:match.id,user:match.peers.find(p=>p!==member).user};
-    member.send({event:'matched',match:match.id,shared});
+    member.signals=0;
+    member.send({event:'matched',match:match.id,shared,mode:match.mode,
+      ...(key?{offerer:member===peer,iceServers:iceServers(key)}:{})});
   }
   return true;
 }
@@ -203,7 +208,25 @@ sockets.on('connection', (ws,req) => {
     const match=peer.match;
     if(!match || id!==match.id) return;
     const partner=match.peers.find(p=>p!==peer);
+    if(match.mode==='p2p'){
+      requireState(['signal','typing','chat','next'].includes(op));
+    }
     switch(op){
+      case 'signal': {
+        requireState(match.mode==='p2p' && ++peer.signals<=100);
+        if(d.type==='candidate'){
+          requireState(typeof d.candidate==='string' && d.candidate.length<2048 &&
+            (d.sdpMid===null || typeof d.sdpMid==='string' && d.sdpMid.length<64) &&
+            (d.sdpMLineIndex===null || Number.isInteger(d.sdpMLineIndex)));
+          partner.send({event:'signal',match:id,signal:{type:'candidate',candidate:d.candidate,
+            sdpMid:d.sdpMid,sdpMLineIndex:d.sdpMLineIndex}});
+        }else{
+          requireState(d.type===(peer===match.peers[0]?'offer':'answer') &&
+            typeof d.sdp==='string' && d.sdp.length<48000);
+          partner.send({event:'signal',match:id,signal:{type:d.type,sdp:d.sdp}});
+        }
+        return;
+      }
       case 'typing': {
         requireState(typeof d==='boolean');
         const now=Date.now();

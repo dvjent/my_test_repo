@@ -83,7 +83,7 @@ async function begin(){
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
   let local,ws,current,pending,deviceReady,ended=false;
-  const device=new Device();
+  let device,capabilities,consented=false;
 
   const input=$('message'), log=$('messages');
   let idleTimer, partnerTimer;
@@ -205,6 +205,8 @@ async function begin(){
     }
     current=null;
     clearTimeout(old?.timer);
+    old?.pc?.close();
+    $('route').textContent='WebRTC video chat';
     old?.send?.close();
     old?.recv?.close();
     $('remote').srcObject=null;
@@ -259,7 +261,50 @@ async function begin(){
     rpc('next',null,null,id).catch(failed);
   }
   next.onclick=skip;
+  async function startPeer(call,match){
+    const pc=call.pc=new RTCPeerConnection({iceServers:match.iceServers});
+    call.candidates=[];
+    pc.onicecandidate=({candidate})=>{
+      if(current!==call || !candidate) return;
+      rpc('signal',{type:'candidate',...candidate.toJSON()},call).catch(()=>{
+        if(current===call) skip();
+      });
+    };
+    pc.onconnectionstatechange=()=>{
+      if(current===call && pc.connectionState==='failed') skip();
+    };
+    pc.ontrack=({track})=>{
+      if(current!==call) return;
+      call.stream.addTrack(track);
+      playRemote(call);
+    };
+    for(const track of local.getTracks()) pc.addTrack(track,local);
+    if(match.offerer){
+      await pc.setLocalDescription(await pc.createOffer());
+      await rpc('signal',pc.localDescription,call);
+    }
+  }
+
+  async function receiveSignal(call,signal){
+    if(current!==call) return;
+    const pc=call.pc;
+    if(signal.type==='candidate'){
+      if(!pc.remoteDescription) call.candidates.push(signal);
+      else await pc.addIceCandidate(signal);
+      return;
+    }
+    await pc.setRemoteDescription(signal);
+    for(const ice of call.candidates.splice(0)) await pc.addIceCandidate(ice);
+    if(signal.type==='offer'){
+      await pc.setLocalDescription(await pc.createAnswer());
+      await rpc('signal',pc.localDescription,call);
+    }
+  }
   async function setup(call){
+    if(!deviceReady){
+      device=new Device();
+      deviceReady=capabilities.then(routerRtpCapabilities=>device.load({routerRtpCapabilities}));
+    }
     await deviceReady;
     for(const dir of ['recv','send']){
       const params=await rpc('transport',dir,call);
@@ -281,6 +326,9 @@ async function begin(){
     if(current!==call) return consumer.close();
     call.stream.addTrack(consumer.track);
     await rpc('resume',consumer.id,call);
+    playRemote(call);
+  }
+  function playRemote(call){
     if(call.stream.getTracks().length!==2 || call!==current) return;
     const video=$('remote');
     video.srcObject=call.stream;
@@ -333,8 +381,19 @@ async function begin(){
         if(m.shared?.length) $('shared').textContent='In common · '+m.shared.join(' · ');
         const call=current={id:m.match,stream:new MediaStream()};
         call.timer=setTimeout(()=>{if(current===call) skip()},20000);
-        call.setup=setup(call);
+        if(m.mode==='p2p' && !consented){
+          consented=confirm('Direct video chat may reveal your public IP address to partners. Allow P2P with TURN fallback until you press Stop?');
+          if(!consented) return finish('Direct chat declined. Your camera and microphone are off.');
+        }
+        $('route').textContent=m.mode==='p2p'?'P2P with TURN fallback':'Via mediasoup';
+        call.setup=m.mode==='p2p'?startPeer(call,m):setup(call);
         call.setup.catch(()=>{if(current===call) failed()});
+      }else if(m.event==='signal'){
+        const call=current;
+        if(call?.id===m.match && call.pc){
+          call.setup=call.setup.then(()=>receiveSignal(call,m.signal));
+          call.setup.catch(()=>{if(current===call) skip()});
+        }
       }else if(m.event==='typing'){
         if(current && m.match===current.id) showTyping(m.active);
       }else if(m.event==='chat'){
@@ -348,8 +407,8 @@ async function begin(){
       }else pending?.reply(m);
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-    deviceReady=rpc('join',[...topics]).then(routerRtpCapabilities=>device.load({routerRtpCapabilities}));
-    await deviceReady;
+    capabilities=rpc('join',[...topics]);
+    await capabilities;
   }catch{
     if(!local){
       $('topics').hidden=false;

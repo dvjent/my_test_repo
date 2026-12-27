@@ -1,3 +1,4 @@
+import {turnKey,iceServers} from './turn.js';
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync,readFileSync,unlinkSync} from 'node:fs';
 import {dirname,join} from 'node:path';
@@ -21,8 +22,14 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS subjects ON reports(subject);
   CREATE TABLE IF NOT EXISTS blocks(pair TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY,value TEXT NOT NULL);
+  INSERT OR IGNORE INTO settings VALUES('media','mediasoup');
   CREATE TABLE IF NOT EXISTS bans(subject TEXT PRIMARY KEY, created TEXT NOT NULL);
 `);
+const readMode=db.prepare("SELECT value FROM settings WHERE name='media'");
+export function mediaMode(){
+  return readMode.get().value;
+}
 const insert=db.prepare('INSERT OR IGNORE INTO reports(time,reporter,subject,reason,blocked) VALUES(?,?,?,?,?)');
 const addBlock=db.prepare('INSERT OR REPLACE INTO blocks VALUES(?,?)');
 const checkBlock=db.prepare('SELECT 1 FROM blocks WHERE pair=? AND expires>?');
@@ -116,10 +123,21 @@ export async function admin(req,res,path,disconnect){
     cookie('',0);
     return reply(200);
   }
+  if(path==='turn-test'){
+    const key=turnKey();
+    if(!key) return reply(409);
+    return reply(200,{iceServers:iceServers(key)});
+  }
+  if(path==='mode'){
+    if(!['p2p','mediasoup'].includes(data.mode)) return reply(400);
+    if(data.mode==='p2p' && !turnKey()) return reply(409);
+    db.prepare("UPDATE settings SET value=? WHERE name='media'").run(data.mode);
+    return reply(200,{mode:mediaMode()});
+  }
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{mode:mediaMode(),turn:!!turnKey(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);

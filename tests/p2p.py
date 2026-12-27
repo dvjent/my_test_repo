@@ -1,0 +1,83 @@
+"""Exercise both ICE routes with disposable local browsers and a loopback-only relay."""
+import os, subprocess, tempfile, secrets, hashlib, time, urllib.request
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+
+url='http://localhost:3491'
+password=secrets.token_hex(24)
+salt=secrets.token_hex(16)
+digest=hashlib.scrypt(password.encode(),salt=salt.encode(),n=16384,r=8,p=1,dklen=32).hex()
+image=os.environ['IMAGE']
+relay_image=next(line.split('=',1)[1] for line in Path('deploy/enable-turn').read_text().splitlines() if line.startswith('image='))
+
+def start(image,*args,command=()):
+    return subprocess.check_output(['docker','run','-d','--rm','--network','host',
+        '--user',f'{os.getuid()}:{os.getgid()}','--mount',f'type=bind,src={directory},dst=/data',
+        *args,image,*command],text=True).strip()
+
+def chat(relay):
+    pages=[]
+    for width in [375,1100]:
+        p=browser.new_page(viewport={'width':width,'height':800})
+        pages.append(p)
+        p.on('dialog',lambda d:d.accept())
+        p.add_init_script("""window.RTCPeerConnection=class extends RTCPeerConnection {
+          constructor(config){super({...config,%s});window.pc=this}
+        }"""%("iceTransportPolicy:'relay'" if relay else "iceServers:[]"))
+        p.goto(url)
+        p.click('#stop')
+    for p in pages:
+        expect(p.locator('#badge')).to_have_text('Connected',timeout=18000)
+        kind=p.evaluate("""async()=>{
+          const stats=await pc.getStats();
+          const pair=[...stats.values()].find(r=>r.type==='candidate-pair'&&r.nominated);
+          return stats.get(pair.localCandidateId).candidateType;
+        }""")
+        assert kind==('relay' if relay else 'host'),kind
+        assert p.eval_on_selector('#remote','v=>v.videoWidth>0 && v.srcObject.getAudioTracks().length===1')
+    if relay:
+        admin.select_option('#mode','mediasoup')
+        admin.click('#apply')
+        expect(admin.locator('#mode-status')).to_contain_text('Mediasoup active')
+        assert pages[0].evaluate("pc.connectionState==='connected'")
+    pages[0].fill('#message','hello')
+    pages[0].press('#message','Enter')
+    expect(pages[1].locator('.bubble')).to_have_text('hello')
+    pages[0].click('#next')
+    for p in pages:
+        expect(p.locator('#badge')).to_have_text('Searching…')
+        assert p.evaluate("pc.connectionState==='closed'")
+        p.close()
+    print('Verified media, chat and Next over',kind,flush=True)
+
+with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
+    key=secrets.token_hex(32)
+    Path(directory,'turn.secret').write_text(key)
+    Path(directory,'test.conf').write_text('listening-ip=127.0.0.1\nrelay-ip=127.0.0.1\nrealm=localhost\nno-tls\nallow-loopback-peers\nuse-auth-secret\nstatic-auth-secret='+key+'\nuserdb=/tmp/turn.db\npidfile=/tmp/turn.pid\n')
+    os.environ['ADMIN_HASH']=salt+':'+digest
+    ids=[]
+    try:
+        ids.append(start(relay_image,'--entrypoint','turnserver',command=['-c','/data/test.conf']))
+        ids.append(start(image,'-e','ADMIN_HASH','-e','TURN_HOST=127.0.0.1','-e','PORT=3491','-e','MEDIA_PORT=43491'))
+        for _ in range(60):
+            try:
+                urllib.request.urlopen(url,timeout=1).close()
+                break
+            except OSError:time.sleep(.1)
+        browser=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'])
+        admin=browser.new_page(viewport={'width':320,'height':740})
+        admin.goto(url+'/admin')
+        admin.fill('#password',password)
+        admin.click('#login button')
+        expect(admin.locator('#dashboard')).to_be_visible()
+        expect(admin.locator('#mode')).to_have_value('mediasoup')
+        admin.select_option('#mode','p2p')
+        admin.click('#apply')
+        expect(admin.locator('#mode-status')).to_contain_text('P2P active',timeout=16000)
+        admin.reload()
+        expect(admin.locator('#mode')).to_have_value('p2p')
+        chat(False)
+        chat(True)
+        browser.close()
+    finally:
+        if ids: subprocess.run(['docker','kill',*ids],check=False)

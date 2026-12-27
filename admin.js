@@ -53,11 +53,60 @@ function card(row){
   item.append(info,actions);
   return item;
 }
+let activeMode,applying=false;
+function showMode(mode,turn){
+  activeMode=mode;
+  $('mode').value=mode;
+  $('mode').querySelector('[value=p2p]').disabled=!turn;
+  $('apply').disabled=true;
+  $('mode-status').textContent=!turn?'Mediasoup active. Run deploy/enable-turn on the server, then refresh to enable P2P.':
+    mode==='p2p'?'P2P active with TURN fallback.':'Mediasoup active. Applying P2P will test TURN first.';
+}
+$('mode').onchange=()=>{$('apply').disabled=activeMode===$('mode').value;};
+async function checkRelay(){
+  const config=await request('turn-test');
+  if(!config) return false;
+  const pc=new RTCPeerConnection({iceServers:config.iceServers,iceTransportPolicy:'relay'});
+  let timer;
+  try{
+    const result=new Promise(resolve=>{
+      timer=setTimeout(()=>resolve(false),12000);
+      pc.onicecandidate=({candidate})=>{
+        if(!candidate || candidate.type==='relay') resolve(!!candidate);
+      };
+    });
+    pc.createDataChannel('probe');
+    await pc.setLocalDescription(await pc.createOffer());
+    return await result;
+  }finally{clearTimeout(timer);pc.close();}
+}
+$('apply').onclick=async()=>{
+  const mode=$('mode').value;
+  applying=$('mode').disabled=$('apply').disabled=true;
+  try{
+    if(mode==='p2p'){
+      $('mode-status').textContent='Testing TURN from this browser…';
+      if(!await checkRelay()){
+        $('mode-status').textContent='TURN allocation failed. Check the relay and firewall. Mode unchanged.';
+        return;
+      }
+    }
+    const result=await request('mode',{mode});
+    if(result) showMode(result.mode,true);
+    else $('mode-status').textContent='Refresh to check the active mode.';
+  }catch{
+    $('mode-status').textContent='Unable to test TURN in this browser. Mode unchanged.';
+  }finally{
+    applying=$('mode').disabled=false;
+    $('mode').onchange();
+  }
+};
 async function load(){
   const seq=++version;
   const result=await request('reports',{filter:$('filter').value,page});
   if(!result || seq!==version) return;
   signedIn(true);
+  if(!applying) showMode(result.mode,result.turn);
   if(page && !result.rows.length){page--;return load();}
   $('rows').replaceChildren(...result.rows.slice(0,25).map(card));
   $('empty').hidden=!!result.rows.length;

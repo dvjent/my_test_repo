@@ -19,6 +19,10 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 .danger{color:#a5233b;background:#ffedf0}em{font:600 12px system-ui;color:#176544;background:#def7e8;padding:4px 8px;border-radius:10px;margin-left:6px}
 #status{color:#a5233b;margin-top:14px}#empty{text-align:center;padding:50px 0}footer{margin-top:20px}
 [hidden]{display:none!important}
+#routing{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
+#routing select{max-width:100%;font-size:16px}
+#routing button{color:white;background:#6448e9}
+#routing small{margin:10px 0 0}
 </style>
 <main>
 <header><b><span>Hello</span> / Moderation</b><button id="logout" hidden>Sign out</button></header>
@@ -29,6 +33,14 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 <button>Sign in</button>
 </form>
 <section id="dashboard" hidden>
+<section id="routing">
+  <nav><label for="mode"><b>Video connection</b></label>
+    <select id="mode"><option value="mediasoup">Mediasoup</option><option value="p2p">P2P + TURN fallback</option></select>
+    <button id="apply" disabled>Apply</button>
+  </nav>
+  <small id="mode-status" role="status"></small>
+  <small>Changes apply to new matches. Direct connections may reveal partners’ public IP addresses. Mediasoup keeps them private from each other.</small>
+</section>
 <h1>Partner reports</h1>
 <p>Bans disconnect the reported browser immediately and prevent matching until lifted. A different browser or cleared cookies can bypass a ban.</p>
 <nav><select id="filter" aria-label="Filter reports"><option value="open">Needs review</option><option value="all">All reports</option><option value="banned">Banned browsers</option></select><button id="refresh">Refresh</button></nav>
