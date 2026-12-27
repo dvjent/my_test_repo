@@ -102,13 +102,25 @@ On the Ubuntu host, edit `/etc/hello-world/.env` with sudo and set one unquoted 
 
 The app uses Google STUN on port 19302 and stun-turn.chattooi.com for STUN and TURN over UDP and TCP on port 3478. No local coturn installation or new ports on the web server are required. Without a credential, the dashboard disables P2P and new calls use mediasoup.
 
-The browser needs the static credential for TURN. Matched participants in either mode and administrators testing TURN can inspect and reuse it. Use a dedicated account with quotas and rotate it at the provider if exposed. Never commit it or include it in the browser bundle.
+In static mode the browser receives the static credential for TURN. Matched participants in either mode and administrators testing TURN can inspect and reuse it. Use a dedicated account with quotas and rotate it at the provider if exposed. Never commit it or include it in the browser bundle.
 
 Choosing P2P and clicking Apply tests a TURN allocation from the administrator’s browser. If the test fails, the existing mode stays in place. GitHub Actions uses a disposable local TURN account to test direct and relayed calls independently of production, including Firefox and Chrome together on mediasoup.
 
+### Temporary TURN credentials
+
+Keep the existing Chattooi listener unchanged if other clients use static passwords. Use a separate coturn instance on the same host with a free UDP/TCP listener, a separate database and a non-overlapping UDP relay range. Check existing alternate listeners and relay ranges first. Permit the listener and relay ports in both firewalls, restrict access to private and metadata addresses, and set bandwidth and allocation limits. Synchronize both hosts with NTP.
+
+1. Generate a new secret with `openssl rand -hex 32` in a private terminal. Transfer it securely between servers. Keep it out of chat, git, command arguments and logs.
+2. Configure the dedicated coturn instance with `use-auth-secret` and `static-auth-secret=<hex value>`. Use the exact hex text on both hosts. Do not reuse the legacy password.
+3. On the web host, preserve unrelated entries in the root-only `/etc/hello-world/.env`. Set `TURN_SHARED_SECRET=<hex value>` and `TURN_PORT=<listener port>` (default 3478). Remove `TURN_CREDENTIAL` after saving a secure rollback copy. Recreate the container via deployment.
+4. Check /admin for Temporary · 1 hour and test both protocols from the browser and server. Verify a relayed call. To roll back, restore the old environment including the original port, remove the shared secret entry entirely, then redeploy.
+5. Retire the legacy password once all clients using it have migrated. Existing copies remain usable until revoked.
+
+The shared secret takes precedence. Invalid secrets stop startup. Each ICE configuration gets a unique signed username and password valid for one hour for new allocations. Existing allocations can outlive the expiry. A new allocation after expiry can require a new match. Temporary credentials limit reuse but cannot prevent abuse by clients repeatedly joining. The health checks and admin tests use fresh credentials too.
+
 ### TURN diagnostics and recovery
 
-The app makes authenticated IPv4 TURN allocations at startup and every five minutes over both UDP and TCP to port 3478. Each probe requests a short allocation and sends a zero-lifetime refresh to release it. The public, no-store GET /turn-health endpoint returns only transport results, the check time and the most recent failure since startup. No request to that endpoint triggers network traffic to the relay. Treat results older than seven minutes as stale. These tests cover allocation, not end-to-end media delivery.
+The app makes authenticated IPv4 TURN allocations at startup and every five minutes over both UDP and TCP to the configured port. Each probe requests a short allocation and sends a zero-lifetime refresh to release it. The public, no-store GET /turn-health endpoint returns only transport results, the check time and the most recent failure since startup. No request to that endpoint triggers network traffic to the relay. Treat results older than seven minutes as stale. These tests cover allocation, not end-to-end media delivery.
 
 In /admin, Test TURN makes separate browser allocations without changing the active mode. If only browser checks fail, compare another network. If both sources fail, check the relay, firewall, DNS and credential. The existing P2P mode check requires at least one working transport.
 
