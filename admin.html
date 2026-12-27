@@ -19,7 +19,9 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 .danger{color:#a5233b;background:#ffedf0}em{font:600 12px system-ui;color:#176544;background:#def7e8;padding:4px 8px;border-radius:10px;margin-left:6px}
 #status{color:#a5233b;margin-top:14px}#empty{text-align:center;padding:50px 0}footer{margin-top:20px}
 [hidden]{display:none!important}
-#routing{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
+#matching input{width:20px;min-height:20px;margin:0;accent-color:#6448e9}
+#matching label{display:flex;align-items:center;gap:6px}
+#matching,#routing{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
 #routing select{max-width:100%;font-size:16px}
 #routing button{color:white;background:#6448e9}
 #routing small{margin:10px 0 0}
@@ -40,6 +42,16 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
   </nav>
   <small id="mode-status" role="status"></small>
   <small>Changes apply to new matches. Direct connections may reveal partners’ public IP addresses. Mediasoup keeps them private from each other.</small>
+</section>
+<section id="matching">
+  <b>Match filters</b>
+  <nav>
+    <label><input type="checkbox" id="allow-country">Country</label>
+    <label><input type="checkbox" id="allow-gender">Gender</label>
+    <label><input type="checkbox" id="allow-topics">Topics</label>
+    <button id="save-filters">Save filters</button>
+  </nav>
+  <small id="filter-status" role="status">Disabling a filter clears it for everyone in the queue. Current calls continue.</small>
 </section>
 <h1>Partner reports</h1>
 <p>Bans disconnect the reported browser immediately and prevent matching until lifted. A different browser or cleared cookies can bypass a ban.</p>

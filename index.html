@@ -266,6 +266,24 @@ body.in-call{--visible:100dvh}
   body:not(.in-call) #actions{margin-top:6px}
   body:not(.in-call) #video-panel{min-height:224px;margin:6px auto 8px}
 }
+#open-filters{height:38px;background:#eeeaff;color:#5036bb;font-size:14px;padding:0 12px;gap:6px;border-radius:11px}
+#open-filters svg{width:17px}
+#topics .row{justify-content:flex-start;gap:8px}
+#topic-count{margin-right:auto}
+#preferences{border:none;border-radius:22px;width:min(440px,94%);padding:22px;color:#24232e;max-height:92dvh}
+#preferences::backdrop{background:#161427a8}
+#preferences h2{margin:0 0 8px;font-size:23px}
+#preferences small{line-height:1.45;display:block}
+#preferences label{display:block;font-size:14px;font-weight:bold;margin-top:16px}
+#preferences select{display:block;width:100%;margin-top:6px;padding:10px;background:white;border:1px solid #cbc9dc;border-radius:12px;font:400 16px Arial;color:inherit}
+#preferences #fallback{font-weight:400;line-height:1.5;margin-top:10px}
+#worldwide{accent-color:#6448e9;vertical-align:middle;width:17px;height:17px;margin:0 6px 0 0}
+#preferences .row{margin-top:20px}
+#preferences button{height:44px;background:#6448e9;flex:1}
+#preferences #reset-filters{color:#5036bb;background:#eeeaff}
+#selected{display:block;margin-top:6px;overflow-wrap:anywhere;color:#5036bb}
+#selected:empty{display:none}
+@media(max-width:400px){#topics label small{display:none}}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -276,7 +294,10 @@ body.in-call{--visible:100dvh}
 <h1 id="title"></h1>
 <p id="intro">Meet someone new on video and text chat.</p>
 <form id="topics" autocomplete="off">
-  <div class="row"><label for="topic">Topics <small>(optional)</small></label><small id="topic-count"></small></div>
+  <div class="row"><label for="topic">Topics <small>(optional)</small></label><small id="topic-count"></small>
+    <button type="button" id="open-filters" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Filters</button>
+  </div>
+  <small id="selected"></small>
   <div id="topic-box">
     <div id="chips"></div>
     <div id="topic-entry">
@@ -285,7 +306,7 @@ body.in-call{--visible:100dvh}
     </div>
   </div>
   <div id="topic-error" role="alert"></div>
-  <small id="topic-help">We’ll try shared topics first, then match you randomly.</small>
+  <small id="topic-help">We’ll try shared topics first.</small>
 </form>
 <div id="chat" hidden>
   <h2>Messages</h2>
@@ -353,6 +374,23 @@ body.in-call{--visible:100dvh}
   <small>Blocking ends a current match. It lasts up to 24 hours on these browsers and resets if cookies are cleared. Reports include no messages, video or audio.</small>
   <div id="review-error" role="alert"></div>
   <div class="row"><button id="cancel">Cancel</button><button id="submit-review">Block</button></div>
+</dialog>
+<dialog id="preferences" aria-labelledby="pref-title">
+  <form method="dialog" autocomplete="off">
+    <h2 id="pref-title">Match preferences</h2>
+    <small>Optional and self-reported. We use these choices for matching only. They’re cleared when you reload.</small>
+    <div id="country-fields">
+      <label>My country<select id="country"><option value="">Prefer not to say</option></select></label>
+      <label>Partner’s country<select id="destination"><option value="">Worldwide</option></select></label>
+      <label id="fallback" hidden><input type="checkbox" id="worldwide" checked>Search worldwide after 5 seconds</label>
+    </div>
+    <div id="gender-fields">
+      <label>My gender<select id="gender"><option value="">Prefer not to say</option></select></label>
+      <label>Match me with<select id="seeking"><option value="">Everyone</option></select></label>
+      <small>Both people’s gender preferences must match, even when searching worldwide.</small>
+    </div>
+    <div class="row"><button type="button" id="reset-filters">Reset</button><button>Done</button></div>
+  </form>
 </dialog>
 <footer><span id="route">WebRTC video chat</span><span id="secret"></span></footer>
 <script defer src="/client.js"></script>

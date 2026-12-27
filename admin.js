@@ -53,6 +53,17 @@ function card(row){
   item.append(info,actions);
   return item;
 }
+const filterKeys=['country','gender','topics'];
+function displayFilters(filters){
+  for(const key of filterKeys) $('allow-'+key).checked=filters[key];
+}
+$('save-filters').onclick=async()=>{
+  $('save-filters').disabled=true;
+  const values=Object.fromEntries(filterKeys.map(k=>[k,$('allow-'+k).checked]));
+  const result=await request('filters',values);
+  $('filter-status').textContent=result?'Filters saved.':'Refresh to check active filters.';
+  $('save-filters').disabled=false;
+};
 let activeMode,applying=false;
 function showMode(mode,turn){
   activeMode=mode;
@@ -106,6 +117,7 @@ async function load(){
   const result=await request('reports',{filter:$('filter').value,page});
   if(!result || seq!==version) return;
   signedIn(true);
+  displayFilters(result.filters);
   if(!applying) showMode(result.mode,result.turn);
   if(page && !result.rows.length){page--;return load();}
   $('rows').replaceChildren(...result.rows.slice(0,25).map(card));

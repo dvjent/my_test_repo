@@ -1,6 +1,6 @@
 import {turnConfigured,iceServers} from './turn.js';
-import {topicKey,topicLimit} from './topics.js';
-import {admin,blocked,banned,record,mediaMode} from './moderation.js';
+import {topicKey,topicLimit,preferences,accepts,fallbackSeconds} from './topics.js';
+import {admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -34,7 +34,7 @@ const files = new Map([
 const online = new Set();
 const subscribers = new Set();
 function snapshot(){
-  return 'data: '+JSON.stringify({online:online.size,waiting:waiting.size})+'\n\n';
+  return 'data: '+JSON.stringify({online:online.size,waiting:waiting.size,filters})+'\n\n';
 }
 function broadcast(data=snapshot()){
   for(const res of subscribers){
@@ -50,7 +50,7 @@ const server = createServer((req,res) => {
   if(req.url.startsWith('/admin/api/')){
     admin(req,res,req.url.slice('/admin/api/'.length),user=>{
       for(const ws of sockets.clients) if(ws.user===user) ws.close(4003,'Banned');
-    }).catch(()=>res.writeHead(500).end());
+    },refreshFilters).catch(()=>res.writeHead(500).end());
     return;
   }
   if(req.method==='GET' && req.url==='/presence'){
@@ -77,18 +77,27 @@ let serial = 0;
 
 // Only ready, unpaired sockets enter this pool. Remember the last peer by
 // numeric ID so a disconnected socket cannot be kept alive by its partner.
+function refreshFilters(){
+  // Clear disabled fields even for callers who will requeue via Next.
+  for(const peer of online){
+    Object.assign(peer,preferences(peer,filters));
+    if(!filters.topics) peer.topics=[];
+  }
+  for(const peer of waiting) tryMatch(peer);
+  broadcast();
+}
 function enqueue(peer) {
   if (peer.ws.readyState !== 1) return;
   waiting.add(peer);
   peer.flexible=false;
   if(tryMatch(peer)) return;
   peer.send({event:'waiting'});
-  if(peer.topics.length){
+  if(peer.topics.length || (peer.destination && peer.worldwide)){
     peer.fallback=setTimeout(()=>{
       if(!waiting.has(peer)) return;
       peer.flexible=true;
       if(tryMatch(peer)) broadcast();
-    },5000);
+    },fallbackSeconds*1000);
   }
 }
 
@@ -103,14 +112,17 @@ function tryMatch(peer){
   const choices=[];
   for(const p of waiting){
     if(p===peer || p.ws.readyState!==1 || p.last===peer.id || peer.last===p.id ||
-       blocked(peer.user,p.user)) continue;
+        !accepts(peer,p) || !accepts(p,peer) || blocked(peer.user,p.user)) continue;
     const shared=peer.topics.filter(t=>p.topics.includes(t)).sort();
     if(!shared.length && (p.topics.length || peer.topics.length) &&
        !peer.flexible && !p.flexible) continue;
-    if(shared.length<best) continue;
-    if(shared.length>best){
+    const score=shared.length+(topicLimit+1)*(
+      Number(!!peer.destination && peer.destination===p.country)+
+      Number(!!p.destination && p.destination===peer.country));
+    if(score<best) continue;
+    if(score>best){
       choices.length=0;
-      best=shared.length;
+      best=score;
     }
     choices.push({other:p,shared});
   }
@@ -181,9 +193,11 @@ sockets.on('connection', (ws,req) => {
   async function handle({op,data:d,match:id}){
     if(op==='join'){
       requireState(!joined);
-      const topics=d ?? [];
+      const data=Array.isArray(d)?{topics:d}:d??{};
+      const topics=data.topics??[];
+      Object.assign(peer,preferences(data,filters));
       requireState(Array.isArray(topics) && topics.length<=topicLimit);
-      peer.topics=[...new Set(topics.map(topicKey).filter(Boolean))];
+      peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))]:[];
       joined=true;
       clearTimeout(timeout);
       online.add(peer);

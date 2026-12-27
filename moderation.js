@@ -26,6 +26,9 @@ db.exec(`
   INSERT OR IGNORE INTO settings VALUES('media','mediasoup');
   CREATE TABLE IF NOT EXISTS bans(subject TEXT PRIMARY KEY, created TEXT NOT NULL);
 `);
+const defaults={country:true,gender:true,topics:true};
+const stored=db.prepare("SELECT value FROM settings WHERE name='filters'").get();
+export let filters=stored?JSON.parse(stored.value):defaults;
 const readMode=db.prepare("SELECT value FROM settings WHERE name='media'");
 export function mediaMode(){
   return readMode.get().value;
@@ -74,7 +77,7 @@ const list=db.prepare(`SELECT r.id,r.time,r.reason,r.blocked,r.reviewed,
   FROM reports r LEFT JOIN bans b ON r.subject=b.subject
   WHERE (?='all' OR (?='open' AND reviewed=0) OR (?='banned' AND b.subject IS NOT NULL))
   ORDER BY r.id DESC LIMIT 26 OFFSET ?`);
-export async function admin(req,res,path,disconnect){
+export async function admin(req,res,path,disconnect,filtersChanged){
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Content-Type','application/json');
   const reply=(code,data={})=>res.writeHead(code).end(JSON.stringify(data));
@@ -127,6 +130,14 @@ export async function admin(req,res,path,disconnect){
     if(!turnConfigured()) return reply(409);
     return reply(200,{iceServers:iceServers()});
   }
+  if(path==='filters'){
+    if(Object.keys(defaults).some(key=>typeof data[key]!=='boolean')) return reply(400);
+    const next={country:data.country,gender:data.gender,topics:data.topics};
+    db.prepare("INSERT OR REPLACE INTO settings VALUES('filters',?)").run(JSON.stringify(next));
+    filters=next;
+    filtersChanged();
+    return reply(200,{filters});
+  }
   if(path==='mode'){
     if(!['p2p','mediasoup'].includes(data.mode)) return reply(400);
     if(data.mode==='p2p' && !turnConfigured()) return reply(409);
@@ -136,7 +147,7 @@ export async function admin(req,res,path,disconnect){
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);

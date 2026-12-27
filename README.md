@@ -71,11 +71,17 @@ SQLite stores reports, review state, 24-hour mutual blocks and bans at /var/lib/
 
 Run `python3 tests/moderation.py` after npm run build with Chromium and Playwright installed. It uses a temporary database and random test credentials.
 
+## Match preferences
+
+Open Filters beside Topics before starting or after Stop. Country and gender are optional and self-reported. Both callers must meet each other’s gender preferences. A selected country limits matching for five seconds each time you enter the queue. Uncheck worldwide fallback to keep that limit until you stop. Country and gender stay in memory and are never sent to the partner as profile fields. A match can still imply a selected attribute.
+
+In /admin, use Match filters to switch country, gender and topics on or off independently. All three default to on. SQLite stores these switches. Disabling a filter clears its values for connected users and retries the queue without ending current calls.
+
 ## Optional topics
 
 Enter up to five topics before starting. Press Enter or Add to create a chip and tap × to remove it. Stop makes them editable again. The page keeps topics across matches until you reload. The server holds them only for the current connection.
 
-Matching compares normalized, case-insensitive topic names and chooses the eligible waiting partner with the most shared topics. Ties are random. A participant with topics opens up to random matches after five seconds. Two people with no topics can match immediately. Blocks, bans and previous-partner exclusions still apply. Only shared topics are sent to the other browser.
+Matching compares normalized, case-insensitive topic names and prioritizes preferred countries, then the most shared topics among eligible partners. Ties are random. A participant with topics opens up to random matches after five seconds. Two people with no topics can match immediately. Blocks, bans and previous-partner exclusions still apply. Only shared topics are sent to the other browser.
 
 ## Video connection modes
 

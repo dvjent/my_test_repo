@@ -1,4 +1,4 @@
-import {topicKey,topicLimit} from './topics.js';
+import {topicKey,topicLimit,countries,genders} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
 const next=$('next');
@@ -80,9 +80,57 @@ fetch('/secret-status').then(r=>r.json()).then(s=>{
   if(s.valid===true) $('secret').textContent='secret retrieved';
 }).catch(()=>{});
 
+const fields=['country','destination','gender','seeking'];
+const names=new Intl.DisplayNames(['en'],{type:'region'});
+const regions=countries.map(code=>[code,names.of(code)]).sort((a,b)=>a[1].localeCompare(b[1]));
+for(const id of ['country','destination']){
+  for(const [code,name] of regions) $(id).add(new Option(name,code));
+}
+for(const id of ['gender','seeking']){
+  for(const gender of genders) $(id).add(new Option(gender,gender));
+}
+function choices(){
+  return {...Object.fromEntries(fields.map(id=>[id,$(id).value])),worldwide:$('worldwide').checked};
+}
+function summarize(){
+  const {destination,worldwide,seeking} = choices();
+  $('fallback').hidden=!destination;
+  const selected=[];
+  if(destination) selected.push(names.of(destination)+(worldwide?' → Worldwide':' only'));
+  if(seeking) selected.push(seeking);
+  if(!selected.length && fields.some(id=>$(id).value)) selected.push('Preferences set');
+  $('selected').textContent=selected.join(' · ');
+}
+$('open-filters').onclick=()=>$('preferences').showModal();
+$('preferences').onchange=summarize;
+$('reset-filters').onclick=()=>{
+  $('preferences').querySelector('form').reset();
+  summarize();
+};
+let enabled={};
+function applyFilters(filters){
+  if(!filters || Object.keys(filters).every(k=>filters[k]===enabled[k])) return;
+  enabled=filters;
+  $('open-filters').hidden=!filters.country && !filters.gender;
+  if($('open-filters').hidden) $('preferences').close();
+  for(const key of ['country','gender']){
+    const group=$(key+'-fields');
+    group.hidden=!filters[key];
+    if(group.hidden) for(const select of group.querySelectorAll('select')) select.value='';
+  }
+  if(!filters.country) $('worldwide').checked=true;
+  summarize();
+  for(const el of document.querySelectorAll('#topics label,#topic-count,#topic-box,#topic-error,#topic-help')) el.hidden=!filters.topics;
+  if(!filters.topics){
+    topics.clear();
+    topicInput.value=$('topic-error').textContent='';
+    drawTopics();
+  }
+}
 const presence=new EventSource('/presence');
 presence.onmessage=({data})=>{
-  const {online,waiting}=JSON.parse(data);
+  const {online,waiting,filters}=JSON.parse(data);
+  applyFilters(filters);
   $('online').textContent=online;
   $('waiting').textContent=waiting;
   $('presence').classList.add('live');
@@ -291,7 +339,7 @@ async function begin(){
   }
   function search(){
     clearMatch();
-    status('Finding someone…',topics.size?'Looking for shared topics first, then any available partner. Stop to edit your topics.':'Your camera is on standby. You’ll connect automatically when someone is available.','Searching…');
+    status('Finding someone…',[$('selected').textContent,topics.size?'Shared topics first.':'','Stop to edit your preferences.'].filter(Boolean).join(' '),'Searching…');
   }
   const onHide=()=>finish('You left the chat.');
   function finish(message){
@@ -482,7 +530,7 @@ async function begin(){
       }else pending?.reply(m);
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-    capabilities=rpc('join',[...topics]);
+    capabilities=rpc('join',{topics:[...topics],...choices()});
     await capabilities;
   }catch{
     if(!local){
