@@ -80,7 +80,7 @@ with sync_playwright() as pw:
         mic=a.locator('#mic').bounding_box()
         stop=a.locator('#stop').bounding_box()
         nxt=a.locator('#next').bounding_box()
-        assert [stop,nxt]==initial[width]
+        assert [stop,nxt]==initial[width], (width,stop,initial[width])
         assert stop['y']==nxt['y'] and stop['x']+stop['width']<nxt['x']
         assert 0<nxt['y']-stage['y']-stage['height']<=16
         assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
@@ -96,7 +96,9 @@ with sync_playwright() as pw:
         assert local['x']+local['width']<mic['x']
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
     a.evaluate('window.streams=[document.querySelector("#remote").srcObject,document.querySelector("#local").srcObject]')
-    for width,height in [(1440,1000),(375,812),(320,640),(844,390)]:
+    assert a.locator('#layouts button').count()==3
+    assert a.is_hidden('#title')
+    for width,height in [(1440,1000),(1366,768),(375,812),(320,640),(844,390),(375,430),(667,375)]:
         a.set_viewport_size({'width':width,'height':height})
         for layout in ['stacked','split']:
             a.click('#layouts [data-layout='+layout+']')
@@ -111,18 +113,32 @@ with sync_playwright() as pw:
             if width==1440:
                 expected=(640,720) if layout=='stacked' else (840,360)
                 assert (stage['width'],stage['height'])==expected,stage
-            a.click('#fullscreen')
-            a.locator('body.video-full').wait_for()
-            assert a.is_hidden('#panel')
-            assert a.eval_on_selector('#video-panel','v=>v.offsetWidth===innerWidth && v.offsetHeight===innerHeight')
-            for selector in ['#fullscreen','#stop','#next','#mic','#cam','#safety']:
-                assert a.eval_on_selector(selector,'b=>{const r=b.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth}'),(width,selector)
-            if layout=='stacked': a.click('#fullscreen')
-            else: a.keyboard.press('Escape')
-            a.locator('body.video-full').wait_for(state='detached')
-            assert a.is_visible('#panel')
+            for selector in ['#message','#send','#stop','#next','#mic','#cam','#safety']:
+                assert a.eval_on_selector(selector,'b=>{const r=b.getBoundingClientRect();return r.height>0 && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth}'),(width,height,selector,a.locator(selector).bounding_box())
+            box=a.locator('#chat').bounding_box()
+            if width>800:
+                video=a.locator('#video-panel').bounding_box()
+                assert abs(box['y']-video['y'])<1 and abs(box['height']-video['height'])<1,(box,video)
+            else:
+                assert a.is_hidden('footer')
             assert a.evaluate('streams.every((s,i)=>s===document.querySelectorAll("video")[i].srcObject)')
-        print('Layout and fullscreen passed',width,height,flush=True)
+        print('Docked chat passed',width,height,flush=True)
+    a.set_viewport_size({'width':375,'height':812})
+    a.focus('#message')
+    a.evaluate('''()=>{
+      const log=document.querySelector('#messages');
+      log.textContent='long conversation '.repeat(150);
+      log.scrollTop=log.scrollHeight;
+      Object.defineProperty(visualViewport,'height',{value:350,configurable:true});
+      visualViewport.dispatchEvent(new Event('resize'));
+    }''')
+    assert a.eval_on_selector('#send','s=>s.getBoundingClientRect().bottom<=350')
+    assert a.eval_on_selector('#messages','m=>m.scrollHeight>m.clientHeight')
+    a.evaluate('''()=>{
+      document.querySelector('#messages').replaceChildren();
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event('resize'));
+    }''')
     a.click('#layouts [data-layout=pip]')
     a.set_viewport_size({'width':1100,'height':730})
     a.fill('#message','private draft')

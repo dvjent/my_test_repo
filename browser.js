@@ -17,34 +17,26 @@ for(const button of layouts){
   };
 }
 
-// Fullscreen the document so native dialogs and call controls remain accessible.
-// On phones without the Fullscreen API, fill the visible browser viewport.
-const fullscreen=$('fullscreen');
-let savedScroll=0;
-function showFullView(active){
-  if(active===document.body.classList.contains('video-full')) return;
-  if(active) savedScroll=window.scrollY;
-  document.body.classList.toggle('video-full',active);
-  fullscreen.setAttribute('aria-pressed',String(active));
-  fullscreen.title=active?'Exit fullscreen':'Enter fullscreen';
-  fullscreen.setAttribute('aria-label',fullscreen.title);
-  if(!active) window.scrollTo(0,savedScroll);
+// Some mobile keyboards shrink only the visual viewport.
+function fitChat(){
+  if(!document.body.classList.contains('in-call')) return;
+  const view=window.visualViewport;
+  if(view && view.scale!==1) return;
+  document.body.style.setProperty('--visible',(view?.height ?? innerHeight)+'px');
+  document.body.style.setProperty('--view-top',(view?.offsetTop ?? 0)+'px');
 }
-function leaveFullView(){
-  showFullView(false);
-  if(document.fullscreenElement===document.documentElement) document.exitFullscreen().catch(()=>{});
-}
-fullscreen.onclick=()=>{
-  if(document.body.classList.contains('video-full')) return leaveFullView();
-  showFullView(true);
-  if(document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(()=>{});
-};
-document.addEventListener('fullscreenchange',()=>{
-  if(!document.fullscreenElement) showFullView(false);
+window.visualViewport?.addEventListener('resize',fitChat);
+window.visualViewport?.addEventListener('scroll',fitChat);
+window.addEventListener('resize',fitChat);
+// Keep the latest message visible when the keyboard or typing row takes space.
+const historyBox=$('messages');
+let followLatest=true;
+historyBox.addEventListener('scroll',()=>{
+  followLatest=historyBox.scrollHeight-historyBox.scrollTop-historyBox.clientHeight<8;
 });
-document.addEventListener('keydown',event=>{
-  if(event.key==='Escape' && !$('review').open && document.body.classList.contains('video-full')) leaveFullView();
-});
+new ResizeObserver(()=>{
+  if(followLatest) historyBox.scrollTop=historyBox.scrollHeight;
+}).observe(historyBox);
 
 if(location.hash) history.replaceState(null,'','/');
 fetch('/secret-status').then(r=>r.json()).then(s=>{
@@ -153,7 +145,9 @@ async function begin(){
     clearTimeout(idleTimer);
     showTyping(false);
     $('panel').classList.toggle('chatting',visible);
-    $('chat').hidden=$('chat-note').hidden=input.disabled=!visible;
+    document.body.classList.toggle('in-call',visible);
+    if(visible) fitChat();
+    $('chat').hidden=input.disabled=!visible;
     log.replaceChildren();
     input.value='';
     $('send').disabled=true;
@@ -266,7 +260,6 @@ async function begin(){
   function finish(message){
     if(ended) return;
     ended=true;
-    leaveFullView();
     review.close();
     clearTimeout(noticeTimer);
     $('notice').textContent='';
@@ -381,7 +374,7 @@ async function begin(){
       if(current!==call) return;
       clearTimeout(call.timer);
       $('stage').classList.add('paired');
-      status('Say hello!','Choose Next to meet someone else.','Connected');
+      $('badge').textContent='Connected';
     };
     video.hidden=false;
     video.play().catch(()=>{
@@ -456,7 +449,6 @@ async function begin(){
     await capabilities;
   }catch{
     if(!local){
-      leaveFullView();
       $('topics').hidden=false;
       toggle.disabled=false;
       $('badge').textContent='Camera off';
