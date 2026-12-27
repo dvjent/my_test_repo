@@ -100,12 +100,17 @@ async function probe(server,protocol){
 const interval=300000;
 let state={udp:'Pending',tcp:'Pending',checkedAt:null,lastFailure:null};
 export function turnHealth(){return state;}
-async function check(){
+async function check(retry=true){
   const servers=iceServers();
   const results=await Promise.all(['udp','tcp'].map(async protocol=>{
     try{return await probe(servers.find(s=>s.urls.endsWith('='+protocol)),protocol);}
     catch(e){return e.message==='Timeout'?'Timeout':'Unreachable';}
   }));
+  // A relay may still be starting. Confirm transient network failures once.
+  if(retry && results.some(value=>value==='Timeout' || value==='Unreachable')){
+    setTimeout(()=>check(false),5000).unref();
+    return;
+  }
   const checkedAt=new Date().toISOString();
   const [udp,tcp]=results;
   const failed=results.some(v=>v!=='Healthy');

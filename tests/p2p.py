@@ -76,6 +76,10 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.click('#test-turn')
         for protocol in ['udp','tcp']:
             expect(admin.locator('#browser-'+protocol)).to_have_text('Healthy',timeout=16000)
+        admin.wait_for_function("""async()=>{
+          const state=await (await fetch('/turn-health')).json();
+          return !!state.checkedAt;
+        }""",polling=500,timeout=26000)
         admin.reload()
         for protocol in ['udp','tcp']:
             expect(admin.locator('#server-'+protocol)).to_have_text('Healthy',timeout=35000)
