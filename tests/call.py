@@ -95,6 +95,35 @@ with sync_playwright() as pw:
         assert 0<stage['y']+stage['height']-local['y']-local['height']<=17
         assert local['x']+local['width']<mic['x']
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    a.evaluate('window.streams=[document.querySelector("#remote").srcObject,document.querySelector("#local").srcObject]')
+    for width,height in [(1440,1000),(375,812),(320,640),(844,390)]:
+        a.set_viewport_size({'width':width,'height':height})
+        for layout in ['stacked','split']:
+            a.click('#layouts [data-layout='+layout+']')
+            stage=a.locator('#stage').bounding_box()
+            remote=a.locator('#remote').bounding_box()
+            own=a.locator('#local').bounding_box()
+            assert a.eval_on_selector_all('video',"vs=>vs.every(v=>getComputedStyle(v).objectFit==='contain')")
+            assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            axis,size=('y','height') if layout=='stacked' else ('x','width')
+            assert abs(own[size]-remote[size])<1
+            assert abs(own[axis]-remote[axis]-remote[size]-2)<1
+            if width==1440:
+                expected=(640,720) if layout=='stacked' else (840,360)
+                assert (stage['width'],stage['height'])==expected,stage
+            a.click('#fullscreen')
+            a.locator('body.video-full').wait_for()
+            assert a.is_hidden('#panel')
+            assert a.eval_on_selector('#video-panel','v=>v.offsetWidth===innerWidth && v.offsetHeight===innerHeight')
+            for selector in ['#fullscreen','#stop','#next','#mic','#cam','#safety']:
+                assert a.eval_on_selector(selector,'b=>{const r=b.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth}'),(width,selector)
+            if layout=='stacked': a.click('#fullscreen')
+            else: a.keyboard.press('Escape')
+            a.locator('body.video-full').wait_for(state='detached')
+            assert a.is_visible('#panel')
+            assert a.evaluate('streams.every((s,i)=>s===document.querySelectorAll("video")[i].srcObject)')
+        print('Layout and fullscreen passed',width,height,flush=True)
+    a.click('#layouts [data-layout=pip]')
     a.set_viewport_size({'width':1100,'height':730})
     a.fill('#message','private draft')
     expect_typing(b)

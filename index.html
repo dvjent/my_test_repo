@@ -125,6 +125,46 @@ header{margin-bottom:0}
 #topic-error{color:#a82c41;font-size:14px}
 #shared{padding:12px 16px;background:#eeeaff;color:#5238af;font-weight:600;font-size:15px;overflow-wrap:anywhere}
 #shared:empty{display:none}
+/* Keep both camera frames intact in the two equal-pane layouts. */
+#stage[data-layout=stacked]{aspect-ratio:8/9}
+#stage[data-layout=split]{width:100%;aspect-ratio:7/3;min-height:220px}
+#stage:not([data-layout=pip]) :is(video,#art){object-fit:contain}
+#stage:not([data-layout=pip]) #controls{bottom:10px}
+@media(min-width:801px){
+  body:not(.video-full) main:has(#stage[data-layout=split]){
+    width:min(1260px,94%);grid-template-columns:minmax(270px,1fr) min(67%,840px);gap:3%;
+  }
+  body:not(.video-full) main:has(#stage[data-layout=stacked]) #video-panel{width:min(100%,640px);justify-self:center}
+}
+@media(min-width:801px) and (max-width:960px){
+  body:not(.video-full) main:has(#stage[data-layout=split]){grid-template-columns:270px minmax(0,1fr)}
+}
+@media(max-width:800px){
+  body:not(.video-full) main:has(#stage[data-layout=split]){width:96%;max-width:760px}
+  #stage[data-layout=split]{min-height:min(36vw + 120px,405px)}
+  body:not(.video-full) main:has(#stage[data-layout=split]) #panel{width:min(90vw,530px);justify-self:center}
+}
+#layouts #fullscreen{margin-left:5px}
+#fullscreen[aria-pressed=false] .shrink,#fullscreen[aria-pressed=true] .expand{display:none}
+body.video-full{overflow:hidden;background:#17171d}
+body.video-full :is(header,footer,#panel){display:none}
+body.video-full main{display:block;padding:0}
+body.video-full #video-panel{
+  position:fixed;inset:0;width:100%;height:100%;height:100dvh;
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+          max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;
+  grid-template-columns:minmax(0,1fr);overflow:auto;background:#17171d;
+}
+body.video-full #layouts{margin:0 auto}
+body.video-full #stage{aspect-ratio:auto;width:100%;height:100%;min-height:0;border-radius:16px}
+body.video-full #stage :is(#remote,#art){object-fit:contain}
+body.video-full #actions{margin:0}
+@media(max-height:480px) and (min-width:660px){
+  body.video-full #video-panel{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto}
+  body.video-full #stage{grid-area:1/1/2/3}
+  body.video-full #layouts{margin:0}
+}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -164,6 +204,7 @@ header{margin-bottom:0}
   <button data-layout="pip" aria-pressed="true" title="Picture-in-picture" aria-label="Picture-in-picture"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="5" y="12" width="7" height="5" rx=".6"/></svg></button>
   <button data-layout="stacked" aria-pressed="false" title="Stacked" aria-label="Stacked"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 12h20"/></svg></button>
   <button data-layout="split" aria-pressed="false" title="Side-by-side" aria-label="Side-by-side"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/></svg></button>
+  <button id="fullscreen" aria-pressed="false" title="Enter fullscreen" aria-label="Enter fullscreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="expand" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="shrink" d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg></button>
 </div>
 <div id="stage" data-layout="pip">
 <svg id="art" viewBox="0 0 600 450" aria-hidden="true">

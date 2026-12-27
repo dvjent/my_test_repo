@@ -2,7 +2,7 @@ import {topicKey,topicLimit} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
 const next=$('next');
-const layouts=[...$('layouts').querySelectorAll('button')];
+const layouts=[...$('layouts').querySelectorAll('button[data-layout]')];
 function selectLayout(name){
   if(!layouts.some(button=>button.dataset.layout===name)) name='pip';
   $('stage').dataset.layout=name;
@@ -16,6 +16,35 @@ for(const button of layouts){
     try{localStorage.setItem('hello.videoLayout',button.dataset.layout);}catch{}
   };
 }
+
+// Fullscreen the document so native dialogs and call controls remain accessible.
+// On phones without the Fullscreen API, fill the visible browser viewport.
+const fullscreen=$('fullscreen');
+let savedScroll=0;
+function showFullView(active){
+  if(active===document.body.classList.contains('video-full')) return;
+  if(active) savedScroll=window.scrollY;
+  document.body.classList.toggle('video-full',active);
+  fullscreen.setAttribute('aria-pressed',String(active));
+  fullscreen.title=active?'Exit fullscreen':'Enter fullscreen';
+  fullscreen.setAttribute('aria-label',fullscreen.title);
+  if(!active) window.scrollTo(0,savedScroll);
+}
+function leaveFullView(){
+  showFullView(false);
+  if(document.fullscreenElement===document.documentElement) document.exitFullscreen().catch(()=>{});
+}
+fullscreen.onclick=()=>{
+  if(document.body.classList.contains('video-full')) return leaveFullView();
+  showFullView(true);
+  if(document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(()=>{});
+};
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement) showFullView(false);
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && !$('review').open && document.body.classList.contains('video-full')) leaveFullView();
+});
 
 if(location.hash) history.replaceState(null,'','/');
 fetch('/secret-status').then(r=>r.json()).then(s=>{
@@ -237,6 +266,7 @@ async function begin(){
   function finish(message){
     if(ended) return;
     ended=true;
+    leaveFullView();
     review.close();
     clearTimeout(noticeTimer);
     $('notice').textContent='';
@@ -426,6 +456,7 @@ async function begin(){
     await capabilities;
   }catch{
     if(!local){
+      leaveFullView();
       $('topics').hidden=false;
       toggle.disabled=false;
       $('badge').textContent='Camera off';
