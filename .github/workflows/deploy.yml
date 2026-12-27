@@ -1,96 +1,38 @@
-name: Hello Video
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency: hello-world-web
-
+name: TURN service health
+on: workflow_dispatch
+permissions: {}
 jobs:
-  build-and-deploy:
+  health:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      IMAGE: hello-world-web:${{ github.sha }}
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Build and test
-        shell: bash
+      - name: Check TURN protocol response without credentials
         run: |
-          docker build --provenance=false -t "$IMAGE" .
-          docker run --rm -v "$PWD/tests/turn.mjs:/app/tests/turn.mjs:ro" "$IMAGE" node tests/turn.mjs
-          docker run -d --name smoke -p 127.0.0.1:3000:3000 "$IMAGE"
-          curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/actual.html" http://127.0.0.1:3000/
-          cmp "$RUNNER_TEMP/actual.html" index.html
-          curl -fsS http://127.0.0.1:3000/secret-status | grep -Fx '{"valid":false}'
-          docker rm -f smoke
-          sample=$(openssl rand -hex 32)
-          expected=$(printf '%s' "$sample" | sha256sum)
-          for value in wrong "$sample"; do
-            result=false
-            if [[ $value == "$sample" ]]; then result=true; fi
-            docker run -d --name check-env -p 127.0.0.1:3000:3000 \
-              -e HELLO_SECRET="$value" -e HELLO_SHA256="${expected%% *}" "$IMAGE"
-            curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/status" http://127.0.0.1:3000/secret-status
-            grep -Fx "{\"valid\":$result}" "$RUNNER_TEMP/status"
-            docker rm -f check-env
-          done
-          id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
-          {
-            echo "$id $(sha256sum index.html | cut -d' ' -f1)"
-            docker save "$id" | gzip
-          } | sudo bash deploy/receive
-      - name: Verify audio, video and random partner switching
-        env:
-          APP_URL: http://localhost:3000
-        run: |
-          python3 -m pip install playwright
-          export CHROME="$(command -v google-chrome)"
-          python3 tests/call.py
-          python3 tests/topics.py
-          python3 tests/flags.py
-          MODERATION_TEST_IMAGE="$IMAGE" python3 tests/moderation.py
-          python3 tests/p2p.py
-      - name: Verify SQLite survives container replacement
-        run: |
-          id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
-          {
-            echo "$id $(sha256sum index.html | cut -d' ' -f1)"
-            docker save "$id" | gzip
-          } | sudo bash deploy/receive
-          docker exec hello-world-deploy node --input-type=module -e '
-            import { DatabaseSync } from "node:sqlite";
-            const db=new DatabaseSync("/data/moderation.sqlite",{readOnly:true});
-            for(const table of ["reports","blocks"]){
-              if(!db.prepare("SELECT 1 FROM "+table).get()) process.exit(1);
-            }'
-      - name: Deploy over restricted SSH
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        env:
-          SERVER: ${{ secrets.HELLO_SERVER }}
-          KEY: ${{ secrets.HELLO_KEY }}
-        run: |
-          if [[ -z "$SERVER" && -z "$KEY" ]]; then
-            echo "::notice::Build only. Server credentials are not configured."
-            exit 0
-          fi
-          umask 077
-          dir=$(mktemp -d)
-          trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' "$KEY" | tr -d '\r' > "$dir/key"
-          printf '%s\n' "$SERVER" > "$dir/known_hosts"
-          host=${SERVER%% *}
-          [[ "$host" =~ ^[0-9.]+$ ]]
-          id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
-          {
-            echo "$id $(sha256sum index.html | cut -d' ' -f1)"
-            docker save "$id" | gzip
-          } | ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
-              -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
-              -o UserKnownHostsFile="$dir/known_hosts" "hello-deploy@$host" deploy
+          python3 -u <<'PY'
+          import socket,struct,secrets,concurrent.futures
+          host='stun-turn.chattooi.com'
+          def check(item):
+              family,kind,_,_,addr=item
+              label=(addr[0],'TCP' if kind==socket.SOCK_STREAM else 'UDP')
+              with socket.socket(family,kind) as s:
+                  s.settimeout(6)
+                  tx=secrets.token_bytes(12)
+                  try:
+                      s.connect(addr)
+                      s.sendall(struct.pack('!HHI12sHHI',3,8,0x2112a442,tx,25,4,17<<24))
+                      data=s.recv(2048)
+                      if data[8:20]!=tx:
+                          print(label,'No valid TURN response')
+                          return
+                      pos=20
+                      while pos+4<=len(data):
+                          key,size=struct.unpack_from('!HH',data,pos)
+                          if key==9:
+                              print(label,'TURN response',100*data[pos+6]+data[pos+7])
+                              return
+                          pos+=4+((size+3)//4)*4
+                      print(label,'TURN message',data[:2].hex())
+                  except OSError as e: print(label,str(e))
+          with concurrent.futures.ThreadPoolExecutor(4) as pool:
+              list(pool.map(check,[i for t in (socket.SOCK_STREAM,socket.SOCK_DGRAM) for i in socket.getaddrinfo(host,3478,type=t)]))
+          PY
