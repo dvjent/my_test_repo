@@ -4,7 +4,7 @@ import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {createSocket} from 'node:dgram';
 import {createConnection} from 'node:net';
 import {lookup} from 'node:dns/promises';
-import {iceServers,turnConfigured} from './turn.js';
+import {iceServers,turnConfigured,turnPort} from './turn.js';
 
 function attribute(type,value){
   const body=Buffer.from(value);
@@ -42,7 +42,7 @@ async function probe(server,protocol){
   const host=server.urls.split(':')[1];
   const udp=protocol==='udp';
   const {address}=await lookup(host,{family:4});
-  const socket=udp?createSocket('udp4'):createConnection(3478,address);
+  const socket=udp?createSocket('udp4'):createConnection(turnPort,address);
   let pending,buffer=Buffer.alloc(0);
   const receive=packet=>{
     if(packet.length<20 || !pending?.id || !packet.subarray(4,20).equals(pending.id)) return;
@@ -76,7 +76,7 @@ async function probe(server,protocol){
   try{
     await new Promise((resolve,reject)=>{
       pending={resolve,reject};
-      if(udp) socket.connect(3478,address,resolve);
+      if(udp) socket.connect(turnPort,address,resolve);
       else socket.once('connect',resolve);
     });
     const attrs=()=>[attribute(25,[17,0,0,0]),attribute(13,[0,0,0,60])];

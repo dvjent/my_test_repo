@@ -1,4 +1,4 @@
-import {turnConfigured,iceServers} from './turn.js';
+import {turnConfigured,iceServers,turnAuth} from './turn.js';
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync,readFileSync,unlinkSync} from 'node:fs';
 import {dirname,join} from 'node:path';
@@ -147,7 +147,7 @@ export async function admin(req,res,path,disconnect,filtersChanged){
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{filters,mode:mediaMode(),turn:turnConfigured(),turnAuth:turnAuth(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);

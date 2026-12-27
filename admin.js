@@ -166,6 +166,7 @@ async function load(){
   const seq=++version;
   const result=await request('reports',{filter:$('filter').value,page});
   if(!result || seq!==version) return;
+  $("turn-auth").textContent='TURN credentials · '+result.turnAuth;
   signedIn(true);
   displayFilters(result.filters);
   if(!applying && !$('mode').disabled) showMode(result.mode,result.turn);

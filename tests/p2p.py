@@ -116,8 +116,8 @@ def mediasoup_call(firefox, relay):
 
 with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
     key=secrets.token_hex(32)
-    Path(directory,'relay.env').write_text('TURN_CREDENTIAL='+key+'\n')
-    Path(directory,'test.conf').write_text('listening-ip=127.0.0.1\nrelay-ip=127.0.0.1\nrealm=localhost\nno-tls\nallow-loopback-peers\nlt-cred-mech\nuser=chattoo1:'+key+'\nuserdb=/tmp/turn.db\npidfile=/tmp/turn.pid\n')
+    Path(directory,'relay.env').write_text('TURN_PORT=3479\nTURN_SHARED_SECRET='+key+'\n')
+    Path(directory,'test.conf').write_text('listening-ip=127.0.0.1\nrelay-ip=127.0.0.1\nrealm=localhost\nno-tls\nallow-loopback-peers\nlistening-port=3479\nuse-auth-secret\nstatic-auth-secret='+key+'\nuserdb=/tmp/turn.db\npidfile=/tmp/turn.pid\n')
     os.environ['ADMIN_HASH']=salt+':'+digest
     ids=[]
     try:
@@ -134,6 +134,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.fill('#password',password)
         admin.click('#login button')
         expect(admin.locator('#dashboard')).to_be_visible()
+        expect(admin.locator('#turn-auth')).to_contain_text('Temporary')
         expect(admin.locator('#mode')).to_have_value('mediasoup')
         admin.click('#test-turn')
         for protocol in ['udp','tcp']:
