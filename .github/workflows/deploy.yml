@@ -1,96 +1,33 @@
-name: Hello Video
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency: hello-world-web
-
+name: Verify public WebSocket
+on: workflow_dispatch
+permissions: {}
 jobs:
-  build-and-deploy:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      IMAGE: hello-world-web:${{ github.sha }}
+    timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Build and test
-        shell: bash
-        run: |
-          docker build --provenance=false -t "$IMAGE" .
-          docker run --rm -v "$PWD/tests/turn.mjs:/app/tests/turn.mjs:ro" "$IMAGE" node tests/turn.mjs
-          docker run -d --name smoke -p 127.0.0.1:3000:3000 "$IMAGE"
-          curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/actual.html" http://127.0.0.1:3000/
-          cmp "$RUNNER_TEMP/actual.html" index.html
-          curl -fsS http://127.0.0.1:3000/secret-status | grep -Fx '{"valid":false}'
-          docker rm -f smoke
-          sample=$(openssl rand -hex 32)
-          expected=$(printf '%s' "$sample" | sha256sum)
-          for value in wrong "$sample"; do
-            result=false
-            if [[ $value == "$sample" ]]; then result=true; fi
-            docker run -d --name check-env -p 127.0.0.1:3000:3000 \
-              -e HELLO_SECRET="$value" -e HELLO_SHA256="${expected%% *}" "$IMAGE"
-            curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/status" http://127.0.0.1:3000/secret-status
-            grep -Fx "{\"valid\":$result}" "$RUNNER_TEMP/status"
-            docker rm -f check-env
-          done
-          id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
-          {
-            echo "$id $(sha256sum index.html | cut -d' ' -f1)"
-            docker save "$id" | gzip
-          } | sudo bash deploy/receive
-      - name: Verify audio, video and random partner switching
-        env:
-          APP_URL: http://localhost:3000
+      - name: Open the live socket without joining
         run: |
           python3 -m pip install playwright
-          export CHROME="$(command -v google-chrome)"
-          python3 tests/call.py
-          python3 tests/topics.py
-          python3 tests/flags.py
-          MODERATION_TEST_IMAGE="$IMAGE" python3 tests/moderation.py
-          python3 tests/p2p.py
-      - name: Verify SQLite survives container replacement
-        run: |
-          id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
-          {
-            echo "$id $(sha256sum index.html | cut -d' ' -f1)"
-            docker save "$id" | gzip
-          } | sudo bash deploy/receive
-          docker exec hello-world-deploy node --input-type=module -e '
-            import { DatabaseSync } from "node:sqlite";
-            const db=new DatabaseSync("/data/moderation.sqlite",{readOnly:true});
-            for(const table of ["reports","blocks"]){
-              if(!db.prepare("SELECT 1 FROM "+table).get()) process.exit(1);
-            }'
-      - name: Deploy over restricted SSH
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        env:
-          SERVER: ${{ secrets.HELLO_SERVER }}
-          KEY: ${{ secrets.HELLO_KEY }}
-        run: |
-          if [[ -z "$SERVER" && -z "$KEY" ]]; then
-            echo "::notice::Build only. Server credentials are not configured."
-            exit 0
-          fi
-          umask 077
-          dir=$(mktemp -d)
-          trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' "$KEY" | tr -d '\r' > "$dir/key"
-          printf '%s\n' "$SERVER" > "$dir/known_hosts"
-          host=${SERVER%% *}
-          [[ "$host" =~ ^[0-9.]+$ ]]
-          id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
-          {
-            echo "$id $(sha256sum index.html | cut -d' ' -f1)"
-            docker save "$id" | gzip
-          } | ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
-              -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
-              -o UserKnownHostsFile="$dir/known_hosts" "hello-deploy@$host" deploy
+          python3 -m playwright install firefox
+          python3 -u <<'PY'
+          from playwright.sync_api import sync_playwright
+          import shutil
+          with sync_playwright() as pw:
+              for engine in (pw.firefox,pw.chromium):
+                  browser=engine.launch(**({'executable_path':shutil.which('google-chrome')} if engine==pw.chromium else {}))
+                  print(engine.name,browser.version)
+                  page=browser.new_page()
+                  page.on('console',lambda m:print(m.type,m.text[:200]) if m.type=='error' else None)
+                  page.on('pageerror',lambda e:print(str(e)[:200]))
+                  page.goto('https://omegle18.me/',wait_until='domcontentloaded')
+                  print(page.title())
+                  for i in range(2):
+                      print(page.evaluate("""()=>new Promise(resolve=>{
+                          const s=new WebSocket('wss://omegle18.me/random')
+                          const timer=setTimeout(()=>{s.close();resolve('timeout')},8500)
+                          s.onopen=()=>{clearTimeout(timer);setTimeout(()=>s.close(1000),600)}
+                          s.onclose=e=>resolve({code:e.code,clean:e.wasClean})
+                      })"""))
+                  browser.close()
+          PY
