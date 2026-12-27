@@ -74,6 +74,11 @@ def mediasoup_call(firefox, relay):
             p.wait_for_function("""()=>transports.length===2 &&
                 transports.every(pc=>pc.connectionState==='connected') &&
                 document.querySelector('#remote').videoWidth>0""",timeout=12000)
+            p.eval_on_selector('#remote', """v=>{
+                window.rendered=0;
+                function count(){ rendered++; v.requestVideoFrameCallback(count); }
+                v.requestVideoFrameCallback(count);
+            }""")
         # Confirm both directions stay active and receive fresh audio and video.
         def sample(p):
             return p.evaluate("""async()=>{
@@ -86,15 +91,17 @@ def mediasoup_call(firefox, relay):
                 return s.get(pair?.localCandidateId)?.candidateType;
               });
               const media=stats.flatMap(s=>[...s.values()]).filter(r=>r.type==='inbound-rtp');
-              return {paths, audio:media.find(r=>r.kind==='audio')?.bytesReceived || 0,
-                      video:media.find(r=>r.kind==='video')?.framesDecoded || 0};
+              const bytes=kind=>media.filter(r=>(r.kind||r.mediaType)===kind)
+                .reduce((n,r)=>n+(r.bytesReceived||0),0);
+              return {paths,audio:bytes('audio'),video:bytes('video'),rendered:window.rendered};
             }""")
         initial=[sample(p) for p in pages]
         pages[0].wait_for_timeout(6000)
-        for name,p,old in zip(['Chrome','Firefox'],pages,initial):
-            result=sample(p)
+        results=[sample(p) for p in pages]
+        for name,result in zip(['Chrome','Firefox'],results):
             print(name,'mediasoup', 'forced TURN' if relay else 'automatic ICE',result,flush=True)
-            assert all(result[k]>old[k] for k in ['audio','video']), (old,result)
+        for old,result in zip(initial,results):
+            assert all(result[k]>old[k] for k in ['audio','video','rendered']), (old,result)
             assert all(result['paths'])
             if relay: assert result['paths']==['relay','relay']
         pages[0].fill('#message','Firefox and Chrome')
@@ -103,7 +110,7 @@ def mediasoup_call(firefox, relay):
         pages[1].click('#next')
         for p in pages:
             expect(p.locator('#badge')).to_have_text('Searching…')
-            assert p.evaluate("transports.every(pc=>pc.connectionState==='closed')")
+            assert p.evaluate("transports.every(pc=>pc.signalingState==='closed')")
     finally:
         for p in pages: p.close()
 
