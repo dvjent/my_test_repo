@@ -31,9 +31,11 @@ def chat(relay):
         kind=p.evaluate("""async()=>{
           const stats=await pc.getStats();
           const pair=[...stats.values()].find(r=>r.type==='candidate-pair'&&r.nominated);
-          return stats.get(pair.localCandidateId).candidateType;
+          return [pair.localCandidateId,pair.remoteCandidateId].map(id=>stats.get(id).candidateType);
         }""")
-        assert kind==('relay' if relay else 'host'),kind
+        # Peer-reflexive addresses are direct too. No TURN servers are configured in that case.
+        if relay: assert kind[0]=='relay',kind
+        else: assert all(x in ('host','prflx','srflx') for x in kind),kind
         assert p.eval_on_selector('#remote','v=>v.videoWidth>0 && v.srcObject.getAudioTracks().length===1')
     if relay:
         admin.select_option('#mode','mediasoup')

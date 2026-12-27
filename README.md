@@ -76,3 +76,18 @@ Run `python3 tests/moderation.py` after npm run build with Chromium and Playwrig
 Enter up to five topics before starting. Press Enter or Add to create a chip and tap × to remove it. Stop makes them editable again. The page keeps topics across matches until you reload. The server holds them only for the current connection.
 
 Matching compares normalized, case-insensitive topic names and chooses the eligible waiting partner with the most shared topics. Ties are random. A participant with topics opens up to random matches after five seconds. Two people with no topics can match immediately. Blocks, bans and previous-partner exclusions still apply. Only shared topics are sent to the other browser.
+
+## Video connection modes
+
+Open /admin and use **Video connection**. The initial value is Mediasoup. Apply changes only to future matches. Existing calls keep their current routing. SQLite stores the selection across deployments. The same signaling connection limit, matching rules, reporting and text chat apply to both modes.
+
+- Mediasoup forwards tracks through the server. Partners do not exchange ICE addresses.
+- P2P asks for consent before sharing connection details with a partner, once per Start session. Public IPs may be visible to strangers. The browser gathers direct and relay candidates and selects a usable route. TURN relays encrypted media when necessary. The server signs per-match credentials valid for one hour. Do not assume long relayed calls will continue past credential expiry.
+
+### Relay installation on northlight-1
+
+Run `bash deploy/enable-turn` from the current checkout as ubuntu. This host-specific installer expects 199.19.74.162 on a local interface and the existing moderation mount. It runs a separate, authenticated coturn container called hello-turn. Allow inbound TCP/UDP 3478 and UDP 49160–49259 on the provider firewall. No changes to ports 80, 443 or 40000 are needed. Never publish the contents of /etc/hello-world/turnserver.conf or /var/lib/hello-moderation/turn.secret.
+
+Refresh the dashboard to detect the key without redeploying. Choosing P2P and clicking Apply first requests a TURN allocation from your browser. If the allocation fails the dashboard keeps the existing mode. This checks credentials and listener reachability. Test with separate networks to confirm the relay port range. If the key disappears, new matches use mediasoup. If the relay goes offline with its key present, direct connections can still work but some users may fail to connect. Switch back to Mediasoup in the dashboard.
+
+GitHub Actions tests both host-only and relay-only video calls against a disposable local relay. Loopback peers are enabled for that isolated test only.
