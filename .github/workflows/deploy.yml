@@ -1,33 +1,18 @@
-name: Verify public WebSocket
+name: Verify Firefox calls
 on: workflow_dispatch
-permissions: {}
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
-      - name: Open the live socket without joining
-        run: |
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
           python3 -m pip install playwright
           python3 -m playwright install firefox
-          python3 -u <<'PY'
-          from playwright.sync_api import sync_playwright
-          import shutil
-          with sync_playwright() as pw:
-              for engine in (pw.firefox,pw.chromium):
-                  browser=engine.launch(**({'executable_path':shutil.which('google-chrome')} if engine==pw.chromium else {}))
-                  print(engine.name,browser.version)
-                  page=browser.new_page()
-                  page.on('console',lambda m:print(m.type,m.text[:200]) if m.type=='error' else None)
-                  page.on('pageerror',lambda e:print(str(e)[:200]))
-                  page.goto('https://omegle18.me/',wait_until='domcontentloaded')
-                  print(page.title())
-                  for i in range(2):
-                      print(page.evaluate("""()=>new Promise(resolve=>{
-                          const s=new WebSocket('wss://omegle18.me/random')
-                          const timer=setTimeout(()=>{s.close();resolve('timeout')},8500)
-                          s.onopen=()=>{clearTimeout(timer);setTimeout(()=>s.close(1000),600)}
-                          s.onclose=e=>resolve({code:e.code,clean:e.wasClean})
-                      })"""))
-                  browser.close()
-          PY
+          docker build -t ff-test .
+          export IMAGE=ff-test CHROME=$(command -v google-chrome)
+          python3 -u tests/p2p.py

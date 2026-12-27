@@ -389,6 +389,7 @@ async function begin(){
     return task;
   }
   function skip(){
+    console.log(new Error("skip").stack.slice(0,180))
     if(!current) return;
     const id=current.id;
     search();
@@ -404,7 +405,7 @@ async function begin(){
         if(current===call) skip();
       });
     };
-    pc.onconnectionstatechange=()=>{
+    pc.onconnectionstatechange=()=>{console.log(pc.connectionState);
       if(current===call && pc.connectionState==='failed') skip();
     };
     pc.ontrack=({track})=>{
@@ -423,6 +424,7 @@ async function begin(){
     if(current!==call) return;
     const pc=call.pc;
     if(signal.type==='candidate'){
+      console.log('candidate',signal.candidate.length,signal.sdpMid,signal.sdpMLineIndex);
       if(!pc.remoteDescription) call.candidates.push(signal);
       else await pc.addIceCandidate(signal);
       return;
@@ -528,12 +530,12 @@ async function begin(){
         }
         $('route').textContent=m.mode==='p2p'?'P2P with TURN fallback':'Via mediasoup';
         call.setup=m.mode==='p2p'?startPeer(call,m):setup(call);
-        call.setup.catch(()=>{if(current===call) failed()});
+        call.setup.catch(err=>{console.log(String(err));if(current===call) failed()});
       }else if(m.event==='signal'){
         const call=current;
         if(call?.id===m.match && call.pc){
           call.setup=call.setup.then(()=>receiveSignal(call,m.signal));
-          call.setup.catch(()=>{if(current===call) skip()});
+          call.setup.catch(err=>{console.log(String(err));if(current===call) skip()});
         }
       }else if(m.event==='typing'){
         if(current && m.match===current.id) showTyping(m.active);
@@ -544,7 +546,7 @@ async function begin(){
         }
       }else if(m.event==='track'){
         const call=current;
-        if(call?.id===m.match) consume(call,m.producerId).catch(()=>{if(current===call) failed()});
+        if(call?.id===m.match) consume(call,m.producerId).catch(err=>{console.log(String(err));if(current===call) failed()});
       }else pending?.reply(m);
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});

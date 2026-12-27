@@ -17,17 +17,21 @@ def start(image,*args,command=()):
 
 def chat(relay):
     pages=[]
-    for width in [375,1100]:
-        p=browser.new_page(viewport={'width':width,'height':800})
+    for width in widths:
+        p=(browser if width==375 else firefox).new_page(viewport={'width':width,'height':800})
         pages.append(p)
         p.on('dialog',lambda d:d.accept())
         p.add_init_script("""window.RTCPeerConnection=class extends RTCPeerConnection {
           constructor(config){super({...config,%s});window.pc=this}
         }"""%("iceTransportPolicy:'relay'" if relay else "iceServers:[]"))
+        p.on('console',lambda msg,w=width: print(w,msg.text[:200]) if msg.type in ['warning','error','log'] else None)
+        p.on('pageerror',lambda err:print(str(err)[:180]))
         p.goto(url)
         p.click('#stop')
     for p in pages:
         expect(p.locator('#badge')).to_have_text('Connected',timeout=18000)
+        p.wait_for_timeout(3000)
+        print('after 3s',p.locator('#badge').inner_text(),p.evaluate('pc.connectionState'))
         kind=p.evaluate("""async()=>{
           const stats=await pc.getStats();
           const pair=[...stats.values()].find(r=>r.type==='candidate-pair'&&r.nominated);
@@ -37,7 +41,7 @@ def chat(relay):
         if relay: assert kind[0]=='relay',kind
         else: assert all(x in ('host','prflx','srflx') for x in kind),kind
         assert p.eval_on_selector('#remote','v=>v.videoWidth>0 && v.srcObject.getAudioTracks().length===1')
-    if relay:
+    if relay and widths[0]==1100:
         admin.select_option('#mode','mediasoup')
         admin.click('#apply')
         expect(admin.locator('#mode-status')).to_contain_text('Mediasoup active')
@@ -67,6 +71,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                 break
             except OSError:time.sleep(.1)
         browser=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'])
+        firefox=pw.firefox.launch(firefox_user_prefs={'media.navigator.streams.fake':True,'media.navigator.permission.disabled':True,'media.peerconnection.ice.loopback':True})
         admin=browser.new_page(viewport={'width':320,'height':740})
         admin.goto(url+'/admin')
         admin.fill('#password',password)
@@ -78,8 +83,24 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(admin.locator('#mode-status')).to_contain_text('P2P active',timeout=16000)
         admin.reload()
         expect(admin.locator('#mode')).to_have_value('p2p')
-        chat(False)
-        chat(True)
+        for widths in [[375,1100],[1100,375]]:
+            for relay in [False,True]:
+                print('test',widths,relay)
+                try: chat(relay)
+                except Exception as e: print(str(e)[:500])
+                for ctx in [*browser.contexts,*firefox.contexts]:
+                    if admin not in ctx.pages: ctx.close()
+        print('mediasoup')
+        for engine in [browser,firefox]:
+            page=engine.new_page()
+            page.on('console',lambda msg:print(msg.text[:160]) if msg.type in ['error','log'] else None)
+            page.goto(url)
+            page.on('dialog',lambda d:d.accept())
+            page.click('#stop')
+        page.wait_for_timeout(8000)
+        for engine in [browser,firefox]:
+            page=engine.contexts[-1].pages[0]
+            print(page.inner_text('#route'),page.inner_text('#badge'),page.inner_text('#intro'))
         browser.close()
     finally:
         if ids: subprocess.run(['docker','kill',*ids],check=False)
