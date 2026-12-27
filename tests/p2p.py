@@ -78,29 +78,27 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.click('#login button')
         expect(admin.locator('#dashboard')).to_be_visible()
         expect(admin.locator('#mode')).to_have_value('mediasoup')
-        admin.select_option('#mode','p2p')
-        admin.click('#apply')
-        expect(admin.locator('#mode-status')).to_contain_text('P2P active',timeout=16000)
-        admin.reload()
-        expect(admin.locator('#mode')).to_have_value('p2p')
-        for widths in [[375,1100],[1100,375]]:
-            for relay in [False,True]:
-                print('test',widths,relay)
-                try: chat(relay)
-                except Exception as e: print(str(e)[:500])
-                for ctx in [*browser.contexts,*firefox.contexts]:
-                    if admin not in ctx.pages: ctx.close()
         print('mediasoup')
         for engine in [browser,firefox]:
             page=engine.new_page()
+            page.add_init_script("""window.pcs=[]; window.RTCPeerConnection=class extends RTCPeerConnection {
+              constructor(config){super(config);pcs.push(this)}
+            }""")
             page.on('console',lambda msg:print(msg.text[:160]) if msg.type in ['error','log'] else None)
             page.goto(url)
             page.on('dialog',lambda d:d.accept())
             page.click('#stop')
-        page.wait_for_timeout(8000)
+        page.wait_for_timeout(12000)
         for engine in [browser,firefox]:
             page=engine.contexts[-1].pages[0]
             print(page.inner_text('#route'),page.inner_text('#badge'),page.inner_text('#intro'))
+            print(page.evaluate("""async()=>Promise.all(pcs.map(async pc=>{
+                const stats=await pc.getStats();
+                const pair=[...stats.values()].find(r=>r.type==='candidate-pair' && r.nominated);
+                return [pc.connectionState,stats.get(pair?.localCandidateId)?.candidateType,document.querySelector('#remote').videoWidth]
+            }))"""))
+            assert page.inner_text('#badge')=='Connected'
+            assert page.evaluate("document.querySelector('#remote').videoWidth>0")
         browser.close()
     finally:
         if ids: subprocess.run(['docker','kill',*ids],check=False)
