@@ -285,6 +285,32 @@ body.in-call{--visible:100dvh}
 #selected:empty{display:none}
 @media(max-width:400px){#topics label small{display:none}}
 #badge img{vertical-align:middle;width:20px;height:15px;margin-left:8px;border-radius:2px;box-shadow:0 0 0 1px #fff4}
+#local.unmirrored{transform:none}
+#devices{width:min(390px,94%);max-height:92dvh;border:0;border-radius:22px;padding:22px;color:#24232e}
+#devices::backdrop{background:#161427a8}
+#devices h2{font-size:22px;margin:0}
+#devices label{display:block;font-weight:bold;font-size:14px;margin-top:18px}
+#devices select{width:100%;font:16px Arial;color:inherit;border:1px solid #cbc9dc;background:white;border-radius:12px;padding:10px;margin-top:6px;height:46px}
+#devices #mirror{width:18px;height:18px;vertical-align:middle;accent-color:#6448e9;margin:0 6px 0 0}
+#devices small{display:block;margin-top:10px;line-height:1.4}
+#devices button{width:100%;background:#6448e9;margin-top:18px;height:44px}
+#device-status{color:#ad2441;font-size:14px;margin-top:10px}
+@media (pointer:fine) and (hover:hover){#actions #flip{display:none}}
+@media(min-width:801px) and (max-width:900px){
+  #actions #controls:has(#flip:not([hidden])){gap:3px}
+  #actions #controls:has(#flip:not([hidden])) button{width:38px;height:38px}
+}
+#notice{max-width:94%;white-space:normal;text-align:center;width:max-content}
+#stage #controls{gap:6px}
+@container (max-width:350px){
+  #stage.paired[data-layout=pip] #controls{left:30%}
+  #stage #controls{gap:4px}
+  #stage #controls button{width:40px;height:40px}
+}
+@media(min-width:801px) and (max-width:940px){
+  #actions #controls{gap:5px}
+  #actions #controls button{width:42px;height:42px}
+}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -348,6 +374,8 @@ body.in-call{--visible:100dvh}
 <div class="row" id="controls" hidden>
 <button id="mic" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
 <button id="cam" aria-label="Turn camera off"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg></button>
+<button id="flip" hidden title="Flip camera" aria-label="Flip camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-2-3H9L6 6Z M8 12a4 4 0 0 1 7-2l1 1m0-3v3h-3m3 3a4 4 0 0 1-7 2l-1-1m0 3v-3h3"/></svg></button>
+<button id="open-devices" title="Camera and microphone" aria-label="Camera and microphone settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4m4 0h10M3 12h10m4 0h4M3 19h4m4 0h10"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="19" r="2"/></svg></button>
 </div>
 </div>
 <div class="row" id="actions" role="group" aria-label="Match controls">
@@ -356,6 +384,15 @@ body.in-call{--visible:100dvh}
 </div>
 </section>
 </main>
+<dialog id="devices" aria-labelledby="devices-title">
+  <h2 id="devices-title">Camera &amp; microphone</h2>
+  <label>Camera<select id="video-input"></select></label>
+  <label>Microphone<select id="audio-input"></select></label>
+  <label><input type="checkbox" id="mirror">Mirror my preview</label>
+  <small>Changes apply immediately. Mirroring only affects your view.</small>
+  <div role="status" id="device-status"></div>
+  <button id="devices-done">Done</button>
+</dialog>
 <dialog id="review" aria-labelledby="review-title">
   <h2 id="review-title">Report or block</h2>
   <label>Who is this about?

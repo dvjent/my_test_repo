@@ -1,6 +1,7 @@
 """Exercise both ICE routes with disposable local browsers and a loopback-only relay."""
 import os, subprocess, tempfile, secrets, hashlib, time, urllib.request
 from pathlib import Path
+from inputs import devices, switches, restart
 from playwright.sync_api import sync_playwright,expect
 
 url='http://localhost:3491'
@@ -24,6 +25,7 @@ def chat(relay):
         p.add_init_script("""window.RTCPeerConnection=class extends RTCPeerConnection {
           constructor(config){super({...config,%s});window.pc=this}
         }"""%("iceTransportPolicy:'relay'" if relay else "iceServers:[]"))
+        devices(p)
         p.goto(url)
         p.click('#stop')
     for p in pages:
@@ -37,6 +39,7 @@ def chat(relay):
         if relay: assert kind[0]=='relay',kind
         else: assert all(x in ('host','prflx','srflx') for x in kind),kind
         assert p.eval_on_selector('#remote','v=>v.videoWidth>0 && v.srcObject.getAudioTracks().length===1')
+    switches(pages[0],True)
     if relay:
         admin.select_option('#mode','mediasoup')
         admin.click('#apply')
@@ -49,7 +52,9 @@ def chat(relay):
     for p in pages:
         expect(p.locator('#badge')).to_have_text('Searching…')
         assert p.evaluate("pc.connectionState==='closed'")
-        p.close()
+    pages[1].close()
+    restart(pages[0])
+    pages[0].close()
     print('Verified media, chat and Next over',kind,flush=True)
 
 def mediasoup_call(firefox, relay):
@@ -66,6 +71,7 @@ def mediasoup_call(firefox, relay):
                   if(monitored) transports.push(this);
                 }
               }""".replace('FORCE_RELAY','true' if relay else 'false'))
+            devices(p)
             p.goto(url)
             p.click('#stop')
         for p in pages:
@@ -79,6 +85,7 @@ def mediasoup_call(firefox, relay):
                 function count(){ rendered++; v.requestVideoFrameCallback(count); }
                 v.requestVideoFrameCallback(count);
             }""")
+        switches(pages[0],False)
         # Confirm both directions stay active and receive fresh audio and video.
         def sample(p):
             return p.evaluate("""async()=>{

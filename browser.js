@@ -1,3 +1,4 @@
+import {capture,deviceControls} from './devices.js';
 import {topicKey,topicLimit,countries,genders} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
@@ -36,8 +37,9 @@ function updateBackdrop(){
     if($('remote').readyState>=2) ctx.drawImage($('remote'),0,0,w,h);
     if(mode!=='pip' && $('local').readyState>=2){
       ctx.save();
-      ctx.translate(backdrop.width,backdrop.height-h);
-      ctx.scale(-1,1);
+      const mirror=!$('local').classList.contains('unmirrored');
+      ctx.translate(mirror?backdrop.width:backdrop.width-w,backdrop.height-h);
+      if(mirror) ctx.scale(-1,1);
       ctx.drawImage($('local'),0,0,w,h);
       ctx.restore();
     }
@@ -213,7 +215,7 @@ async function begin(){
   toggle.disabled=true;
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
-  let local,ws,current,pending,deviceReady,ended=false;
+  let local,releaseDevices,ws,current,pending,deviceReady,ended=false;
   let device,capabilities,consented=false;
 
   const input=$('message'), log=$('messages');
@@ -364,6 +366,7 @@ async function begin(){
     clearMatch();
     pending?.reject(Error('Disconnected'));
     ws?.close();
+    releaseDevices?.();
     local?.getTracks().forEach(t=>t.stop());
     $('local').hidden=$('controls').hidden=true;
     status('Chat ended',message,'Camera off');
@@ -412,7 +415,7 @@ async function begin(){
       call.stream.addTrack(track);
       playRemote(call);
     };
-    for(const track of local.getTracks()) pc.addTrack(track,local);
+    for(const track of local.getTracks()) call.outputs[track.kind]=pc.addTrack(track,local);
     if(match.offerer){
       await pc.setLocalDescription(await pc.createOffer());
       await rpc('signal',pc.localDescription,call);
@@ -450,7 +453,7 @@ async function begin(){
       rpc('produce',{kind,rtpParameters},call).then(id=>ok({id}),bad));
     for(const track of local.getTracks()){
       if(call!==current) return;
-      await call.send.produce({track,stopTracks:false});
+      call.outputs[track.kind]=await call.send.produce({track,stopTracks:false,disableTrackOnPause:false});
     }
   }
   async function consume(call,producerId){
@@ -488,25 +491,18 @@ async function begin(){
     });
   }
   try{
-    local=await navigator.mediaDevices.getUserMedia({audio:true,video:{width:{ideal:640},height:{ideal:480}}});
+    local=await capture();
     $('local').srcObject=local;
     $('local').hidden=false;
     $('controls').hidden=false;
     setStopped(false);
     toggle.onclick=()=>finish('You stopped matching. Press Start to match again.');
     window.addEventListener('pagehide',onHide,{once:true});
-    for(const [id,track,on,off] of [
-      ['mic',local.getAudioTracks()[0],'Mute microphone','Unmute microphone'],
-      ['cam',local.getVideoTracks()[0],'Turn camera off','Turn camera on']
-    ]){
-      track.enabled=!$(id).classList.contains('off');
-      track.onended=failed;
-      $(id).onclick=()=>{
-        track.enabled=!track.enabled;
-        $(id).classList.toggle('off',!track.enabled);
-        $(id).setAttribute('aria-label',track.enabled?on:off);
-      };
-    }
+    releaseDevices=deviceControls(local,()=>current,finish,message=>{
+      clearTimeout(noticeTimer);
+      $('notice').textContent=message;
+      noticeTimer=setTimeout(()=>$('notice').textContent='',3500);
+    });
     ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/random');
     ws.onclose=e=>e.code===4003?finish('This browser has been banned from matching.'):failed();
     ws.onmessage=({data})=>{
@@ -520,7 +516,7 @@ async function begin(){
         next.disabled=false;
         resetChat(true);
         if(m.shared?.length) $('shared').textContent='In common · '+m.shared.join(' · ');
-        const call=current={id:m.match,flag:m.flag,stream:new MediaStream()};
+        const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream()};
         call.timer=setTimeout(()=>{if(current===call) skip()},20000);
         if(m.mode==='p2p' && !consented){
           consented=confirm('Direct video chat may reveal your public IP address to partners. Allow P2P with TURN fallback until you press Stop?');
