@@ -12,8 +12,12 @@ dir=/var/lib/hello-moderation
 conf=/etc/hello-world/turnserver.conf
 test -d "$dir"
 if docker container inspect hello-turn >/dev/null 2>&1; then
-  echo 'hello-turn already exists. Check sudo docker logs hello-turn.'
-  exit 1
+  if [[ $(docker inspect -f '{{.Config.Image}}' hello-turn) == "$image" && $(docker inspect -f '{{.Config.Entrypoint}}' hello-turn) == '[turnserver]' ]]; then
+    docker rm -f hello-turn
+  else
+    echo 'hello-turn already exists. Check sudo docker logs hello-turn.'
+    exit 1
+  fi
 fi
 if [[ -n $(ss -H -lntu 'sport = :3478 or ( sport >= :49160 and sport <= :49259 )') ]]; then
   echo 'TURN ports in use. No changes made.'
@@ -31,9 +35,7 @@ realm=omegle18.me
 fingerprint
 use-auth-secret
 static-auth-secret=$secret
-no-cli
 no-tls
-no-dtls
 no-tcp-relay
 no-multicast-peers
 no-software-attribute
@@ -56,9 +58,9 @@ CFG
 chown root:65534 "$conf"
 chmod 640 "$conf"
 docker run -d --name hello-turn --restart unless-stopped --network host \
-  --user 65534:65534 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+  --user 65534:65534 --read-only --tmpfs /tmp --cap-drop ALL --cap-add NET_BIND_SERVICE --security-opt no-new-privileges \
   --memory 96m --cpus 0.35 --log-opt max-size=1m --log-opt max-file=2 \
-  --mount "type=bind,src=$conf,dst=/turn.conf,readonly" --entrypoint turnserver "$image" -c /turn.conf
+  --mount "type=bind,src=$conf,dst=/turn.conf,readonly" --entrypoint sh "$image" -ec 'test -r /turn.conf && exec turnserver -c /turn.conf'
 sleep 3
 ss -H -lntu 'sport = :3478' | grep -F "$ip:3478" >/dev/null || { echo 'Check sudo docker logs hello-turn'; exit 1; }
 tmp=$(mktemp)
