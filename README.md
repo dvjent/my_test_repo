@@ -82,12 +82,14 @@ Matching compares normalized, case-insensitive topic names and chooses the eligi
 Open /admin and use **Video connection**. The initial value is Mediasoup. Apply changes only to future matches. Existing calls keep their current routing. SQLite stores the selection across deployments. The same signaling connection limit, matching rules, reporting and text chat apply to both modes.
 
 - Mediasoup forwards tracks through the server. Partners do not exchange ICE addresses.
-- P2P asks for consent before sharing connection details with a partner, once per Start session. Public IPs may be visible to strangers. The browser gathers direct and relay candidates and selects a usable route. TURN relays encrypted media when necessary. The server signs per-match credentials valid for one hour. Do not assume long relayed calls will continue past credential expiry.
+- P2P asks for consent before sharing connection details with a partner, once per Start session. Public IPs may be visible to strangers. The browser gathers direct and relay candidates and selects a usable route. TURN relays encrypted media when necessary.
 
-### Relay installation on northlight-1
+### Chattooi TURN
 
-Run `bash deploy/enable-turn` from the current checkout as ubuntu. This host-specific installer expects 199.19.74.162 on a local interface and the existing moderation mount. It runs a separate, authenticated coturn container called hello-turn. Allow inbound TCP/UDP 3478 and UDP 49160–49259 on the provider firewall. No changes to ports 80, 443 or 40000 are needed. Never publish the contents of /etc/hello-world/turnserver.conf or /var/lib/hello-moderation/turn.secret.
+On the Ubuntu host, edit `/etc/hello-world/.env` with sudo and set one unquoted `TURN_CREDENTIAL=` entry with the password for `chattoo1`. Preserve the other entries. Keep the file root-only. Redeploy after saving so Docker recreates the container with the new environment. For local npm or Compose use the ignored .env in the project root.
 
-Refresh the dashboard to detect the key without redeploying. Choosing P2P and clicking Apply first requests a TURN allocation from your browser. If the allocation fails the dashboard keeps the existing mode. This checks credentials and listener reachability. Test with separate networks to confirm the relay port range. If the key disappears, new matches use mediasoup. If the relay goes offline with its key present, direct connections can still work but some users may fail to connect. Switch back to Mediasoup in the dashboard.
+The app uses Google STUN on port 19302 and stun-turn.chattooi.com for STUN and TURN over UDP and TCP on port 3478. No local coturn installation or new ports on the web server are required. Without a credential, the dashboard disables P2P and new calls use mediasoup.
 
-GitHub Actions tests both host-only and relay-only video calls against a disposable local relay. Loopback peers are enabled for that isolated test only.
+The browser needs the static credential for TURN. Matched P2P participants and administrators testing TURN can inspect and reuse it. Use a dedicated account with quotas and rotate it at the provider if exposed. Never commit it or include it in the browser bundle.
+
+Choosing P2P and clicking Apply tests a TURN allocation from the administrator’s browser. If the test fails, the existing mode stays in place. GitHub Actions uses a disposable local TURN account to test direct and relayed calls independently of production.

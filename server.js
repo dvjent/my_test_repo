@@ -1,4 +1,4 @@
-import {turnKey,iceServers} from './turn.js';
+import {turnConfigured,iceServers} from './turn.js';
 import {topicKey,topicLimit} from './topics.js';
 import {admin,blocked,banned,record,mediaMode} from './moderation.js';
 import {createServer} from 'node:http';
@@ -119,14 +119,14 @@ function tryMatch(peer){
   dequeue(peer);
   dequeue(other);
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
-  const key=mediaMode()==='p2p' && turnKey();
-  const match = {id: ++serial, peers:[peer,other],mode:key?'p2p':'mediasoup'};
+  const p2p=mediaMode()==='p2p' && turnConfigured();
+  const match = {id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
   for (const member of match.peers) {
     member.match = match;
     member.target = {id:match.id,user:match.peers.find(p=>p!==member).user};
     member.signals=0;
     member.send({event:'matched',match:match.id,shared,mode:match.mode,
-      ...(key?{offerer:member===peer,iceServers:iceServers(key)}:{})});
+      ...(p2p?{offerer:member===peer,iceServers:iceServers()}:{})});
   }
   return true;
 }

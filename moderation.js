@@ -1,4 +1,4 @@
-import {turnKey,iceServers} from './turn.js';
+import {turnConfigured,iceServers} from './turn.js';
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync,readFileSync,unlinkSync} from 'node:fs';
 import {dirname,join} from 'node:path';
@@ -124,20 +124,19 @@ export async function admin(req,res,path,disconnect){
     return reply(200);
   }
   if(path==='turn-test'){
-    const key=turnKey();
-    if(!key) return reply(409);
-    return reply(200,{iceServers:iceServers(key)});
+    if(!turnConfigured()) return reply(409);
+    return reply(200,{iceServers:iceServers()});
   }
   if(path==='mode'){
     if(!['p2p','mediasoup'].includes(data.mode)) return reply(400);
-    if(data.mode==='p2p' && !turnKey()) return reply(409);
+    if(data.mode==='p2p' && !turnConfigured()) return reply(409);
     db.prepare("UPDATE settings SET value=? WHERE name='media'").run(data.mode);
     return reply(200,{mode:mediaMode()});
   }
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{mode:mediaMode(),turn:!!turnKey(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);

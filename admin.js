@@ -59,7 +59,7 @@ function showMode(mode,turn){
   $('mode').value=mode;
   $('mode').querySelector('[value=p2p]').disabled=!turn;
   $('apply').disabled=true;
-  $('mode-status').textContent=!turn?'Mediasoup active. Run deploy/enable-turn on the server, then refresh to enable P2P.':
+  $('mode-status').textContent=!turn?'Mediasoup active. Set TURN_CREDENTIAL in the server .env and redeploy to enable P2P.':
     mode==='p2p'?'P2P active with TURN fallback.':'Mediasoup active. Applying P2P will test TURN first.';
 }
 $('mode').onchange=()=>{$('apply').disabled=activeMode===$('mode').value;};

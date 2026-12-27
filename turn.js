@@ -1,25 +1,20 @@
-import {readFileSync} from 'node:fs';
-import {dirname,join} from 'node:path';
-import {createHmac,randomUUID} from 'node:crypto';
-import {isIPv4} from 'node:net';
+// Docker supplies the credential at runtime. Keep it out of child processes.
+const credential=process.env.TURN_CREDENTIAL;
+delete process.env.TURN_CREDENTIAL;
+const loopback=!process.env.ANNOUNCED_ADDRESS && process.env.TURN_HOST==='127.0.0.1';
+const host=loopback?'127.0.0.1':'stun-turn.chattooi.com';
+const username='chattoo1';
 
-const host=process.env.TURN_HOST || process.env.ANNOUNCED_ADDRESS;
-const file=process.env.MODERATION_DB && join(dirname(process.env.MODERATION_DB),'turn.secret');
-
-// Read on demand so installing the relay does not require an app restart.
-export function turnKey(){
-  if(!isIPv4(host) || !file) return null;
-  try{
-    const key=readFileSync(file,'utf8').trim();
-    return /^[0-9a-f]{64}$/.test(key)?key:null;
-  }catch{return null;}
+export function turnConfigured(){
+  return Boolean(credential?.trim());
 }
 
-export function iceServers(key){
-  const username=Math.floor(Date.now()/1000)+3600+':'+randomUUID();
-  const credential=createHmac('sha1',key).update(username).digest('base64');
+export function iceServers(){
+  if(!turnConfigured()) throw Error('TURN is not configured');
   return [
+    ...(loopback?[]:[{urls:'stun:stun1.l.google.com:19302'}]),
     {urls:'stun:'+host+':3478'},
-    {urls:['turn:'+host+':3478?transport=udp','turn:'+host+':3478?transport=tcp'],username,credential}
+    {urls:'turn:'+host+':3478?transport=udp',username,credential},
+    {urls:'turn:'+host+':3478?transport=tcp',username,credential}
   ];
 }

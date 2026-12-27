@@ -54,13 +54,13 @@ def chat(relay):
 
 with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
     key=secrets.token_hex(32)
-    Path(directory,'turn.secret').write_text(key)
-    Path(directory,'test.conf').write_text('listening-ip=127.0.0.1\nrelay-ip=127.0.0.1\nrealm=localhost\nno-tls\nallow-loopback-peers\nuse-auth-secret\nstatic-auth-secret='+key+'\nuserdb=/tmp/turn.db\npidfile=/tmp/turn.pid\n')
+    Path(directory,'relay.env').write_text('TURN_CREDENTIAL='+key+'\n')
+    Path(directory,'test.conf').write_text('listening-ip=127.0.0.1\nrelay-ip=127.0.0.1\nrealm=localhost\nno-tls\nallow-loopback-peers\nlt-cred-mech\nuser=chattoo1:'+key+'\nuserdb=/tmp/turn.db\npidfile=/tmp/turn.pid\n')
     os.environ['ADMIN_HASH']=salt+':'+digest
     ids=[]
     try:
         ids.append(start(relay_image,'--entrypoint','turnserver',command=['-c','/data/test.conf']))
-        ids.append(start(image,'-e','ADMIN_HASH','-e','TURN_HOST=127.0.0.1','-e','PORT=3491','-e','MEDIA_PORT=43491'))
+        ids.append(start(image,'--env-file',directory+'/relay.env','-e','ADMIN_HASH','-e','TURN_HOST=127.0.0.1','-e','PORT=3491','-e','MEDIA_PORT=43491'))
         for _ in range(60):
             try:
                 urllib.request.urlopen(url,timeout=1).close()
