@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(visitor.locator('#offers')).to_be_hidden()
         expect(visitor.locator('#greeting')).to_have_attribute('title','Play greetings')
         visitor.click('#stop')
-        expect(visitor.locator('#partner-heading small')).to_have_text('Sponsored')
+        expect(visitor.locator('#partner-heading small')).to_have_text('Sponsored Ads')
         expect(visitor.locator('#partner-heading small')).to_be_visible()
         expect(visitor.locator('#offer-list a')).to_have_text('Explore languages')
         expect(visitor.locator('#offer-list img')).to_have_js_property('naturalWidth',128)
