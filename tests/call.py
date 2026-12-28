@@ -69,11 +69,12 @@ with sync_playwright() as pw:
         page.wait_for_function("()=>document.querySelector('#preview-feed').readyState>=2")
         page.click('#setup-gear')
         assert page.is_visible('#setup-dialog')
+        page.wait_for_function("()=>document.querySelector('#mini-feed').readyState>=2")
         for i in [2,3,1,2]:
             page.select_option('#setup-video',ids[i])
             page.wait_for_function("""id=>{
                 const v=document.querySelector('#preview-feed');
-                return v.readyState>=2 && v.srcObject?.getVideoTracks()[0].getSettings().deviceId===id
+                return v.readyState>=2 && document.querySelector('#mini-feed').srcObject===v.srcObject && v.srcObject?.getVideoTracks()[0].getSettings().deviceId===id
             }""",arg=ids[i],timeout=10000)
         page.click('#setup-done')
         page.click('#stop')
@@ -101,6 +102,15 @@ with sync_playwright() as pw:
         assert setup.is_hidden('#sources')
         setup.click('#setup-gear')
         assert setup.eval_on_selector('#setup-dialog','el=>el.scrollWidth<=el.clientWidth')
+        assert setup.is_hidden('#mini-feed')
+        setup.click('#mini-preview')
+        setup.wait_for_function("()=>document.querySelector('#mini-feed').readyState>=2")
+        setup.evaluate("window.dialogTrack=document.querySelector('#mini-feed').srcObject.getVideoTracks()[0]")
+        setup.click('#setup-mirror')
+        assert setup.eval_on_selector('#mini-feed',"v=>v.classList.contains('mirror')===document.querySelector('#setup-mirror').checked")
+        setup.click('#setup-done')
+        setup.wait_for_function("()=>dialogTrack.readyState==='ended'")
+        setup.click('#setup-gear')
         setup.evaluate("window.rejectOnce='NotAllowedError'")
         setup.click('#test-mic')
         setup.wait_for_selector('#setup-status:not(:empty)')

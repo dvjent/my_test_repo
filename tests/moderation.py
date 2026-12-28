@@ -89,9 +89,24 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(visitor.locator('#offer-list img')).to_have_js_property('naturalWidth',128)
         expect(visitor.locator('#offer-list a')).to_have_attribute('rel','sponsored noopener noreferrer')
         assert visitor.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        visitor.locator('#offer-list a').scroll_into_view_if_needed()
+        admin.wait_for_function("async()=> (await request('affiliate-stats'))[0].impressions===1",polling=300,timeout=6000)
+        visitor.evaluate('window.scrollTo(0,0)')
+        visitor.locator('#offer-list a').scroll_into_view_if_needed()
+        visitor.context.route('https://example.com/**',lambda route:route.fulfill(body='test'))
+        with visitor.expect_popup() as target:
+            visitor.click('#offer-list a')
+        target.value.close()
+        admin.wait_for_function("async()=> (await request('affiliate-stats'))[0].clicks===1",polling=300,timeout=6000)
+        assert admin.evaluate("async()=> (await request('affiliate-stats'))[0].impressions")==1
+        assert 'clicks' not in visitor.request.get(url+'/affiliates').json()[0]
         visitor.click('#stop')
         expect(visitor.locator('#title')).to_have_text('Chat ended')
         expect(visitor.locator('#offers')).to_be_visible()
+        visitor.locator('#offer-list a').scroll_into_view_if_needed()
+        admin.wait_for_function("async()=> (await request('affiliate-stats'))[0].impressions===2",polling=300,timeout=6000)
+        admin.click('#refresh')
+        expect(admin.locator('.offer-totals')).to_contain_text('50.00%')
         admin.click('#offer-rows button:text("Edit")')
         admin.fill('#offer-label','Learn a language')
         admin.click('#save-offer')
@@ -155,6 +170,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         proc=start()
         login()
         expect(admin.locator('#offer-rows')).to_contain_text('Learn a language')
+        assert admin.evaluate("async()=> (await request('affiliate-stats'))[0].clicks")==1
         admin.click('#offer-rows button:text("Delete")')
         expect(admin.locator('#offer-rows')).to_contain_text('No affiliate buttons')
         expect(admin.locator('#allow-country')).not_to_be_checked()

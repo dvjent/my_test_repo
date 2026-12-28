@@ -257,19 +257,39 @@ export function deviceSetup(){
   const panel=$('setup'),preview=$('preview'),feed=$('preview-feed'),mirror=$('setup-mirror');
   let request=0,inventory=0;
   const micTest=microphoneTest(refresh);
-  const dialog=$('setup-dialog');
+  const dialog=$('setup-dialog'),mini=$('mini-preview'),miniFeed=$('mini-feed');
+  let dialogOnly=false;
+  function syncMini(){
+    const stream=dialog.open?feed.srcObject:null;
+    if(miniFeed.srcObject!==stream) miniFeed.srcObject=stream;
+    miniFeed.hidden=!stream;
+    miniFeed.classList.toggle('mirror',mirror.checked);
+    mini.setAttribute('aria-pressed',String(Boolean(stream)));
+    mini.querySelector('span').textContent=stream?'Stop':preview.hasAttribute('aria-busy')?'Cancel':'Preview';
+  }
+  mini.onclick=()=>{
+    if(feed.srcObject || preview.hasAttribute('aria-busy')) stop();
+    else{dialogOnly=true;open('video')}
+  };
   $('setup-gear').onclick=()=>{
     $('alert').textContent='';
     $('setup-status').textContent='';
     refresh();
+    dialogOnly=false;
     dialog.showModal();
+    syncMini();
   };
   $('setup-done').onclick=()=>dialog.close();
-  dialog.onclose=micTest.stop;
+  dialog.onclose=()=>{
+    micTest.stop();
+    if(dialogOnly) stop();
+    syncMini();
+  };
   function syncMirror(){
     const facing=feed.srcObject?.getVideoTracks()[0]?.getSettings().facingMode || preferences.facing;
     mirror.checked=preferences.mirror?preferences.mirror==='true':facing!=='environment';
     feed.classList.toggle('mirror',mirror.checked);
+    syncMini();
   }
   function stop(){
     request++;
@@ -280,6 +300,7 @@ export function deviceSetup(){
     preview.classList.remove('active');
     preview.setAttribute('aria-pressed','false');
     preview.querySelector('span').textContent='Preview';
+    syncMini();
     if(!panel.hidden) $('badge').textContent='Camera off';
   }
   async function refresh(){
@@ -309,6 +330,7 @@ export function deviceSetup(){
       stop();
       preview.setAttribute('aria-busy','true');
       preview.querySelector('span').textContent='Cancel';
+      syncMini();
     }
     const current=request;
     setupMessage().textContent='';
@@ -349,6 +371,7 @@ export function deviceSetup(){
       if(input.value==='permission'){
         if(kind==='audio') micTest.stop();
         save(kind,'');
+        if(kind==='video' && !feed.srcObject) dialogOnly=true;
         return open(kind);
       }
       save(kind,input.value);

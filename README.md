@@ -168,3 +168,13 @@ Open **Admin → Affiliate buttons → Add button**. Enter a label and HTTPS des
 Published buttons appear in creation order during search and after Stop. The initial lobby and active chats have no sponsored area. Changes reach open pages through the presence stream. Images come from this server. Links open in a separate tab with sponsored, noopener and noreferrer attributes.
 
 Click the greeting next to the camera logo to pause or resume the language rotation. Reduced-motion users start with a static greeting.
+
+### Affiliate analytics
+
+The dashboard shows cumulative impressions, clicks and CTR per button. Totals begin at zero on upgrade, survive edits, hiding and restarts, and are deleted with the button. They refresh every 15 seconds while the dashboard is visible. A search and its following ended-chat screen count separately. A button earns an impression when at least half enters the visible viewport or a click happens first. Scrolling back to the same button on that screen does not add an impression. Editing that button creates a fresh display. Every primary or middle click counts, so repeat clicks can raise CTR above 100%. CTR is blank (—) until the first impression.
+
+The server accepts events for published revisions only. The existing browser cookie limits requests and random display IDs help suppress duplicate views in memory. SQLite stores only per-button totals. These browser-reported counts are approximate and cannot verify conversions or page loads on partner sites.
+
+### Camera settings preview
+
+The gear dialog shares the lobby camera feed and mirror setting. If the camera is off, use Preview to start it locally. Closing settings releases a preview started in the dialog and leaves an existing lobby preview running.

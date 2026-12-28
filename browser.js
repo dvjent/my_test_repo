@@ -336,6 +336,30 @@ function animateGreeting(){
 animateGreeting();
 
 let showOffers=false,offerVersion,loadedVersion,loadingVersion;
+// Keep visibility accounting independent of presence updates and re-renders.
+const seenOffers=new Map();
+let offerScreen='';
+function trackButton(link,clicked=false){
+  if(!showOffers || $('offers').hidden || !link.isConnected || (!clicked && document.hidden)) return;
+  const {id,revision}=link.dataset;
+  const previous=seenOffers.get(revision);
+  if(previous && !clicked) return;
+  const display=previous || crypto.randomUUID();
+  seenOffers.set(revision,display);
+  const action=clicked?(previous?'click':'first-click'):'view';
+  fetch('/affiliate-event',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id:Number(id),revision,display,action}),keepalive:true}).catch(()=>{});
+}
+const offerObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries) if(entry.intersectionRatio>=.5) trackButton(entry.target);
+},{threshold:.5});
+function observeOffers(){
+  offerObserver.disconnect();
+  if(showOffers && !document.hidden && !$('offers').hidden){
+    for(const link of $('offer-list').children) offerObserver.observe(link);
+  }
+}
+document.addEventListener('visibilitychange',observeOffers);
 async function renderOffers(){
   const section=$('offers'),list=$('offer-list');
   section.hidden=!showOffers || loadedVersion!==offerVersion || !list.childElementCount;
@@ -346,8 +370,12 @@ async function renderOffers(){
     if(!res.ok) throw Error();
     const offers=await res.json();
     if(version!==offerVersion) return;
-    list.replaceChildren(...offers.map(({label,url,image})=>{
+    list.replaceChildren(...offers.map(({id,revision,label,url,image})=>{
       const a=document.createElement('a');
+      a.dataset.id=id;
+      a.dataset.revision=revision;
+      a.onclick=()=>trackButton(a,true);
+      a.onauxclick=e=>{if(e.button===1) trackButton(a,true)};
       a.href=url;
       a.target='_blank';
       a.rel='sponsored noopener noreferrer';
@@ -365,12 +393,16 @@ async function renderOffers(){
     }));
     loadedVersion=version;
     section.hidden=!showOffers || !offers.length;
+    observeOffers();
   }catch{if(version===offerVersion) section.hidden=true}
   finally{if(loadingVersion===version) loadingVersion=null}
 }
-function offersVisible(value){
-  showOffers=value;
+function offersVisible(screen){
+  if(offerScreen!==screen) seenOffers.clear();
+  offerScreen=screen;
+  showOffers=Boolean(screen);
   renderOffers();
+  observeOffers();
 }
 
 const presence=new EventSource('/presence');
@@ -627,7 +659,7 @@ async function begin(){
     $('stage').classList.remove('paired');
   }
   function search(){
-    offersVisible(true);
+    offersVisible('search');
     clearMatch();
     status('Finding someone…',[$('selected').textContent,topics.size?'Shared topics first.':'','Stop to edit your preferences.'].filter(Boolean).join(' '),'Searching…');
   }
@@ -646,7 +678,7 @@ async function begin(){
     releaseDevices?.();
     local?.getTracks().forEach(t=>t.stop());
     $('local').hidden=$('controls').hidden=true;
-    offersVisible(true);
+    offersVisible('ended');
     status('Chat ended',message,'Camera off');
     $('topics').hidden=false;
     lobbyDevices.show();

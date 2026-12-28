@@ -34,15 +34,43 @@ db.exec(`CREATE TABLE IF NOT EXISTS affiliates(
   id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, url TEXT NOT NULL,
   image BLOB, enabled INTEGER NOT NULL, revision TEXT NOT NULL
 )`);
-const listOffers=db.prepare(`SELECT id,label,url,enabled,revision,image IS NOT NULL AS pictured, CASE WHEN NOT enabled THEN image END AS draft
+// Upgrade existing button rows without replacing saved links or images.
+for(const name of ['impressions','clicks']){
+  if(!db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name=?').get('affiliates',name)){
+    db.exec(`ALTER TABLE affiliates ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
+  }
+}
+const affiliateTotals=db.prepare('SELECT id,impressions,clicks FROM affiliates');
+const countEvent=db.prepare(`UPDATE affiliates SET impressions=impressions+?,clicks=clicks+?
+  WHERE enabled AND id=? AND revision=?`);
+// Deduplicate a display if a click races its visibility notification.
+// Only aggregate counters are persisted.
+const displays=new Map(),rates=new Map();
+setInterval(()=>{rates.clear();displays.clear()},60000).unref();
+export function affiliateEvent(browser,id,revision,display,action){
+  if(!Number.isSafeInteger(id) || typeof revision!=='string' || !/^[a-f0-9]{24}$/.test(revision) ||
+     typeof display!=='string' || !/^[a-f0-9-]{36}$/.test(display) ||
+     !['view','click','first-click'].includes(action)) return;
+  const used=rates.get(browser)||0;
+  if(used>=180 || (!used && rates.size>=5000)) return;
+  rates.set(browser,used+1);
+  const key=id+'-'+display;
+  const view=action!=='click' && !displays.has(key);
+  if(!view && action==='view') return;
+  if(countEvent.run(Number(view),Number(action!=='view'),id,revision).changes && view){
+    if(displays.size>=20000) displays.delete(displays.keys().next().value);
+    displays.set(key,true);
+  }
+}
+const listOffers=db.prepare(`SELECT id,label,url,enabled,revision,impressions,clicks,image IS NOT NULL AS pictured, CASE WHEN NOT enabled THEN image END AS draft
   FROM affiliates WHERE enabled OR ? ORDER BY id`);
 const picture=db.prepare('SELECT image FROM affiliates WHERE id=? AND revision=? AND enabled');
 export function affiliateImage(id,revision){
   return picture.get(id,revision)?.image;
 }
 function buttons(all=false){
-  return listOffers.all(Number(all)).map(({id,label,url,enabled,revision,pictured,draft})=>({
-    id,label,url,enabled:Boolean(enabled),image:draft?'data:image/png;base64,'+Buffer.from(draft).toString('base64'):pictured?'/affiliate-image/'+id+'/'+revision:''
+  return listOffers.all(Number(all)).map(({id,label,url,enabled,revision,impressions,clicks,pictured,draft})=>({
+    ...(all?{impressions,clicks}:{revision}),id,label,url,enabled:Boolean(enabled),image:draft?'data:image/png;base64,'+Buffer.from(draft).toString('base64'):pictured?'/affiliate-image/'+id+'/'+revision:''
   }));
 }
 export let published=buttons();
@@ -218,6 +246,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     cookie('',0);
     return reply(200);
   }
+  if(path==='affiliate-stats') return reply(200,affiliateTotals.all());
   if(path==='affiliates') return reply(200,buttons(true));
   if(path==='affiliate'){
     if(!saveButton(data)) return reply(422);

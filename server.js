@@ -4,7 +4,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,detectCountry} from './country.js';
 import {countries,topicKey,topicLimit,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -66,6 +66,24 @@ const server = createServer((req,res) => {
       for(const peer of online) if(!readingLanguages().includes(peer.reading)) peer.reading='';
       broadcast();
     },()=>{offerVersion=randomUUID();broadcast()}).catch(()=>res.writeHead(500).end());
+    return;
+  }
+  if(req.method==='POST' && req.url==='/affiliate-event'){
+    const browser=browserId(req);
+    const origin=(env.ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https'?'https://':'http://')+req.headers.host;
+    if(!browser || req.headers.origin!==origin || req.headers['content-type']!=='application/json')
+      return res.writeHead(403).end();
+    let body='';
+    req.on('error',()=>res.destroy());
+    req.on('data',chunk=>{if(body.length<=512) body+=chunk});
+    req.on('end',()=>{
+      if(body.length>512) return res.writeHead(413).end();
+      try{
+        const {id,revision,display,action}=JSON.parse(body);
+        affiliateEvent(browser,id,revision,display,action);
+        res.writeHead(204).end();
+      }catch{res.writeHead(400).end()}
+    });
     return;
   }
   if(req.method==='GET' && req.url==='/affiliates'){

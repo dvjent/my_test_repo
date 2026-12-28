@@ -475,6 +475,30 @@ fileInput.onchange=async()=>{
     }
   }finally{if(job===iconJob) $('save-offer').disabled=false}
 };
+function showOfferTotals(node,{impressions,clicks}){
+  const ctr=impressions?(100*clicks/impressions).toFixed(2)+'%':'—';
+  const values=[['Impressions',impressions.toLocaleString()],['Clicks',clicks.toLocaleString()],['CTR',ctr]];
+  node.replaceChildren(...values.map(([label,value])=>{
+    const cell=element('div',label);
+    cell.append(element('strong',value));
+    return cell;
+  }));
+}
+setInterval(async()=>{
+  if(document.hidden || $('dashboard').hidden || !$('offer-rows').querySelector('.offer-totals')) return;
+  try{
+    const res=await fetch('/admin/api/affiliate-stats',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if(res.status===401) return signedIn(false);
+    if(!res.ok) throw Error();
+    const rows=await res.json();
+    if($('dashboard').hidden) return;
+    for(const row of rows){
+      const node=$('offer-totals-'+row.id);
+      if(node) showOfferTotals(node,row);
+    }
+    $('offer-sync').textContent='';
+  }catch{$('offer-sync').textContent='Counts unavailable. Retrying in 15 seconds.'}
+},15000);
 function displayOffers(rows){
   if(!rows || $('dashboard').hidden) return;
   const list=$('offer-rows');
@@ -500,7 +524,11 @@ function displayOffers(rows){
         displayOffers(next);
       }
     };
-    line.append(label,edit,remove);
+    const totals=document.createElement('div');
+    totals.className='offer-totals';
+    totals.id='offer-totals-'+row.id;
+    showOfferTotals(totals,row);
+    line.append(label,edit,remove,totals);
     list.append(line);
   }
 }
