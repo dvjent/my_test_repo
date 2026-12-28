@@ -317,29 +317,33 @@ body.in-call{--visible:100dvh}
 #preferences .preference-chips button{flex:none;max-width:100%;white-space:normal;min-height:34px;height:auto;margin:7px 0 2px;padding:0 11px;font-size:14px;color:#5032ba;background:#eeeaff}
 #preferences .row{position:sticky;bottom:0;background:white;padding:8px 0;box-shadow:0 22px white}
 #preferences{scroll-padding-bottom:65px}
-#preferences #browse-countries{width:100%;height:40px;margin-top:8px;color:#5036bb;background:#eeeaff;font-size:14px}
-#country-picker{width:min(1100px,96vw);height:min(830px,94dvh);max-height:96dvh;max-width:96vw;border:none;border-radius:20px;padding:0;color:#24232e}
-#country-picker[open]{display:flex;flex-direction:column;--pad:clamp(12px,2vw,24px)}
-#country-picker::backdrop{background:#161427a8}
-#country-picker>.row{padding:12px var(--pad);flex:none}
-#country-picker button{height:40px;font-size:14px;padding:0 12px;border-radius:10px;color:#5036bb;background:#f0edff;transform:none}
-#country-picker button:hover{background:#e7e2ff}
-#country-picker h2{font-size:clamp(18px,3vw,23px);margin:0}
-#country-picker #cancel-countries{font-size:24px;background:#f5f4f7;color:#34333d}
-#country-search{margin:0 var(--pad) 12px;padding:10px 12px;font-size:16px;min-width:0;border-radius:10px;border:1px solid #cbc9dc;flex:none}
-#country-list{overflow-y:auto;overscroll-behavior:contain;border-block:1px solid #e6e4ee;flex:1;padding:0 var(--pad) 16px}
-#country-list h3{font-size:16px;margin:0 auto 0 0}
-#country-list .row{gap:5px;padding:14px 0 10px;flex-wrap:wrap}
-#country-list .row button{font-size:13px;height:36px;padding:0 9px}
-.flag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,102px),1fr));gap:9px;padding:2px}
-#country-picker .flag-grid button{position:relative;flex-direction:column;padding:10px 5px;gap:8px;min-height:86px;height:auto;font:13px/1.2 Arial;overflow-wrap:anywhere;background:white;color:#282637;border:1px solid #dfddeb;box-shadow:0 2px 5px #2014400c}
-#country-picker .flag-grid button:hover{border-color:#826bed}
-#country-picker .flag-grid button[aria-pressed=true]{border-color:#6448e9;box-shadow:0 0 0 2px #6448e9;color:#5036bb;font-weight:bold}
-.flag-grid button[aria-pressed=true]:after{content:'✓';position:absolute;top:4px;right:4px;font-size:12px}
-.flag-grid img{box-shadow:0 0 0 1px #25233918;border-radius:3px}
-#country-count{margin-right:auto;font-size:14px}
-#country-picker #apply-countries{background:#6448e9;color:white}
-@media(max-width:520px){.flag-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#country-picker .flag-grid button{font-size:12px}#country-picker>.row{gap:6px}#country-picker button{padding:0 8px}}
+#preferences :is(#browse-countries,#browse-languages){width:100%;height:40px;margin-top:8px;color:#5036bb;background:#eeeaff;font-size:14px}
+:is(#country-picker,#language-picker){width:min(1100px,96vw);height:min(830px,94dvh);max-height:96dvh;max-width:96vw;border:none;border-radius:20px;padding:0;color:#24232e}
+:is(#country-picker,#language-picker)[open]{display:flex;flex-direction:column;--pad:clamp(12px,2vw,24px)}
+:is(#country-picker,#language-picker)::backdrop{background:#161427a8}
+:is(#country-picker,#language-picker)>.row{padding:12px var(--pad);flex:none}
+:is(#country-picker,#language-picker) button{height:40px;font-size:14px;padding:0 12px;border-radius:10px;color:#5036bb;background:#f0edff;transform:none}
+:is(#country-picker,#language-picker) button:hover{background:#e7e2ff}
+:is(#country-picker,#language-picker) h2{font-size:clamp(18px,3vw,23px);margin:0}
+:is(#country-picker,#language-picker) :is(#cancel-countries,#cancel-languages){font-size:24px;background:#f5f4f7;color:#34333d}
+:is(#country-search,#language-search){margin:0 var(--pad) 12px;padding:10px 12px;font-size:16px;min-width:0;border-radius:10px;border:1px solid #cbc9dc;flex:none}
+:is(#country-list,#language-list){overflow-y:auto;overscroll-behavior:contain;border-block:1px solid #e6e4ee;flex:1;padding:0 var(--pad) 16px}
+:is(#country-list,#language-list) h3{font-size:16px;margin:0 auto 0 0}
+:is(#country-list,#language-list) .row{gap:5px;padding:14px 0 10px;flex-wrap:wrap}
+:is(#country-list,#language-list) .row button{font-size:13px;height:36px;padding:0 9px}
+:is(.flag-grid,.language-grid){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,102px),1fr));gap:9px;padding:2px}
+:is(#country-picker,#language-picker) :is(.flag-grid,.language-grid) button{position:relative;flex-direction:column;padding:10px 5px;gap:8px;min-height:86px;height:auto;font:13px/1.2 Arial;overflow-wrap:anywhere;background:white;color:#282637;border:1px solid #dfddeb;box-shadow:0 2px 5px #2014400c}
+:is(#country-picker,#language-picker) :is(.flag-grid,.language-grid) button:hover{border-color:#826bed}
+:is(#country-picker,#language-picker) :is(.flag-grid,.language-grid) button[aria-pressed=true]{border-color:#6448e9;box-shadow:0 0 0 2px #6448e9;color:#5036bb;font-weight:bold}
+:is(.flag-grid,.language-grid) button[aria-pressed=true]:after{content:'✓';position:absolute;top:4px;right:4px;font-size:12px}
+:is(.flag-grid,.language-grid) img{box-shadow:0 0 0 1px #25233918;border-radius:3px}
+:is(#country-count,#language-count){margin-right:auto;font-size:14px}
+:is(#country-picker,#language-picker) :is(#apply-countries,#apply-languages){background:#6448e9;color:white}
+@media(max-width:520px){:is(.flag-grid,.language-grid){grid-template-columns:repeat(3,minmax(0,1fr))}:is(#country-picker,#language-picker) :is(.flag-grid,.language-grid) button{font-size:12px}:is(#country-picker,#language-picker)>.row{gap:6px}:is(#country-picker,#language-picker) button{padding:0 8px}}
+#language-picker .language-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,135px),1fr))}
+#language-picker .language-grid button{min-height:70px;gap:5px;font-size:14px}
+#language-picker .language-grid small{font-size:13px}
+@media(max-width:520px){#language-picker .language-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -445,7 +449,7 @@ body.in-call{--visible:100dvh}
 <dialog id="preferences" aria-labelledby="pref-title">
   <form method="dialog" autocomplete="off">
     <h2 id="pref-title">Match preferences</h2>
-    <small>Choices reset on reload.</small>
+    <small>Country and language preferences are saved in this browser. Reset clears them.</small>
     <div id="country-fields">
       <div class="home-country">My country <span id="country">Automatic (IP)</span></div>
       <label id="privacy"><input id="hide-country" type="checkbox">Hide my country and flag</label>
@@ -458,6 +462,7 @@ body.in-call{--visible:100dvh}
     </div>
     <div id="language-fields" hidden>
       <label>Conversation languages<select id="language" aria-describedby="language-help"></select></label>
+      <button type="button" id="browse-languages" aria-haspopup="dialog">Browse languages</button>
       <div class="preference-chips" id="language-chips" aria-live="polite"></div>
       <small id="language-help">Remove a language with × or add another. Only a shared language is shown to your partner.</small>
       <label id="language-fallback" hidden><input type="checkbox" id="any-language" checked>Allow any language after 5 seconds</label>
@@ -475,6 +480,12 @@ body.in-call{--visible:100dvh}
   <input id="country-search" type="search" aria-label="Search countries" placeholder="Search by country name or code" autocomplete="off">
   <div id="country-list"><p id="no-countries" hidden>No countries found.</p></div>
   <div class="row"><span id="country-count" role="status"></span><button id="clear-countries">Clear all</button><button id="apply-countries">Apply</button></div>
+</dialog>
+<dialog id="language-picker" aria-labelledby="languages-title">
+  <div class="row"><h2 id="languages-title">Choose languages</h2><button id="cancel-languages" aria-label="Cancel language selection">×</button></div>
+  <input id="language-search" type="search" aria-label="Search languages" placeholder="Search by name or language code" autocomplete="off">
+  <div id="language-list"><p id="no-languages" hidden>No languages found.</p></div>
+  <div class="row"><span id="language-count" role="status"></span><button id="clear-languages">Clear all</button><button id="apply-languages">Apply</button></div>
 </dialog>
 <footer><span id="route">WebRTC video chat</span><span id="secret"></span></footer>
 <script defer src="/client.js"></script>
