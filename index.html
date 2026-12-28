@@ -272,7 +272,7 @@ body.in-call{--visible:100dvh}
 .searching #trending{margin-top:0}
 #trending h2{font-size:17px;letter-spacing:-.025em;margin:0 0 12px}
 #trend-list{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#trend-list button{display:flex;align-items:center;gap:5px;border:1px solid #dedde6;background:white;border-radius:30px;padding:8px 12px;font-size:14px;font-weight:inherit;color:inherit;height:auto;transform:none}
+#trend-list button{max-width:100%;overflow-wrap:anywhere;display:flex;align-items:center;gap:5px;border:1px solid #dedde6;background:white;border-radius:30px;padding:8px 12px;font-size:14px;font-weight:inherit;color:inherit;height:auto;transform:none}
 #trend-list button:disabled{cursor:default;opacity:1}
 #trend-limit{margin-top:8px;display:block}
 #trend-list button:before{content:"🔥";font-size:13px}
@@ -599,7 +599,7 @@ dialog #topics #topic-count{margin-right:auto}
     </div>
   </div>
   <div id="topic-error" role="alert"></div>
-  <small id="topic-help">Topics are saved on this device.</small>
+  <small id="topic-help">Topics are saved on this device. New topics may appear publicly in trends. Avoid personal details.</small>
 <small class="hint"><span id="flag-hint">Hide your country flag in Filters. </span>Stop turns off your camera and mic.</small>
 </form></div>
   <button id="setup-done">Done</button>

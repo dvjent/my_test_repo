@@ -1,9 +1,18 @@
-import {publicTopics,topicLimit} from './topics.js';
+import {publicTopics,topicKey,topicLimit} from './topics.js';
+
+// Compare whole words, ignoring accents and treating punctuation as spaces.
+export function ruleKey(value){
+  return topicKey(value).normalize('NFKD').replace(/\p{M}/gu,'')
+    .replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+function privateDetails(key){
+  return /@|(?:https?\s*:|www\s*\.)|[\p{L}\d-]+\s*\.\s*\p{L}{2,}(?:\b|$)|(?:\d[\s()+.\-]*){7}|\p{Cf}/iu.test(key);
+}
 
 export const idleMs=300000;
 
 // The homepage stream owns the lifetime of a browser, independently of matching.
-export function topicPresence(changed){
+export function topicPresence(changed,restrictions=new Set()){
   const browsers=new Map();
   function clear(entry){
     clearTimeout(entry.timer);
@@ -23,7 +32,7 @@ export function topicPresence(changed){
     };
   }
   function update(id,{keys,age}){
-    if(!Array.isArray(keys) || keys.length>topicLimit || !keys.every(k=>publicTopics.has(k)) ||
+    if(!Array.isArray(keys) || keys.length>topicLimit || !keys.every(k=>k && topicKey(k)===k) ||
        !Number.isFinite(age) || age<0 || age>=idleMs) return false;
     const entry=browsers.get(id);
     if(!entry) return false;
@@ -31,22 +40,26 @@ export function topicPresence(changed){
     entry.last=Math.max(entry.last,now-age);
     clearTimeout(entry.timer);
     entry.timer=setTimeout(()=>clear(entry),idleMs-(now-entry.last));
-    const next=[...new Set(keys)].sort();
-    if(next.join()!==entry.keys.join()){
+    const next=[...new Set(keys)].filter(key=>!privateDetails(key)).sort();
+    if(JSON.stringify(next)!==JSON.stringify(entry.keys)){
       entry.keys=next;
       changed();
     }
     return true;
   }
-  function ranking(){
+  function ranking(limit=6){
     const counts=new Map();
     for(const {keys} of browsers.values()){
       for(const key of keys){
-        const label=publicTopics.get(key);
+        const label=publicTopics.get(key) || key;
         counts.set(label,(counts.get(label)||0)+1);
       }
     }
-    return [...counts].sort(([a,n],[b,m])=>m-n || a.localeCompare(b)).slice(0,6);
+    return [...counts].filter(([label])=>{
+      const words=' '+ruleKey(label)+' ';
+      for(const rule of restrictions) if(words.includes(' '+rule+' ')) return false;
+      return true;
+    }).sort(([a,n],[b,m])=>m-n || a.localeCompare(b)).slice(0,limit);
   }
   return {connect,update,ranking,reset:()=>{for(const entry of browsers.values()) clear(entry)}};
 }

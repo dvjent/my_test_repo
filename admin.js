@@ -6,6 +6,10 @@ function signedIn(ok){
   $('dashboard').hidden=$('account').hidden=!ok;
   $('recovery').hidden=$('update').hidden=true;
   if(!ok){
+    topicVersion++;
+    topicData={rules:[],active:[]};
+    $('topic-list').replaceChildren();
+    $('topic-result').textContent=$('topic-search').value=$('rule-text').value='';
     closeEditor();
     totalsRequest++;
     clearDaily();
@@ -28,7 +32,7 @@ async function request(action,data={}){
       if(action==='login') $('status').textContent='Incorrect email or password.';
       return;
     }
-    if(action==='affiliate') return;
+    if(action==='affiliate' || action==='topics') return;
     $('status').textContent=({
       400:'Choose a different password with 12–128 characters.',
       410:'This link is invalid or expired. Request a new link.',
@@ -69,6 +73,58 @@ function card(row){
   return item;
 }
 const filterKeys=['country','gender','language','topics'];
+let topicVersion=0,restrictedView=false,topicData={rules:[],active:[]};
+function renderTopics(){
+  const {rules,active}=topicData;
+  $('topics-live').textContent='Active ('+active.length+')';
+  $('topics-blocked').textContent='Restricted ('+rules.length+')';
+  $('topics-live').setAttribute('aria-pressed',String(!restrictedView));
+  $('topics-blocked').setAttribute('aria-pressed',String(restrictedView));
+  const query=$('topic-search').value.trim().toLowerCase();
+  const source=restrictedView?rules.map(rule=>[rule]):active;
+  const rows=[];
+  source.forEach(([label,count],index)=>{
+    if(!label.toLowerCase().includes(query)) return;
+    const row=document.createElement('div'),name=element('b',label);
+    name.dir='auto';
+    if(!restrictedView) name.append(element('small',count+' active'+(index<6?' · Top six':'')));
+    const button=element('button',restrictedView?'Remove':'Restrict');
+    if(!restrictedView) button.className='danger';
+    button.onclick=()=>refreshTopics(restrictedView?'remove':'restrict',label);
+    row.append(name,button);
+    rows.push(row);
+  });
+  $('topic-list').replaceChildren(...(rows.length?rows:[element('small',query?'No matches.':restrictedView?'No restrictions.':'No active topics.')]));
+}
+async function refreshTopics(action,label){
+  const id=++topicVersion;
+  const data=await request('topics',{action,label});
+  if(id!==topicVersion || $('dashboard').hidden) return;
+  if(!data){
+    $('topic-result').textContent='Could not update topics. Check the word or phrase and try again.';
+    return;
+  }
+  topicData=data;
+  if(action){
+    $('topic-result').textContent=(action==='remove'?'Removed restriction for “':'Restricted “')+label+'”.';
+    $('rule-text').value='';
+  }else $('topic-result').textContent='';
+  renderTopics();
+}
+$('topic-rule').onsubmit=e=>{
+  e.preventDefault();
+  refreshTopics('restrict',$('rule-text').value.trim());
+};
+$('topic-refresh').onclick=()=>refreshTopics();
+$('topic-search').oninput=renderTopics;
+for(const id of ['topics-live','topics-blocked']){
+  $(id).onclick=()=>{
+    restrictedView=id==='topics-blocked';
+    $('topic-search').value='';
+    renderTopics();
+    refreshTopics();
+  };
+}
 function displayFilters(filters){
   for(const key of filterKeys) $('allow-'+key).checked=filters[key];
 }
@@ -211,6 +267,7 @@ async function load(){
   displayConnections(result.connections);
   signedIn(true);
   request('affiliates').then(displayOffers);
+  refreshTopics();
   $('mail-status').textContent=result.recoveryConfigured?'Password recovery · SMTP configured':'Password recovery · SMTP setup required';
   displayFilters(result.filters);
   showGeo(result.geo);

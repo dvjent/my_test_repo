@@ -7,7 +7,7 @@ test('count once per browser and expire exactly five minutes after input',t=>{
   const trends=topicPresence(()=>{});
   const close=trends.connect('a'),last=trends.connect('a');
   const update=age=>trends.update('a',{keys:['music','music'],age});
-  assert.equal(trends.update('a',{keys:['personal details'],age:0}),false);
+  assert.equal(trends.update('a',{keys:['INVALID KEY'],age:0}),false);
   update(0);
   close();
   t.mock.timers.tick(290000);
@@ -20,4 +20,20 @@ test('count once per browser and expire exactly five minutes after input',t=>{
   assert.deepEqual(trends.ranking(),[['Music',1]]);
   last();
   assert.deepEqual(trends.ranking(),[]);
+});
+
+test('custom trends, whole phrases, contact filtering and live rule changes',()=>{
+  const rules=new Set(['free followers','spam']);
+  const trends=topicPresence(()=>{},rules);
+  const close=trends.connect('a');
+  const update=keys=>assert.equal(trends.update('a',{keys,age:0}),true);
+  update(['bird watching','free-followers now','spam','spamalot','sky diving']);
+  assert.deepEqual(trends.ranking(),[['bird watching',1],['Sky Diving',1],['spamalot',1]]);
+  rules.add('bird');
+  assert.equal(trends.ranking().length,2);
+  rules.delete('bird');
+  assert.equal(trends.ranking().length,3);
+  update(['name@example.com','https://example.com','555-123-4567','www.example.org','music']);
+  assert.deepEqual(trends.ranking(),[['Music',1]]);
+  close();
 });

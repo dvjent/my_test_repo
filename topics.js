@@ -2,6 +2,7 @@ export const topicLimit=5;
 export function topicKey(value){
   if(typeof value!=='string') return '';
   const key=value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
+  if(key==='skydiving') return 'sky diving';
   return key.length<=32 && /[\p{L}\p{N}]/u.test(key) && !/[\p{Cc}\p{Cf}]/u.test(key) ? key : '';
 }
 
@@ -37,9 +38,9 @@ export function accepts(a,b){
     (!a.destinations.length || a.destinations.includes(b.country) || (a.worldwide && a.flexible));
 }
 
-// Publish counts only for known labels. Never broadcast free-form user input.
+// Display names and the common topics already eligible before custom trends.
 export const publicTopics=new Map([
-  'Racing','Weather','Music','Late Night','Travel','Movies','Gaming','Games','Sports','Food','Cooking','Books',
+  'Sky Diving','Racing','Weather','Music','Late Night','Travel','Movies','Gaming','Games','Sports','Food','Cooking','Books',
   'Art','Anime','Photography','Fitness','Football','Soccer','Basketball','Tennis','Cricket',
   'Dancing','Dance','Singing','Guitar','Pop','Hip Hop','Rock','K-pop','Rap','Jazz','Concerts',
   'Fashion','Pets','Dogs','Cats','Nature','Hiking','Camping','Cars','Coffee','Comedy','Memes',

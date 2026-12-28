@@ -5,7 +5,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,detectCountry} from './country.js';
 import {countries,topicKey,topicLimit,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -46,7 +46,7 @@ let trendTimer;
 const trends=topicPresence(()=>{
   // Coalesce bursts of edits across tabs into one presence update.
   trendTimer??=setTimeout(()=>{trendTimer=null;broadcast()},100);
-});
+},restrictions);
 function snapshot(){
   return 'data: '+JSON.stringify({offerVersion,trending:filters.topics?trends.ranking():[],online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
 }
@@ -71,7 +71,10 @@ const server = createServer((req,res) => {
     },refreshFilters,()=>{
       for(const peer of online) if(!readingLanguages().includes(peer.reading)) peer.reading='';
       broadcast();
-    },()=>{offerVersion=randomUUID();broadcast()}).catch(()=>res.writeHead(500).end());
+    },()=>{offerVersion=randomUUID();broadcast()},changed=>{
+      if(changed) broadcast();
+      return filters.topics?trends.ranking(Infinity):[];
+    }).catch(()=>res.writeHead(500).end());
     return;
   }
   if(req.method==='POST' && ['/affiliate-event','/topic-activity'].includes(req.url)){
@@ -80,10 +83,12 @@ const server = createServer((req,res) => {
     if(!browser || req.headers.origin!==origin || req.headers['content-type']!=='application/json')
       return res.writeHead(403).end();
     let body='';
+    req.setEncoding('utf8');
     req.on('error',()=>res.destroy());
-    req.on('data',chunk=>{if(body.length<=512) body+=chunk});
+    const limit=req.url==='/topic-activity'?1280:512;
+    req.on('data',chunk=>{if(body.length<=limit) body+=chunk});
     req.on('end',()=>{
-      if(body.length>512) return res.writeHead(413).end();
+      if(body.length>limit) return res.writeHead(413).end();
       try{
         if(req.url==='/topic-activity'){
           if(!filters.topics || banned(browser)) return res.writeHead(403).end();

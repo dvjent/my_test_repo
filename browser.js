@@ -187,6 +187,14 @@ $('open-filters').onclick=()=>{
   $('preferences').showModal();
 };
 const preferenceKey='hello.matchPreferences.v1';
+// Keep pre-existing private custom preferences out of public trends.
+const legacyPrivate=new Set();
+function readTopicPrivacy(saved){
+  legacyPrivate.clear();
+  const values=saved?.privateTopics ?? saved?.topics;
+  if(Array.isArray(values)) for(const key of values.slice(0,topicLimit).map(topicKey))
+    if(key && !publicTopics.has(key)) legacyPrivate.add(key);
+}
 function restorePreferences(){
   try{
     const saved=JSON.parse(localStorage.getItem(preferenceKey));
@@ -195,6 +203,7 @@ function restorePreferences(){
       if(Array.isArray(values)) for(const code of values) if(allowed.includes(code)) target.add(code);
     }
     for(const field of fields) $(field).value=genders.includes(saved[field])?saved[field]:'';
+    readTopicPrivacy(saved);
     if(Array.isArray(saved.topics)){
       for(const value of saved.topics){
         const key=topicKey(value);
@@ -217,7 +226,7 @@ function savePreferences(){
   const {destinations,languages,worldwide,anyLanguage,gender,seeking}=choices();
   try{
     localStorage.setItem(preferenceKey,JSON.stringify({
-      gender,seeking,topics:[...topics],
+      gender,seeking,topics:[...topics],privateTopics:[...topics].filter(key=>legacyPrivate.has(key)),
       destinations,languages,worldwide,anyLanguage,hideCountry:$('hide-country').checked
     }));
   }catch{}
@@ -449,6 +458,7 @@ function showTrends(items){
     chip.dataset.key=key;
     chip.onclick=()=>{
       if(topics.has(key) || topics.size>=topicLimit) return;
+      legacyPrivate.delete(key);
       topics.add(key);
       $('topic-error').textContent='';
       savePreferences();
@@ -479,7 +489,7 @@ async function sendActivity(){
   sending=true;
   lastSent=Date.now();
   try{
-    const keys=[...topics].filter(key=>publicTopics.has(key));
+    const keys=[...topics].filter(key=>!legacyPrivate.has(key));
     const response=await fetch('/topic-activity',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({keys,age}),signal:AbortSignal.timeout(10000)
@@ -567,6 +577,7 @@ function addTopic(){
     topicInput.focus();
     return false;
   }
+  if(!topics.has(key)) legacyPrivate.delete(key);
   topics.add(key);
   savePreferences();
   topicInput.value='';
@@ -589,7 +600,9 @@ drawTopics(false);
 window.addEventListener('storage',e=>{
   if(e.key!==preferenceKey || !enabled.topics) return;
   try{
-    const values=JSON.parse(e.newValue)?.topics || [];
+    const saved=JSON.parse(e.newValue);
+    readTopicPrivacy(saved);
+    const values=saved?.topics || [];
     if(!Array.isArray(values)) return;
     topics.clear();
     for(const key of values.slice(0,topicLimit).map(topicKey)) if(key) topics.add(key);

@@ -61,6 +61,31 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         login()
         assert admin.evaluate("""async()=> (await fetch('/admin/api/affiliate',{method:'POST',
           headers:{'Content-Type':'application/json'},body:JSON.stringify({id:0,label:'No',url:'javascript:void(0)',enabled:true})})).status""")==422
+        visitor=browser.new_page(viewport={'width':375,'height':740})
+        visitor.goto(url)
+        assert visitor.evaluate("""async()=> (await fetch('/admin/api/topics',{method:'POST',
+          headers:{'Content-Type':'application/json'},body:'{}'})).status""")==401
+        visitor.click('#setup-gear')
+        visitor.click('#setup-topics-tab')
+        for topic in ['Skydiving','Bird watching','free followers','trail running']:
+            visitor.fill('#topic',topic)
+            visitor.press('#topic','Enter')
+        visitor.click('#setup-done')
+        expect(visitor.locator('#trend-list button')).to_have_text(['bird watching(1)','Sky Diving(1)','trail running(1)'])
+        admin.click('#topic-refresh')
+        admin.locator('#topic-list>div',has_text='bird watching').locator('button').click()
+        expect(visitor.locator('#trend-list button')).to_have_count(2)
+        admin.fill('#rule-text','TRAIL')
+        admin.click('#topic-rule button')
+        expect(visitor.locator('#trend-list button')).to_have_text('Sky Diving(1)')
+        expect(visitor.locator('#chips button')).to_have_count(4)
+        admin.click('#topics-blocked')
+        admin.fill('#topic-search','bird')
+        admin.locator('#topic-list button').click()
+        expect(visitor.locator('#trend-list button')).to_have_count(2)
+        assert admin.eval_on_selector('#topic-manager','s=>s.scrollWidth<=s.clientWidth')
+        visitor.close()
+        print('Custom trends, restrictions, restoration and private matching preferences passed')
         admin.click('#new-offer')
         admin.fill('#offer-label','Try a new language')
         admin.fill('#offer-url','https://example.com/?ref=hello')
@@ -213,6 +238,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         stop(proc)
         proc=start()
         login()
+        assert 'trail' in admin.evaluate("async()=> (await request('topics')).rules")
         expect(admin.locator('#offer-rows')).to_contain_text('Learn a language')
         assert admin.evaluate("async()=> (await request('affiliate-stats'))[0].clicks")==1
         admin.click('#offer-rows button:text("Delete")')

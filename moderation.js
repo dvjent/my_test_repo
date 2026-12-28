@@ -1,3 +1,4 @@
+import {ruleKey} from './trends.js';
 import {analytics} from './analytics.js';
 import {countryDiagnostics} from './country.js';
 import {activateSix,initTranslation,translationStatus,saveTranslation,testTranslation} from './translation.js';
@@ -217,6 +218,15 @@ initTranslation(db);
 export const connections=analytics(db);
 export const applyTranslationRelease=()=>activateSix(db);
 const defaults={country:true,gender:true,language:true,topics:true};
+// Seed only on first use. An intentionally empty list survives restarts.
+const savedRules=db.prepare("SELECT value FROM settings WHERE name='trendRestrictions'").get();
+export const restrictions=new Set(savedRules?JSON.parse(savedRules.value):[
+  'child exploitation','child porn','csam','sex trafficking','kill you','death threat',
+  'bomb threat','free followers','click my link','crypto giveaway','get rich quick'
+]);
+const saveRules=db.prepare("INSERT OR REPLACE INTO settings VALUES('trendRestrictions',?)");
+if(!savedRules) saveRules.run(JSON.stringify([...restrictions]));
+
 const stored=db.prepare("SELECT value FROM settings WHERE name='filters'").get();
 export let filters={...defaults,...(stored?JSON.parse(stored.value):{})};
 const readMode=db.prepare("SELECT value FROM settings WHERE name='media'");
@@ -296,7 +306,7 @@ const list=db.prepare(`SELECT r.id,r.time,r.reason,r.blocked,r.reviewed,
   FROM reports r LEFT JOIN bans b ON r.subject=b.subject
   WHERE (?='all' OR (?='open' AND reviewed=0) OR (?='banned' AND b.subject IS NOT NULL))
   ORDER BY r.id DESC LIMIT 26 OFFSET ?`);
-export async function admin(req,res,path,disconnect,filtersChanged,translationChanged,offersChanged){
+export async function admin(req,res,path,disconnect,filtersChanged,translationChanged,offersChanged,trendOverview){
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Content-Type','application/json');
   const reply=(code,data={})=>res.writeHead(code).end(JSON.stringify(data));
@@ -363,6 +373,19 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     sessions.delete(token);
     cookie('',0);
     return reply(200);
+  }
+  if(path==='topics'){
+    if(data.action!==undefined){
+      const key=ruleKey(data.label);
+      if(!key || !['restrict','remove'].includes(data.action)) return reply(422);
+      const updated=new Set(restrictions);
+      if(data.action==='restrict') updated.add(key);
+      else updated.delete(key);
+      saveRules.run(JSON.stringify([...updated]));
+      restrictions.clear();
+      for(const item of updated) restrictions.add(item);
+    }
+    return reply(200,{rules:[...restrictions].sort(),active:trendOverview(!!data.action)});
   }
   if(path==='affiliate-stats'){
     const {start,end}=data;
