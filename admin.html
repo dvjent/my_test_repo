@@ -33,16 +33,43 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 #relay [data-state]:before{content:"● ";font-size:11px}
 #test-turn{background:#6448e9;color:white}
 @media(max-width:450px){#relay{padding:12px}#relay table{table-layout:fixed;font-size:13px}}
+form label{display:block;margin-bottom:12px;font-weight:600;font-size:14px}
+form input{margin-top:4px;font-weight:400;font-size:16px}
+form .back{background:transparent;color:#5032ba;margin-top:4px}
+#status:empty{display:none}
+#status.success{color:#176544}
+#status{overflow-wrap:anywhere}
+header{min-height:84px;height:auto;padding:12px 0}
+@media(max-width:470px){form{margin-top:5vh;padding:18px}form h1{font-size:25px}}
 </style>
 <main>
-<header><b><span>Hello</span> / Moderation</b><button id="logout" hidden>Sign out</button></header>
+<header><b><span>Hello</span> / Moderation</b><div id="account" class="actions" hidden><button id="change">Change password</button><button id="logout">Sign out</button></div></header>
 <div id="status" role="alert"></div>
 <form id="login" hidden method="post">
 <h1>Admin sign in</h1><p>Review reports and manage bans.</p>
+<label>Email address<input type="email" autocomplete="username" id="email" required></label>
 <label>Password<input type="password" autocomplete="current-password" id="password" required></label>
-<button>Sign in</button>
+<button type="submit">Sign in</button>
+<button class="back" type="button" id="forgot">Forgot password?</button>
+</form>
+<form id="recovery" hidden method="post">
+<h1>Reset password</h1>
+<p>Enter your admin email to request a link valid for 15 minutes.</p>
+<label>Email address<input id="recovery-email" type="email" autocomplete="username" required></label>
+<button>Send reset link</button>
+<button type="button" class="back">Back to sign in</button>
+</form>
+<form id="update" hidden method="post">
+<h1>Change password</h1>
+<p>Use 12–128 characters. All admin sessions will be signed out.</p>
+<label id="current-label">Current password<input type="password" autocomplete="current-password" id="current" required></label>
+<label>New password<input type="password" autocomplete="new-password" id="new-password" minlength="12" maxlength="128" required></label>
+<label>Confirm new password<input type="password" autocomplete="new-password" id="confirm" minlength="12" maxlength="128" required></label>
+<button>Save password</button>
+<button type="button" class="back">Cancel</button>
 </form>
 <section id="dashboard" hidden>
+<small id="mail-status"></small>
 <section id="routing">
   <nav><label for="mode"><b>Video connection</b></label>
     <select id="mode"><option value="mediasoup">Mediasoup</option><option value="p2p">P2P + TURN fallback</option></select>

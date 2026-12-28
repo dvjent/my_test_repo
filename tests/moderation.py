@@ -31,8 +31,9 @@ def stop(proc):
     proc.wait(timeout=15)
 def login():
     admin.goto(url+'/admin')
+    admin.fill('#email','admin@omegle18.me')
     admin.fill('#password',password)
-    admin.click('#login button')
+    admin.click('#login button[type=submit]')
     admin.wait_for_selector('#dashboard')
 def chat(page):
     page.goto(url)
@@ -51,9 +52,10 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.goto(url+'/admin')
         assert admin.evaluate("""async()=> (await fetch('/admin/api/ban',{method:'POST',
            headers:{'Content-Type':'application/json'},body:'{"id":1}'})).status""")==401
+        admin.fill('#email','admin@omegle18.me')
         admin.fill('#password','wrong')
-        admin.click('#login button')
-        admin.get_by_text('Incorrect password.').wait_for()
+        admin.click('#login button[type=submit]')
+        admin.get_by_text('Incorrect email or password.').wait_for()
         login()
         admin.get_by_text('Spam or scam').wait_for()
         admin.click('text=Mark reviewed')

@@ -5,3 +5,4 @@ node_modules/
 client.js
 moderation.sqlite*
 turn.secret
+!.env.example

@@ -1,3 +1,4 @@
+import {recoveryConfigured,isAdmin,requestReset,validLink,revokeLinks} from './recovery.js';
 import {turnConfigured,iceServers} from './turn.js';
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync,readFileSync,unlinkSync} from 'node:fs';
@@ -68,6 +69,15 @@ if(MODERATION_DB && MODERATION_DB!==':memory:'){
   }
 }
 
+// An explicit server-side rotation supersedes the password stored in SQLite.
+const bootstrap=createHash('sha256').update(ADMIN_HASH||'').digest('hex');
+const storedLogin=db.prepare("SELECT value FROM settings WHERE name='adminPassword'").get();
+const account=storedLogin && JSON.parse(storedLogin.value);
+let activeHash=account?.bootstrap===bootstrap?account.hash:ADMIN_HASH;
+function compromised(value){
+  return createHash('sha256').update(value.slice(0,16)).digest('hex')===
+    '836ddaae6afe2ea62c89a79ab78ea7734a91343b243767dadc1549d71593ee44';
+}
 const sessions=new Map();
 let attempts=[], checking=false;
 const validSession=token=>sessions.get(token)>Date.now();
@@ -88,7 +98,7 @@ export async function admin(req,res,path,disconnect,filtersChanged){
   if(req.method!=='POST' || req.headers.origin!==(secure?'https://':'http://')+req.headers.host ||
      req.headers['content-type']!=='application/json') return reply(403);
   const token=req.headers.cookie?.match(/(?:^|; *)moderator=([a-f0-9]{64})(?:;|$)/)?.[1];
-  if(path!=='login' && !validSession(token)) return reply(401);
+  if(!['login','forgot','reset'].includes(path) && !validSession(token)) return reply(401);
   let body='',data;
   try{
     for await(const chunk of req){
@@ -98,20 +108,38 @@ export async function admin(req,res,path,disconnect,filtersChanged){
     data=JSON.parse(body);
     if(!data || typeof data!=='object') return reply(400);
   }catch{return reply(400);}
-  if(path==='login'){
+  if(path==='forgot') return reply(requestReset(data.email));
+  if(['login','change','reset'].includes(path)){
+    const reset=path==='reset';
     attempts=attempts.filter(t=>t>Date.now()-60000);
-    if(checking || attempts.length>=8) return reply(429);
-    if(typeof data.password!=='string') return reply(400);
-    attempts.push(Date.now());
+    if(reset && !validLink(data.token)) return reply(410);
+    if(checking || (!reset && attempts.length>=8)) return reply(429);
     checking=true;
     try{
-      // Reject the compromised initial credential even on hosts awaiting rotation.
-      // Only a fingerprint of its first 96 random bits is retained.
-      const prefix=createHash('sha256').update(data.password.slice(0,16)).digest('hex');
-      if(prefix==='836ddaae6afe2ea62c89a79ab78ea7734a91343b243767dadc1549d71593ee44') return reply(401);
-      const [salt,hex]=ADMIN_HASH.split(':');
-      const result=await derive(data.password,salt,32);
-      if(!timingSafeEqual(result,Buffer.from(hex,'hex'))) return reply(401);
+      if(!reset){
+        if(typeof data.password!=='string') return reply(400);
+        if(path==='login' && !isAdmin(data.email)) return reply(401);
+        attempts.push(Date.now());
+        const [salt,hex]=activeHash.split(':');
+        const result=await derive(data.password,salt,32);
+        if(compromised(data.password) || !timingSafeEqual(result,Buffer.from(hex,'hex')))
+          return reply(path==='login'?401:422);
+      }
+      if(path!=='login'){
+        const value=data.newPassword;
+        if(typeof value!=='string' || value.length<12 || value.length>128 || compromised(value)) return reply(400);
+        const salt=randomBytes(16).toString('hex');
+        const hash=salt+':'+(await derive(value,salt,32)).toString('hex');
+        if(reset && !validLink(data.token)) return reply(410);
+        if(!reset && !validSession(token)) return reply(401);
+        db.prepare("INSERT OR REPLACE INTO settings VALUES('adminPassword',?)").run(JSON.stringify({bootstrap,hash}));
+        activeHash=hash;
+        sessions.clear();
+        revokeLinks();
+        attempts=[];
+        cookie('',0);
+        return reply(200);
+      }
     }finally{checking=false;}
     for(const key of sessions.keys()) if(!validSession(key)) sessions.delete(key);
     sessions.delete(token);
@@ -147,7 +175,7 @@ export async function admin(req,res,path,disconnect,filtersChanged){
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);

@@ -3,24 +3,32 @@ const reasons={spam:'Spam or scam',sexual:'Sexual content',harassment:'Harassmen
 let page=0,version=0;
 function signedIn(ok){
   $('login').hidden=ok;
-  $('dashboard').hidden=$('logout').hidden=!ok;
+  $('dashboard').hidden=$('account').hidden=!ok;
+  $('recovery').hidden=$('update').hidden=true;
   if(!ok){
     version++;
     $('rows').replaceChildren();
-    $('password').focus();
+    $($('email').value?'password':'email').focus();
   }
 }
 async function request(action,data={}){
+  $('status').className='';
   $('status').textContent='';
   try{
     const res=await fetch('/admin/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
     if(res.ok) return await res.json();
     if(res.status===401){
       signedIn(false);
-      if(action==='login') $('status').textContent='Incorrect password.';
+      if(action==='login') $('status').textContent='Incorrect email or password.';
       return;
     }
-    $('status').textContent=({429:'Too many attempts. Try again in a minute.',503:'Admin access is not configured.'})[res.status]||'Request failed. Refresh and try again.';
+    $('status').textContent=({
+      400:'Choose a different password with 12–128 characters.',
+      410:'This link is invalid or expired. Request a new link.',
+      422:'Incorrect current password.',
+      429:'Too many attempts. Try again in a minute.',
+      503:action==='forgot'?'Email recovery is unavailable. Contact the server operator.':'Admin access is not configured.'
+    })[res.status]||'Request failed. Refresh and try again.';
   }catch{$('status').textContent='Connection lost. Please reload.';}
 }
 function element(tag,text){
@@ -167,6 +175,7 @@ async function load(){
   const result=await request('reports',{filter:$('filter').value,page});
   if(!result || seq!==version) return;
   signedIn(true);
+  $('mail-status').textContent=result.recoveryConfigured?'Password recovery · SMTP configured':'Password recovery · SMTP setup required';
   displayFilters(result.filters);
   if(!applying && !$('mode').disabled) showMode(result.mode,result.turn);
   refreshHealth();
@@ -181,11 +190,67 @@ $('login').onsubmit=async e=>{
   e.preventDefault();
   const password=$('password').value;
   $('password').value='';
-  if(await request('login',{password})) load();
+  if(await request('login',{email:$('email').value,password})) load();
 };
 $('logout').onclick=async()=>{if(await request('logout')) signedIn(false);};
 $('filter').onchange=()=>{page=0;load();};
 $('prev').onclick=()=>{page--;load();};
 $('next').onclick=()=>{page++;load();};
 $('refresh').onclick=load;
-load();
+let resetToken=location.hash.match(/^#reset=([a-f0-9]{64})$/)?.[1];
+if(location.hash) history.replaceState(null,'',location.pathname);
+function success(message){
+  $('status').className='success';
+  $('status').textContent=message;
+}
+function showForm(id){
+  $('status').textContent='';
+  for(const name of ['account','dashboard','login','update','recovery']) $(name).hidden=name!==id;
+  $('current-label').hidden=$('current').disabled=!!resetToken;
+  $(id).querySelector('input:enabled').focus();
+}
+$('forgot').onclick=()=>{
+  $('password').value='';
+  $('recovery-email').value=$('email').value;
+  showForm('recovery');
+};
+$('change').onclick=()=>showForm('update');
+for(const button of document.querySelectorAll('#recovery .back,#update .back')){
+  button.onclick=()=>{
+    resetToken=null;
+    $('update').reset();
+    load();
+  };
+}
+$('recovery').onsubmit=async event=>{
+  event.preventDefault();
+  const email=$('recovery-email').value;
+  if(await request('forgot',{email})){
+    $('email').value=email;
+    signedIn(false);
+    success('If that address matches the admin account, check your inbox for a reset link.');
+  }
+};
+$('update').onsubmit=async event=>{
+  event.preventDefault();
+  const newPassword=$('new-password').value;
+  if(newPassword!==$('confirm').value){
+    $('status').className='';
+    $('status').textContent='Passwords do not match.';
+    return;
+  }
+  const ok=resetToken?await request('reset',{token:resetToken,newPassword}):
+    await request('change',{password:$('current').value,newPassword});
+  if(ok){
+    resetToken=null;
+    $('update').reset();
+    signedIn(false);
+    success('Password updated. Sign in with your new password.');
+  }
+};
+if(resetToken) showForm('update');
+else load();
+// A link pasted into an already open admin page only changes the fragment.
+window.addEventListener('hashchange',()=>{
+  if(/^#reset=[a-f0-9]{64}$/.test(location.hash)) location.reload();
+});

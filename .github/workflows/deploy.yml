@@ -55,6 +55,7 @@ jobs:
           python3 tests/topics.py
           python3 tests/flags.py
           MODERATION_TEST_IMAGE="$IMAGE" python3 tests/moderation.py
+          MODERATION_TEST_IMAGE="$IMAGE" python3 tests/recovery.py
           python3 -m playwright install firefox
           python3 tests/p2p.py
       - name: Verify SQLite survives container replacement
