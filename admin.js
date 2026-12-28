@@ -177,6 +177,7 @@ async function load(){
   signedIn(true);
   $('mail-status').textContent=result.recoveryConfigured?'Password recovery · SMTP configured':'Password recovery · SMTP setup required';
   displayFilters(result.filters);
+  displayTranslation(result.translation);
   if(!applying && !$('mode').disabled) showMode(result.mode,result.turn);
   refreshHealth();
   if(page && !result.rows.length){page--;return load();}
@@ -254,3 +255,45 @@ else load();
 window.addEventListener('hashchange',()=>{
   if(/^#reset=[a-f0-9]{64}$/.test(location.hash)) location.reload();
 });
+
+function displayTranslation(data,reset=true){
+  if(!data) return;
+  const names=new Intl.DisplayNames(['en'],{type:'language'});
+  const health=!data.configured?'Set LIBRETRANSLATE_URL on the server to connect.':
+    !data.checkedAt?'Ready to test.':(data.healthy?'Test passed':'Test failed')+' · '+new Date(data.checkedAt).toLocaleString()+
+    (data.available.length?' · Available: '+data.available.map(c=>names.of(c)).join(', '):'');
+  $('translation-health').textContent=(data.enabled?'On':'Off')+' · '+health;
+  $('translation-stats').textContent='Since restart · '+data.requests+' requests · '+data.failed+' failed · '+data.limited+' limited · '+data.averageMs+' ms average';
+  $('test-translation').disabled=!data.configured;
+  $('translation-enabled').disabled=!data.configured;
+  if(!reset) return;
+  $('translation-enabled').checked=data.enabled;
+  $('translation-rpm').value=data.rpm;
+  $('translation-targets').replaceChildren(...data.core.map(code=>{
+    const label=document.createElement('label'),input=document.createElement('input');
+    input.type='checkbox';
+    input.value=code;
+    input.checked=data.targets.includes(code);
+    label.append(input,names.of(code));
+    return label;
+  }));
+}
+async function updateTranslation(test){
+  const status=$('translation-result');
+  const targets=[...document.querySelectorAll('#translation-targets input:checked')].map(i=>i.value);
+  const rpm=Number($('translation-rpm').value);
+  if(!test && (!targets.length || !Number.isInteger(rpm) || rpm<1 || rpm>600)){
+    status.textContent='Choose at least one language and a whole number from 1 to 600 requests per minute.';
+    return;
+  }
+  $('save-translation').disabled=$('test-translation').disabled=true;
+  status.textContent=test?'Testing with a sample sentence…':'Saving…';
+  const data=await request(test?'translation-test':'translation',{targets,rpm,enabled:$('translation-enabled').checked});
+  $('save-translation').disabled=$('test-translation').disabled=false;
+  if(!data){status.textContent='Refresh to check the current settings.';return}
+  displayTranslation(data,!test);
+  status.textContent=test?(data.healthy?'Translation verified. Settings unchanged.':'Check the service, key and installed models.'):
+    data.saved?'Translation settings saved.':'Settings unchanged. Check the service and select only available languages.';
+}
+$('test-translation').onclick=()=>updateTranslation(true);
+$('save-translation').onclick=()=>updateTranslation(false);

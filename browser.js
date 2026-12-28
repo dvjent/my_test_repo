@@ -209,7 +209,8 @@ function savePreferences(){
 }
 $('preferences').onchange=preferencesChanged;
 $('reset-filters').onclick=()=>{
-  try{localStorage.removeItem(preferenceKey)}catch{}
+  reading.value='';
+  try{localStorage.removeItem(preferenceKey);localStorage.removeItem('hello.reading')}catch{}
   $('preferences').querySelector('form').reset();
   topics.clear();
   topicInput.value=$('topic-error').textContent='';
@@ -260,9 +261,24 @@ function applyFilters(filters){
     drawTopics();
   }
 }
+const reading=$('reading');
+let readingOptions='';
+function updateLanguages(codes=[]){
+  const key=codes.join(',');
+  if(key===readingOptions) return;
+  readingOptions=key;
+  const previous=reading.value;
+  reading.replaceChildren(new Option('Off',''),...codes.map(c=>new Option(languageName(c),c)));
+  $('translation-bar').hidden=!codes.length;
+  let saved='';
+  try{saved=localStorage.getItem('hello.reading')||''}catch{}
+  reading.value=codes.includes(saved)?saved:'';
+  if(previous!==reading.value) reading.onchange?.();
+}
 const presence=new EventSource('/presence');
 presence.onmessage=({data})=>{
-  const {online,waiting,filters}=JSON.parse(data);
+  const {online,waiting,filters,translation}=JSON.parse(data);
+  updateLanguages(translation);
   applyFilters(filters);
   $('online').textContent=online;
   $('waiting').textContent=waiting;
@@ -376,11 +392,42 @@ async function begin(){
     $('send').disabled=true;
     $('alert').textContent='';
   }
-  function showMessage({text,mine}){
+  reading.onchange=()=>{
+    try{localStorage.setItem('hello.reading',reading.value)}catch{}
+    for(const pending of log.querySelectorAll('[data-translating]')) pending.remove();
+    if(current) rpc('reading',reading.value,current).catch(()=>{});
+  };
+  function showTranslation(m){
+    const line=log.querySelector('[data-translating="'+m.sequence+'"]');
+    if(!line || m.target!==reading.value) return;
+    delete line.dataset.translating;
+    if(m.skip) return line.remove();
+    line.replaceChildren();
+    const label=document.createElement('small');
+    label.textContent=m.error?'Translation unavailable':'Translated · '+languageName(m.target);
+    line.append(label);
+    if(!m.error){
+      const text=document.createElement('div');
+      text.dir='auto';
+      text.lang=m.target;
+      text.textContent=m.text;
+      line.append(text);
+    }
+    if(followLatest) log.scrollTop=log.scrollHeight;
+  }
+  function showMessage({text,mine,target,sequence}){
     const bubble=document.createElement('div');
     bubble.className=mine?'bubble mine':'bubble';
     bubble.dir='auto';
     bubble.textContent=text;
+    if(!mine && target && target===reading.value){
+      const line=document.createElement('div');
+      line.className='translated';
+      line.dir='ltr';
+      line.dataset.translating=sequence;
+      line.textContent='Translating…';
+      bubble.append(line);
+    }
     log.append(bubble);
     if(log.childElementCount>100) log.firstElementChild.remove();
     log.scrollTop=log.scrollHeight;
@@ -646,6 +693,7 @@ async function begin(){
         if(m.shared?.length) common.push(...m.shared);
         if(common.length) $('shared').textContent='In common · '+common.join(' · ');
         const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream()};
+        if(reading.value) rpc('reading',reading.value,call).catch(()=>{});
         call.timer=setTimeout(()=>{if(current===call) skip()},20000);
         if(m.mode==='p2p' && !consented){
           consented=confirm('Direct video chat may reveal your public IP address to partners. Allow P2P with TURN fallback until you press Stop?');
@@ -662,6 +710,8 @@ async function begin(){
         }
       }else if(m.event==='typing'){
         if(current && m.match===current.id) showTyping(m.active);
+      }else if(m.event==='translation'){
+        if(current && m.match===current.id) showTranslation(m);
       }else if(m.event==='chat'){
         if(current && m.match===current.id){
           if(!m.mine) showTyping(false);
@@ -673,7 +723,7 @@ async function begin(){
       }else pending?.reply(m);
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-    capabilities=rpc('join',{topics:[...topics],...choices()});
+    capabilities=rpc('join',{topics:[...topics],reading:reading.value,...choices()});
     await capabilities;
   }catch(error){
     if(!local){

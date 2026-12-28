@@ -1,3 +1,4 @@
+import {readingLanguages,translateIncoming} from './translation.js';
 import {monitorTurn,turnHealth} from './turn-health.js';
 import {turnConfigured,iceServers} from './turn.js';
 import {detectCountry} from './country.js';
@@ -36,7 +37,7 @@ const files = new Map([
 const online = new Set();
 const subscribers = new Set();
 function snapshot(){
-  return 'data: '+JSON.stringify({online:online.size,waiting:waiting.size,filters})+'\n\n';
+  return 'data: '+JSON.stringify({online:online.size,waiting:waiting.size,filters,translation:readingLanguages()})+'\n\n';
 }
 function broadcast(data=snapshot()){
   for(const res of subscribers){
@@ -56,7 +57,10 @@ const server = createServer((req,res) => {
   if(req.url.startsWith('/admin/api/')){
     admin(req,res,req.url.slice('/admin/api/'.length),user=>{
       for(const ws of sockets.clients) if(ws.user===user) ws.close(4003,'Banned');
-    },refreshFilters).catch(()=>res.writeHead(500).end());
+    },refreshFilters,()=>{
+      for(const peer of online) if(!readingLanguages().includes(peer.reading)) peer.reading='';
+      broadcast();
+    }).catch(()=>res.writeHead(500).end());
     return;
   }
   if(req.method==='GET' && req.url==='/country'){
@@ -152,7 +156,7 @@ function tryMatch(peer){
   dequeue(other);
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
   const p2p=mediaMode()==='p2p' && turnConfigured();
-  const match = {id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
+  const match = {controller:new AbortController(),sequence:0,id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
   for (const member of match.peers) {
     member.match = match;
     const partner=match.peers.find(p=>p!==member);
@@ -168,6 +172,7 @@ function separate(peer, skip) {
   dequeue(peer);
   const match = peer.match;
   if (!match) return;
+  match.controller.abort();
   const other = match.peers.find(p=>p!==peer);
   for (const member of match.peers) {
     member.previous = member.target;
@@ -221,6 +226,7 @@ sockets.on('connection', (ws,req) => {
       Object.assign(peer,preferences({...data,country:peer.flag},filters));
       requireState(Array.isArray(topics) && topics.length<=topicLimit);
       peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))]:[];
+      peer.reading=readingLanguages().includes(data.reading)?data.reading:'';
       joined=true;
       clearTimeout(timeout);
       online.add(peer);
@@ -246,7 +252,7 @@ sockets.on('connection', (ws,req) => {
     if(!match || id!==match.id) return;
     const partner=match.peers.find(p=>p!==peer);
     if(match.mode==='p2p'){
-      requireState(['signal','typing','chat','next'].includes(op));
+      requireState(['signal','typing','chat','next','reading'].includes(op));
     }
     switch(op){
       case 'signal': {
@@ -273,15 +279,25 @@ sockets.on('connection', (ws,req) => {
         partner.send({event:'typing',match:id,active:d});
         return;
       }
+      case 'reading':
+        peer.reading=readingLanguages().includes(d)?d:'';
+        return {reading:peer.reading};
       case 'chat': {
         requireState(typeof d==='string' && d.length<=500 && d.trim());
         const now=Date.now();
         if(now-chatWindow>=5000){chatWindow=now;chatCount=0;}
         if(++chatCount>10) return {limited:true};
         requireState(partner.ws.readyState===1);
-        const message={event:'chat',match:id,text:d.trim()};
-        partner.send(message);
+        const message={event:'chat',match:id,sequence:++match.sequence,text:d.trim()};
+        const target=partner.reading;
+        partner.send({...message,target});
         send({...message,mine:true});
+        // Never block chat, signaling or Next on a translation request.
+        if(target) translateIncoming(message.text,target,match.controller.signal).then(result=>{
+          if(result && partner.match===match && partner.reading===target && readingLanguages().includes(target)){
+            partner.send({event:'translation',match:id,sequence:message.sequence,target,...result});
+          }
+        });
         return {sent:true};
       }
       case 'next':

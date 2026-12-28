@@ -133,3 +133,16 @@ Use Test mic to check the selected microphone. The meter measures the signal in 
 After Start, use the sliders beside the mute buttons to change camera or microphone during matching or a call. On mobile the flip button appears when multiple cameras are available. It requests the opposite facing direction, or cycles cameras when direction is unavailable. Mirroring affects only your preview. The browser saves selected device IDs, camera direction and mirror choice locally when storage is available. Device IDs can change if permissions are reset. Preview and Start require explicitly selected devices. If one becomes unavailable, select another device or choose the default in the affected menu.
 
 The tests in tests/p2p.py use synthetic inputs to verify live sender replacement, muted switches, failed capture, reloading and Stop during a switch.
+
+## Optional LibreTranslate text chat
+
+Translation starts off. The 120 matchmaking languages remain independent of the ten reading languages. No translation server or model files are needed on the chat host.
+
+1. Check the translator's GET /languages response. The ten codes are en, es, pt, fr, ar, ru, hi, zh, de and tr. For a new dedicated instance, LT_LOAD_ONLY=en,es,pt,fr,ar,ru,hi,zh,de,tr limits the model set. Keep any other languages needed by existing clients on a shared instance.
+2. Add LIBRETRANSLATE_URL to /etc/hello-world/.env on the video host. Use the HTTPS base URL without /translate, credentials, query string or redirects. Plain HTTP is accepted only on loopback inside the container. Set LIBRETRANSLATE_API_KEY if required. Recreate the app container through the deployment workflow to load the environment.
+3. In /admin run Test LibreTranslate. This checks advertised English routes and sends one synthetic sentence. It leaves translation off. Select available target languages and a limit, enable and save when ready. Enabling repeats the test. Disabling works even during a provider outage.
+4. In Messages choose Translate to. The reading language defaults to Off and is remembered locally. A partner who opts in can have incoming messages sent to the configured translator. Review that server's logging and retention before activation.
+
+Original messages arrive immediately. The server sends eligible text with automatic source detection and the requested target. It keeps no translation history. Late results are discarded on separation. Chat translations have a five-second timeout, at most six concurrent requests and a rolling limit of 60 per minute by default per app process. Admin test sentences are separate. Counters reset on restart.
+
+Run npm run build followed by python3 tests/translation.py with Playwright and Chromium installed. The test uses a temporary database, simulated cameras and a loopback translation fixture.

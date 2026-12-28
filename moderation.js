@@ -1,3 +1,4 @@
+import {initTranslation,translationStatus,saveTranslation,testTranslation} from './translation.js';
 import {recoveryConfigured,isAdmin,requestReset,validLink,revokeLinks} from './recovery.js';
 import {turnConfigured,iceServers} from './turn.js';
 import {DatabaseSync} from 'node:sqlite';
@@ -27,6 +28,7 @@ db.exec(`
   INSERT OR IGNORE INTO settings VALUES('media','mediasoup');
   CREATE TABLE IF NOT EXISTS bans(subject TEXT PRIMARY KEY, created TEXT NOT NULL);
 `);
+initTranslation(db);
 const defaults={country:true,gender:true,language:true,topics:true};
 const stored=db.prepare("SELECT value FROM settings WHERE name='filters'").get();
 export let filters={...defaults,...(stored?JSON.parse(stored.value):{})};
@@ -87,7 +89,7 @@ const list=db.prepare(`SELECT r.id,r.time,r.reason,r.blocked,r.reviewed,
   FROM reports r LEFT JOIN bans b ON r.subject=b.subject
   WHERE (?='all' OR (?='open' AND reviewed=0) OR (?='banned' AND b.subject IS NOT NULL))
   ORDER BY r.id DESC LIMIT 26 OFFSET ?`);
-export async function admin(req,res,path,disconnect,filtersChanged){
+export async function admin(req,res,path,disconnect,filtersChanged,translationChanged){
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Content-Type','application/json');
   const reply=(code,data={})=>res.writeHead(code).end(JSON.stringify(data));
@@ -158,6 +160,15 @@ export async function admin(req,res,path,disconnect,filtersChanged){
     if(!turnConfigured()) return reply(409);
     return reply(200,{iceServers:iceServers()});
   }
+  if(path==='translation-test'){
+    await testTranslation();
+    return reply(200,translationStatus());
+  }
+  if(path==='translation'){
+    const saved=await saveTranslation(db,data,()=>validSession(token));
+    if(saved) translationChanged();
+    return reply(200,{...translationStatus(),saved});
+  }
   if(path==='filters'){
     if(Object.keys(defaults).some(key=>typeof data[key]!=='boolean')) return reply(400);
     const next=Object.fromEntries(Object.keys(defaults).map(key=>[key,data[key]]));
@@ -175,7 +186,7 @@ export async function admin(req,res,path,disconnect,filtersChanged){
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);

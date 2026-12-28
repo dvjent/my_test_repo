@@ -21,7 +21,7 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 [hidden]{display:none!important}
 #matching input{width:20px;min-height:20px;margin:0;accent-color:#6448e9}
 #matching label{display:flex;align-items:center;gap:6px}
-#relay,#matching,#routing{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
+#relay,#matching,#routing,#translation{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
 #routing select{max-width:100%;font-size:16px}
 #routing button{color:white;background:#6448e9}
 #routing small{margin:10px 0 0}
@@ -41,6 +41,12 @@ form .back{background:transparent;color:#5032ba;margin-top:4px}
 #status{overflow-wrap:anywhere}
 header{min-height:84px;height:auto;padding:12px 0}
 @media(max-width:470px){form{margin-top:5vh;padding:18px}form h1{font-size:25px}}
+#translation label{display:flex;align-items:center;gap:7px;font-size:14px}
+#translation input{margin:0;min-height:20px;width:19px;accent-color:#6448e9}
+#translation #translation-rpm{width:78px;padding:8px;font-size:16px}
+#translation-targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:12px;margin:16px 0}
+#translation small{line-height:1.45;margin-top:9px}
+#save-translation{color:white;background:#6448e9}
 </style>
 <main>
 <header><b><span>Hello</span> / Moderation</b><div id="account" class="actions" hidden><button id="change">Change password</button><button id="logout">Sign out</button></div></header>
@@ -100,6 +106,17 @@ header{min-height:84px;height:auto;padding:12px 0}
     <button id="save-filters">Save filters</button>
   </nav>
   <small id="filter-status" role="status">Disabling a filter clears it for everyone in the queue. Current calls continue.</small>
+</section>
+<section id="translation">
+  <nav><b>Text translation</b><button id="test-translation">Test LibreTranslate</button></nav>
+  <small id="translation-health"></small>
+  <nav><label><input id="translation-enabled" type="checkbox">Enable translation</label>
+  <label>Requests / minute <input id="translation-rpm" type="number" min="1" max="600" value="60"></label></nav>
+  <small>Choose reading languages. This leaves all 120 matchmaking languages available.</small>
+  <div id="translation-targets"></div>
+  <button id="save-translation">Save translation settings</button>
+  <small id="translation-result" role="status"></small>
+  <small id="translation-stats"></small>
 </section>
 <h1>Partner reports</h1>
 <p>Bans disconnect the reported browser immediately and prevent matching until lifted. A different browser or cleared cookies can bypass a ban.</p>
