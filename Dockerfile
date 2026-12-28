@@ -5,7 +5,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 ADD --checksum=sha256:1f172ba7777fb1ddd9664e627362a2f0761c09bb2892b2394d62189455892469 https://github.com/versatica/mediasoup/releases/download/3.40.0/mediasoup-worker-3.40.0-linux-x64-kernel6.tgz /tmp/worker.tgz
 RUN mkdir -p node_modules/mediasoup/worker/out/Release && tar xzf /tmp/worker.tgz -C node_modules/mediasoup/worker/out/Release
-COPY browser.js devices.js topics.js ./
+COPY browser.js devices.js country-picker.js topics.js ./
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
 FROM node:24-trixie-slim

@@ -1,3 +1,4 @@
+import {countryPicker} from './country-picker.js';
 import {capture,deviceControls} from './devices.js';
 import {topicKey,topicLimit,countries,genders,languages} from './topics.js';
 import {Device} from 'mediasoup-client';
@@ -98,6 +99,7 @@ for(const code of [...languages].sort((a,b)=>languageName(a).localeCompare(langu
 }
 picker.add(new Option('Any language','',true,true),0);
 const destinations=new Set();
+countryPicker(regions,destinations,()=>{countriesChanged();summarize()});
 function drawPicker(select,container,values,limit,name,labels,update){
   const full=values.size>=limit;
   select.options[0].text=labels[full?2:values.size?1:0];
@@ -160,8 +162,8 @@ function summarize(){
     ? 'Choose one or more countries, then edit the suggested languages below. Changing countries resets the suggestions.'
     : 'Choose one or more countries.';
   const selected=[];
-  if(picked.size) selected.push([...picked].map(languageName).join(', ')+($('any-language').checked?' → Any language':' only'));
-  if(destinations.size) selected.push([...destinations].map(code=>names.of(code)).join(', ')+(worldwide?' → Worldwide':' only'));
+  if(picked.size) selected.push((picked.size>5?picked.size+' languages':[...picked].map(languageName).join(', '))+($('any-language').checked?' → Any language':' only'));
+  if(destinations.size) selected.push((destinations.size>5?destinations.size+' countries':[...destinations].map(code=>names.of(code)).join(', '))+(worldwide?' → Worldwide':' only'));
   if(seeking) selected.push(seeking);
   if(!selected.length && ($('gender').value || (enabled.country && $('hide-country').checked))) selected.push('Preferences set');
   $('selected').textContent=selected.join(' · ');
@@ -197,6 +199,7 @@ function applyFilters(filters){
   }
   $('flag-hint').hidden=!filters.country;
   if(!filters.country){
+    $('country-picker').close();
     destinations.clear();
     showCountries();
     $('worldwide').checked=true;
