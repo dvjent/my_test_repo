@@ -272,10 +272,8 @@ body.in-call{--visible:100dvh}
 .searching #trending{margin-top:0}
 #trending h2{font-size:17px;letter-spacing:-.025em;margin:0 0 12px}
 #trend-list{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#trend-list button{display:flex;align-items:center;gap:5px;border:1px solid #dedde6;background:white;border-radius:30px;padding:8px 12px;font-size:14px;color:#282535;height:auto;min-height:40px}
-#trend-list button[aria-pressed=true]{background:#eeeaff;border-color:#6448e9;color:#5038b7}
-#trend-list button[aria-pressed=true]:before{content:"✓"}
-#trend-list button:disabled{cursor:default;transform:none}
+#trend-list button{display:flex;align-items:center;gap:5px;border:1px solid #dedde6;background:white;border-radius:30px;padding:8px 12px;font-size:14px;font-weight:inherit;color:inherit;height:auto;transform:none}
+#trend-list button:disabled{cursor:default;opacity:1}
 #trend-limit{margin-top:8px;display:block}
 #trend-list button:before{content:"🔥";font-size:13px}
 #trend-list small{font-size:13px;color:#625e72}

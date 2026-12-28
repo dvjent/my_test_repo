@@ -422,7 +422,7 @@ function syncTrends(){
   $('trending').hidden=!enabled.topics || (!searching && ($('topics').hidden || !buttons.length));
   for(const button of buttons){
     const selected=topics.has(button.dataset.key);
-    button.setAttribute('aria-pressed',String(selected));
+    button.title=selected?'Already in your topics':'Add to your topics';
     button.disabled=!selected && topics.size>=topicLimit;
   }
   $('trend-limit').hidden=topics.size<topicLimit;
@@ -437,9 +437,8 @@ function showTrends(items){
     chip.type='button';
     chip.dataset.key=key;
     chip.onclick=()=>{
-      if(topics.has(key)) topics.delete(key);
-      else if(topics.size<topicLimit) topics.add(key);
-      else return;
+      if(topics.has(key) || topics.size>=topicLimit) return;
+      topics.add(key);
       $('topic-error').textContent='';
       savePreferences();
       drawTopics();
