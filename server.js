@@ -41,8 +41,32 @@ const files = new Map([
 const online = new Set();
 const subscribers = new Set();
 let offerVersion=randomUUID();
+// Publish counts only for known labels. Never broadcast free-form user input.
+const publicTopics=new Map([
+  'Music','Late Night','Travel','Movies','Gaming','Games','Sports','Food','Cooking','Books',
+  'Art','Anime','Photography','Fitness','Football','Soccer','Basketball','Tennis','Cricket',
+  'Dancing','Dance','Singing','Guitar','Pop','Hip Hop','Rock','K-pop','Rap','Jazz','Concerts',
+  'Fashion','Pets','Dogs','Cats','Nature','Hiking','Camping','Cars','Coffee','Comedy','Memes',
+  'Technology','Tech','Programming','Science','Space','History','Culture','Languages','English',
+  'Spanish','French','Friends','Friendship','Chat','Dating','Relationships','Life','Deep Talk',
+  'Netflix','TV','Reading','Writing','Chess','Minecraft','Roblox','Fortnite','Valorant','Yoga'
+].map(label=>[topicKey(label),label]));
+function trendingTopics(){
+  if(!filters.topics) return [];
+  const counts=new Map();
+  for(const peer of online){
+    for(const topic of peer.topics){
+      const label=publicTopics.get(topic);
+      if(!label) continue;
+      if(!counts.has(label)) counts.set(label,new Set());
+      counts.get(label).add(peer.user);
+    }
+  }
+  return [...counts].map(([label,users])=>[label,users.size])
+    .sort(([a,n],[b,m])=>m-n || a.localeCompare(b)).slice(0,6);
+}
 function snapshot(){
-  return 'data: '+JSON.stringify({offerVersion,online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
+  return 'data: '+JSON.stringify({offerVersion,trending:trendingTopics(),online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
 }
 function broadcast(data=snapshot()){
   for(const res of subscribers){

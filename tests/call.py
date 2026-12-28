@@ -206,10 +206,15 @@ with sync_playwright() as pw:
             a.click('#layouts [data-layout='+layout+']')
             own=a.locator('#local').bounding_box()
             core=a.locator('#orb b').bounding_box()
+            label=a.locator('#search-label').bounding_box()
+            assert label['y']>core['y']+core['height']
             stage=a.locator('#stage').bounding_box()
             for pos,size,mode in [('x','width','split'),('y','height','stacked')]:
                 extent=(stage[size]-2)/2 if layout==mode else stage[size]
-                assert abs(stage[pos]+extent/2-core[pos]-core[size]/2)<1
+                if pos=='x':
+                    for item in [core,label]:
+                        assert abs(stage[pos]+extent/2-item[pos]-item[size]/2)<1
+                assert stage[pos]<=label[pos] and label[pos]+label[size]<=stage[pos]+extent+1
                 if mode==layout: assert own[pos]>=stage[pos]+extent
     counts(lobby,1,1)
     b=visit(url)

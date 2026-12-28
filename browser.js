@@ -415,6 +415,21 @@ function offersVisible(visible){
   observeOffers();
 }
 
+function showTrends(items){
+  const list=$('trend-list');
+  list.replaceChildren(...items.map(([label,count])=>{
+    const chip=document.createElement('span'),total=document.createElement('small');
+    total.textContent='('+count+')';
+    chip.append(label,total);
+    return chip;
+  }));
+  if(!items.length){
+    const empty=document.createElement('small');
+    empty.textContent='No trending topics yet.';
+    list.append(empty);
+  }
+  $('trending').hidden=!enabled.topics || $('search-label').hidden;
+}
 const presence=new EventSource('/presence');
 presence.onmessage=({data})=>{
   const snapshot=JSON.parse(data);
@@ -423,6 +438,7 @@ presence.onmessage=({data})=>{
   renderOffers();
   updateLanguages(translation);
   applyFilters(filters);
+  showTrends(snapshot.trending||[]);
   $('online').textContent=online;
   $('waiting').textContent=waiting;
   $('presence').classList.add('live');
@@ -650,6 +666,8 @@ async function begin(){
     }
   };
   function clearMatch(){
+    $('panel').classList.remove('searching');
+    $('search-label').hidden=$('trending').hidden=true;
     $('shared').textContent='';
     resetChat(false);
     const old=current;
@@ -677,16 +695,10 @@ async function begin(){
   function search(){
     offersVisible(false);
     clearMatch();
-    status('Searching for a partner',[$('selected').textContent,topics.size?'Shared topics first.':''].filter(Boolean).join(' '),'Searching…');
-    const dots=document.createElement('span');
-    dots.className='search-dots';
-    dots.setAttribute('aria-hidden','true');
-    for(let i=0;i<3;i++){
-      const dot=document.createElement('span');
-      dot.textContent='.';
-      dots.append(dot);
-    }
-    $('title').append(dots);
+    status('',[$('selected').textContent,topics.size?'Shared topics first.':''].filter(Boolean).join(' '),'Searching…');
+    $('panel').classList.add('searching');
+    $('search-label').hidden=false;
+    $('trending').hidden=!enabled.topics;
   }
   const onHide=()=>finish('You left the chat.',false);
   function finish(message,displayAds=true){

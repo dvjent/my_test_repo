@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         a.get_by_role('button',name='Remove '+key).click()
     a.click('#topic-entry button')
     expect(a.locator('#chips button')).to_have_count(3)
-    b=page(1100,['books'])
+    b=page(1100,['books','private custom topic'])
     c=page(375,['food','music','sports'])
     for count,p in enumerate([a,b,c],1):
         p.click('#stop')
@@ -30,6 +30,9 @@ with sync_playwright() as pw:
     for p in [a,c]:
         expect(p.locator('#shared')).to_have_text('In common · food · music',timeout=10000)
     expect(b.locator('#next')).to_be_disabled()
+    expect(b.locator('#trending')).to_be_visible()
+    expect(b.locator('#trend-list span')).to_have_text(['Food(2)','Music(2)','Books(1)','Cooking(1)','Sports(1)'])
+    expect(a.locator('#trending')).to_be_hidden()
     c.click('#next')
     expect(c.locator('#shared')).to_be_empty()
     expect(b.locator('#next')).to_be_enabled(timeout=12000)
