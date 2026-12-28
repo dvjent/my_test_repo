@@ -1,6 +1,7 @@
 """Run against a local server with Playwright and Chromium installed."""
 from playwright.sync_api import sync_playwright
 import os
+from inputs import devices
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
         args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
@@ -55,6 +56,38 @@ with sync_playwright() as pw:
         page.wait_for_function("""([online,queued])=>
           document.querySelector('#online').textContent===String(online) &&
           document.querySelector('#waiting').textContent===String(queued)""",arg=[online,queued])
+    for width,height in [(320,568),(1100,730)]:
+        setup=browser.new_page(viewport={'width':width,'height':height})
+        devices(setup)
+        setup.goto(url)
+        setup.select_option('#setup-video','video2')
+        setup.select_option('#setup-audio','audio2')
+        setup.check('#setup-mirror')
+        setup.click('#preview')
+        setup.wait_for_function("()=>document.querySelector('#preview-feed').readyState>=2")
+        assert setup.evaluate('''()=>{
+          window.previewStream=document.querySelector('#preview-feed').srcObject;
+          return previewStream.getAudioTracks().length===0 &&
+            previewStream.getVideoTracks()[0].getSettings().deviceId==='video2';
+        }''')
+        counts(setup,0,0)
+        setup.click('#preview')
+        assert setup.evaluate("previewStream.getVideoTracks()[0].readyState==='ended'")
+        setup.reload()
+        setup.wait_for_function("()=>document.querySelector('#setup-audio').value==='audio2'")
+        setup.click('#preview')
+        setup.wait_for_function("()=>document.querySelector('#preview-feed').readyState>=2")
+        setup.evaluate("window.previewStream=document.querySelector('#preview-feed').srcObject")
+        setup.click('#stop')
+        waiting(setup)
+        assert setup.is_hidden('#setup')
+        assert setup.evaluate('''previewStream.getVideoTracks()[0].readyState==='ended' &&
+          ['video','audio'].every(k=>inputTrack(k).getSettings().deviceId===k+'2')''')
+        setup.click('#stop')
+        setup.wait_for_selector('#setup')
+        counts(setup,0,0)
+        setup.close()
+    print('Local preview, device preferences, joining and Stop passed')
     lobby=browser.new_page()
     lobby.goto(url)
     counts(lobby,0,0)
@@ -65,6 +98,8 @@ with sync_playwright() as pw:
             lobby.click('#layouts [data-layout='+layout+']')
             assert lobby.evaluate("""document.querySelector('.hint').getBoundingClientRect().bottom <=
                                      document.querySelector('footer').getBoundingClientRect().top""")
+            assert lobby.eval_on_selector('#art','el=>el.getBoundingClientRect().height>=60')
+            assert lobby.eval_on_selector('#setup','el=>el.scrollWidth<=el.clientWidth')
             if height>=568:
                 assert lobby.evaluate('document.documentElement.scrollHeight<=innerHeight+1'),(width,height,layout)
     initial={}

@@ -9,11 +9,14 @@ function save(key,value){
   try{localStorage.setItem('hello.input.'+key,value);}catch{}
 }
 const size={width:{ideal:640},height:{ideal:480}};
-export function capture(){
+function videoConstraints(){
   const video={...size};
   if(preferences.video) video.deviceId={ideal:preferences.video};
   if(preferences.facing) video.facingMode={ideal:preferences.facing};
-  return media.getUserMedia({video,audio:preferences.audio?{deviceId:{ideal:preferences.audio}}:true});
+  return video;
+}
+export function capture(){
+  return media.getUserMedia({video:videoConstraints(),audio:preferences.audio?{deviceId:{ideal:preferences.audio}}:true});
 }
 
 export function deviceControls(stream,getCall,finish,notify){
@@ -155,4 +158,106 @@ export function deviceControls(stream,getCall,finish,notify){
     dialog.close();
     media.removeEventListener('devicechange',refresh);
   };
+}
+
+// The lobby owns a video-only stream. It never joins a match.
+export function deviceSetup(){
+  const panel=$('setup'),preview=$('preview'),feed=$('preview-feed'),mirror=$('setup-mirror');
+  let request=0,inventory=0;
+  function syncMirror(){
+    const facing=feed.srcObject?.getVideoTracks()[0]?.getSettings().facingMode || preferences.facing;
+    mirror.checked=preferences.mirror?preferences.mirror==='true':facing!=='environment';
+    feed.classList.toggle('mirror',mirror.checked);
+  }
+  function stop(){
+    request++;
+    preview.removeAttribute('aria-busy');
+    feed.srcObject?.getTracks().forEach(t=>t.stop());
+    feed.srcObject=null;
+    feed.hidden=true;
+    preview.classList.remove('active');
+    preview.setAttribute('aria-pressed','false');
+    preview.querySelector('span').textContent='Preview';
+    if(!panel.hidden) $('badge').textContent='Camera off';
+  }
+  async function refresh(){
+    if(panel.hidden || !media) return;
+    const version=++inventory;
+    let devices=[];
+    try{devices=await media.enumerateDevices();}catch{}
+    if(version!==inventory || panel.hidden) return;
+    for(const kind of ['video','audio']){
+      const input=$('setup-'+kind),name=kind==='video'?'camera':'mic';
+      const choices=devices.filter(d=>d.kind===kind+'input' && d.deviceId);
+      input.replaceChildren(new Option('Default '+name,''));
+      for(const [i,d] of choices.entries()){
+        input.add(new Option(d.label || (kind==='video'?'Camera ':'Microphone ')+(i+1),d.deviceId));
+      }
+      if(!choices.length) input.add(new Option('Allow '+name+' access…','permission'));
+      if(choices.some(d=>d.deviceId===preferences[kind])) input.value=preferences[kind];
+    }
+  }
+  async function open(kind){
+    if(!media){$('alert').textContent='Camera and microphone access requires HTTPS.';return;}
+    if(kind==='video'){
+      stop();
+      preview.setAttribute('aria-busy','true');
+      preview.querySelector('span').textContent='Cancel';
+    }
+    const current=request;
+    $('alert').textContent='';
+    try{
+      const stream=await media.getUserMedia(kind==='video'?{video:videoConstraints()}:{audio:true});
+      if(kind==='audio' || current!==request || panel.hidden || document.hidden){
+        stream.getTracks().forEach(t=>t.stop());
+        return;
+      }
+      feed.srcObject=stream;
+      stream.getVideoTracks()[0].onended=()=>{if(feed.srcObject===stream) stop()};
+      feed.hidden=false;
+      preview.classList.add('active');
+      preview.setAttribute('aria-pressed','true');
+      preview.querySelector('span').textContent='Stop preview';
+      $('badge').textContent='Preview only';
+      syncMirror();
+    }catch{
+      if(current===request) $('alert').textContent=kind==='video'?'Check camera access and try Preview again.':'Check microphone permissions and try again.';
+    }finally{
+      if(current===request){
+        if(kind==='video'){
+          preview.removeAttribute('aria-busy');
+          if(!feed.srcObject) stop();
+        }
+        refresh();
+      }
+    }
+  }
+  preview.onclick=()=>feed.srcObject || preview.hasAttribute('aria-busy')?stop():open('video');
+  mirror.onchange=()=>{save('mirror',String(mirror.checked));syncMirror()};
+  for(const kind of ['video','audio']){
+    const input=$('setup-'+kind);
+    input.onchange=()=>{
+      if(input.value==='permission') return open(kind);
+      save(kind,input.value);
+      if(kind==='video'){
+        save('facing','');
+        if(feed.srcObject || preview.hasAttribute('aria-busy')) open(kind);
+        else syncMirror();
+      }
+    };
+  }
+  function show(){
+    panel.hidden=false;
+    syncMirror();
+    refresh();
+  }
+  function hide(){
+    panel.hidden=true;
+    stop();
+  }
+  window.addEventListener('pagehide',stop);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) stop()});
+  media?.addEventListener('devicechange',refresh);
+  show();
+  return {show,hide};
 }

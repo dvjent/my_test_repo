@@ -126,6 +126,8 @@ The separate TURN host runs coturn.service under systemd. Check with systemctl s
 
 ### Camera and microphone
 
+Choose a camera and microphone on the start screen. If the browser hides device names, use the access option in the menu. Microphone access briefly opens and releases the mic to list inputs. Preview shows only local video and does not enter the queue. Stop preview, leaving the tab or starting a chat releases the preview stream.
+
 After Start, use the sliders beside the mute buttons to change camera or microphone during matching or a call. On mobile the flip button appears when multiple cameras are available. It requests the opposite facing direction, or cycles cameras when direction is unavailable. Mirroring affects only your preview. The browser saves selected device IDs, camera direction and mirror choice locally when storage is available. Device IDs can change if permissions are reset. Start requests preferred devices when available and otherwise uses browser defaults.
 
 The tests in tests/p2p.py use synthetic inputs to verify live sender replacement, muted switches, failed capture, reloading and Stop during a switch.

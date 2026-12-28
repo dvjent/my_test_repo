@@ -1,5 +1,5 @@
 import {multiPicker} from './country-picker.js';
-import {capture,deviceControls} from './devices.js';
+import {capture,deviceControls,deviceSetup} from './devices.js';
 import {topicKey,topicLimit,countries,genders,languages} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
@@ -328,6 +328,7 @@ function setStopped(stopped){
   toggle.querySelector('span').textContent=stopped?'Start':'Stop';
   toggle.disabled=false;
 }
+const lobbyDevices=deviceSetup();
 toggle.onclick=begin;
 async function begin(){
   if(!isSecureContext || !navigator.mediaDevices){
@@ -335,6 +336,7 @@ async function begin(){
     return;
   }
   if(!addTopic()) return;
+  lobbyDevices.hide();
   $('topics').hidden=true;
   toggle.disabled=true;
   $('alert').textContent='';
@@ -495,6 +497,7 @@ async function begin(){
     $('local').hidden=$('controls').hidden=true;
     status('Chat ended',message,'Camera off');
     $('topics').hidden=false;
+    lobbyDevices.show();
     setStopped(true);
     toggle.onclick=begin;
   }
@@ -674,6 +677,7 @@ async function begin(){
     await capabilities;
   }catch{
     if(!local){
+      lobbyDevices.show();
       $('topics').hidden=false;
       toggle.disabled=false;
       $('badge').textContent='Camera off';
