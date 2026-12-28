@@ -283,6 +283,8 @@ sockets.on('connection', (ws,req) => {
         peer.reading=readingLanguages().includes(d)?d:'';
         return {reading:peer.reading};
       case 'chat': {
+        const writing=d?.writing;
+        if(typeof d==='object') d=d?.text;
         requireState(typeof d==='string' && d.length<=500 && d.trim());
         const now=Date.now();
         if(now-chatWindow>=5000){chatWindow=now;chatCount=0;}
@@ -293,7 +295,7 @@ sockets.on('connection', (ws,req) => {
         partner.send({...message,target});
         send({...message,mine:true});
         // Never block chat, signaling or Next on a translation request.
-        if(target) translateIncoming(message.text,target,match.controller.signal).then(result=>{
+        if(target) translateIncoming(message.text,target,match.controller.signal,writing).then(result=>{
           if(result && partner.match===match && partner.reading===target && readingLanguages().includes(target)){
             partner.send({event:'translation',match:id,sequence:message.sequence,target,...result});
           }

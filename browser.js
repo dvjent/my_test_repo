@@ -209,7 +209,7 @@ function savePreferences(){
 }
 $('preferences').onchange=preferencesChanged;
 $('reset-filters').onclick=()=>{
-  reading.value='';
+  reading.value=writing.value='';
   try{localStorage.removeItem(preferenceKey);localStorage.removeItem('hello.reading')}catch{}
   $('preferences').querySelector('form').reset();
   topics.clear();
@@ -261,7 +261,7 @@ function applyFilters(filters){
     drawTopics();
   }
 }
-const reading=$('reading');
+const reading=$('reading'),writing=$('writing');
 let readingOptions='';
 function updateLanguages(codes=[]){
   const key=codes.join(',');
@@ -269,6 +269,9 @@ function updateLanguages(codes=[]){
   readingOptions=key;
   const previous=reading.value;
   reading.replaceChildren(new Option('Off',''),...codes.map(c=>new Option(languageName(c),c)));
+  const previousWriting=writing.value;
+  writing.replaceChildren(new Option('Auto',''),...codes.map(c=>new Option(languageName(c),c)));
+  if(codes.includes(previousWriting)) writing.value=previousWriting;
   $('translation-bar').hidden=!codes.length;
   let saved='';
   try{saved=localStorage.getItem('hello.reading')||''}catch{}
@@ -449,7 +452,7 @@ async function begin(){
     $('send').disabled=true;
     $('alert').textContent='';
     try{
-      const reply=await rpc('chat',text,call);
+      const reply=await rpc('chat',writing.value?{text,writing:writing.value}:text,call);
       if(call===current && reply?.limited){
         if(!input.value) input.value=text;
         $('alert').textContent='Slow down a little. Try sending again in a few seconds.';

@@ -43,9 +43,13 @@ header{min-height:84px;height:auto;padding:12px 0}
 @media(max-width:470px){form{margin-top:5vh;padding:18px}form h1{font-size:25px}}
 #translation label{display:flex;align-items:center;gap:7px;font-size:14px}
 #translation input{margin:0;min-height:20px;width:19px;accent-color:#6448e9}
-#translation #translation-rpm{width:78px;padding:8px;font-size:16px}
+#translation #translation-concurrency,#translation #translation-rpm{width:78px;padding:8px;font-size:16px}
 #translation-targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:12px;margin:16px 0}
 #translation small{line-height:1.45;margin-top:9px}
+#translation-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:14px 0 8px}
+#translation-stats div{background:#f6f5fa;padding:10px;border-radius:10px;font-size:12px;color:#57566b}
+#translation-stats strong{display:block;font-size:17px;margin-top:4px;color:#252339}
+#translation-health[data-warn=true]{color:#ac342a}
 #save-translation{color:white;background:#6448e9}
 </style>
 <main>
@@ -111,12 +115,15 @@ header{min-height:84px;height:auto;padding:12px 0}
   <nav><b>Text translation</b><button id="test-translation">Test LibreTranslate</button></nav>
   <small id="translation-health"></small>
   <nav><label><input id="translation-enabled" type="checkbox">Enable translation</label>
-  <label>Requests / minute <input id="translation-rpm" type="number" min="1" max="600" value="60"></label></nav>
+  <label>Requests / minute <input id="translation-rpm" type="number" min="1" max="600" value="60"></label>
+  <label>Simultaneous requests <input id="translation-concurrency" type="number" min="1" max="6" value="2"></label></nav>
   <small>Choose reading languages. This leaves all 120 matchmaking languages available.</small>
   <div id="translation-targets"></div>
   <button id="save-translation">Save translation settings</button>
   <small id="translation-result" role="status"></small>
-  <small id="translation-stats"></small>
+  <div id="translation-stats"></div>
+  <small id="translation-events"></small>
+  <small>Totals since restart · Updates every 15 seconds. While enabled, a sample translation runs every 5 minutes. Slow requests take at least 2 seconds.</small>
 </section>
 <h1>Partner reports</h1>
 <p>Bans disconnect the reported browser immediately and prevent matching until lifted. A different browser or cleared cookies can bypass a ban.</p>

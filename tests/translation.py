@@ -20,7 +20,7 @@ class Fixture(BaseHTTPRequestHandler):
         self.respond([dict(code=c,targets=codes) for c in codes])
     def do_POST(self):
         data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-        assert self.path=='/translate' and data['api_key']==key and data['source']=='auto'
+        assert self.path=='/translate' and data['api_key']==key and data['source'] in ('auto','es','en')
         text=data['q']
         requests.append((text,data['target']))
         if text=='fail': return self.send_error(503)
@@ -78,6 +78,7 @@ with tempfile.TemporaryDirectory() as directory,ThreadingHTTPServer(('127.0.0.1'
         admin.click('#test-translation')
         expect(admin.locator('#translation-health')).to_contain_text('Test passed')
         expect(a.locator('#translation-bar')).to_be_hidden()
+        admin.fill('#translation-concurrency','1')
         admin.check('#translation-enabled')
         save()
         expect(b.locator('#reading option')).to_have_count(11)
@@ -95,6 +96,12 @@ with tempfile.TemporaryDirectory() as directory,ThreadingHTTPServer(('127.0.0.1'
         assert not b.locator('.bubble img').count()
         send(b,'hola')
         expect(a.locator('.translated')).to_contain_text('en hola')
+        a.select_option('#writing','es')
+        count=len(requests)
+        send(a,'Un mensaje sin traducir')
+        expect(b.locator('.bubble').last).to_have_text('Un mensaje sin traducir')
+        assert len(requests)==count
+        a.select_option('#writing','')
         send(a,'fail')
         expect(b.locator('.translated').last).to_have_text('Translation unavailable')
         send(a,'late')
@@ -111,6 +118,8 @@ with tempfile.TemporaryDirectory() as directory,ThreadingHTTPServer(('127.0.0.1'
         proc=start()
         login()
         expect(admin.locator('#translation-enabled')).to_be_checked()
+        expect(admin.locator('#translation-concurrency')).to_have_value('1')
+        expect(admin.locator('#translation-stats')).to_contain_text('Cache hits')
         admin.uncheck('#translation-enabled')
         save()
         b.reload()

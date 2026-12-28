@@ -263,12 +263,34 @@ function displayTranslation(data,reset=true){
     !data.checkedAt?'Ready to test.':(data.healthy?'Test passed':'Test failed')+' · '+new Date(data.checkedAt).toLocaleString()+
     (data.available.length?' · Available: '+data.available.map(c=>names.of(c)).join(', '):'');
   $('translation-health').textContent=(data.enabled?'On':'Off')+' · '+health;
-  $('translation-stats').textContent='Since restart · '+data.requests+' requests · '+data.failed+' failed · '+data.limited+' limited · '+data.averageMs+' ms average';
+  const warn=data.stale || data.healthy===false || data.probeMs>=2000 ||
+    (data.healthy && data.targets.some(c=>!data.available.includes(c)));
+  $('translation-health').dataset.warn=!!warn;
+  if(data.checkedAt) $('translation-health').textContent+=' · '+data.probeMs+' ms'+
+    (data.stale?' · Check overdue':data.probeMs>=2000?' · Slow':'')+
+    (data.healthy && data.targets.some(c=>!data.available.includes(c))?' · Some selected languages unavailable':'');
+  const date=t=>t?new Date(t).toLocaleString():'None';
+  $('translation-events').textContent='Last failure · '+date(data.lastFailure)+' / Last slow request · '+date(data.lastSlow);
+  const metrics=[
+    ['In progress',data.active+' / '+data.concurrency],['Waiting',data.waiting+' / 12'],
+    ['Last 60 seconds',data.used+' / '+data.rpm],['Provider requests',data.requests],
+    ['Cache hits',data.hits],['Same language',data.bypassed],['Duplicates combined',data.merged],
+    ['Queued',data.queued],['Queue expired',data.expired],['Limited',data.limited],
+    ['Failed',data.failed],['Cancelled',data.cancelled],['Mean time',data.averageMs+' ms'],
+    ['P95 · last 100',data.p95===null?'—':data.p95+' ms']
+  ];
+  $('translation-stats').replaceChildren(...metrics.map(([label,value])=>{
+    const tile=document.createElement('div'),number=document.createElement('strong');
+    number.textContent=value;
+    tile.append(label,number);
+    return tile;
+  }));
   $('test-translation').disabled=!data.configured;
   $('translation-enabled').disabled=!data.configured;
   if(!reset) return;
   $('translation-enabled').checked=data.enabled;
   $('translation-rpm').value=data.rpm;
+  $('translation-concurrency').value=data.concurrency;
   $('translation-targets').replaceChildren(...data.core.map(code=>{
     const label=document.createElement('label'),input=document.createElement('input');
     input.type='checkbox';
@@ -282,13 +304,18 @@ async function updateTranslation(test){
   const status=$('translation-result');
   const targets=[...document.querySelectorAll('#translation-targets input:checked')].map(i=>i.value);
   const rpm=Number($('translation-rpm').value);
+  const concurrency=Number($('translation-concurrency').value);
+  if(!test && (!Number.isInteger(concurrency) || concurrency<1 || concurrency>6)){
+    status.textContent='Choose 1 to 6 simultaneous requests.';
+    return;
+  }
   if(!test && (!targets.length || !Number.isInteger(rpm) || rpm<1 || rpm>600)){
     status.textContent='Choose at least one language and a whole number from 1 to 600 requests per minute.';
     return;
   }
   $('save-translation').disabled=$('test-translation').disabled=true;
   status.textContent=test?'Testing with a sample sentence…':'Saving…';
-  const data=await request(test?'translation-test':'translation',{targets,rpm,enabled:$('translation-enabled').checked});
+  const data=await request(test?'translation-test':'translation',{targets,rpm,concurrency,enabled:$('translation-enabled').checked});
   $('save-translation').disabled=$('test-translation').disabled=false;
   if(!data){status.textContent='Refresh to check the current settings.';return}
   displayTranslation(data,!test);
@@ -297,3 +324,17 @@ async function updateTranslation(test){
 }
 $('test-translation').onclick=()=>updateTranslation(true);
 $('save-translation').onclick=()=>updateTranslation(false);
+
+setInterval(async()=>{
+  if(document.hidden || $('dashboard').hidden || $('save-translation').disabled) return;
+  try{
+    const res=await fetch('/admin/api/translation-status',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if(res.status===401) return signedIn(false);
+    if(!res.ok) throw Error();
+    const data=await res.json();
+    if(!$('save-translation').disabled && !$('dashboard').hidden) displayTranslation(data,false);
+  }catch{
+    $('translation-health').textContent='Live stats unavailable. Retrying in 15 seconds.';
+    $('translation-health').dataset.warn=true;
+  }
+},15000);

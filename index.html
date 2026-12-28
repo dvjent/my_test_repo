@@ -394,11 +394,11 @@ body.in-call{--visible:100dvh}
   body:not(.in-call) footer{padding:3px 0}
 }
 #translation-bar{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid #ecebf0;font-size:13px;flex:none}
-#reading{min-width:0;max-width:50%;font:16px Arial;border:none;border-radius:9px;color:#5036bb;background:#eeeaff;padding:6px}
-#translation-bar span{margin-left:auto;color:#666374;font-size:11px}
+#translation-bar label{min-width:0;flex:1;display:grid;gap:2px;font-size:12px}
+#reading,#writing{min-width:0;width:100%;font:16px Arial;border:none;border-radius:9px;color:#5036bb;background:#eeeaff;padding:6px}
 .bubble .translated{border-top:1px solid #d6d4e2;margin-top:6px;padding-top:6px;color:#5036bb}
 .translated small{display:block;font-size:12px;color:#625a76}
-@media(max-width:370px){#translation-bar{padding:4px 6px;font-size:12px}#translation-bar span{font-size:10px}}
+@media(max-width:370px){#translation-bar{padding:4px 6px;font-size:12px}}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -425,10 +425,11 @@ body.in-call{--visible:100dvh}
 </form>
 <div id="chat" hidden>
   <h2>Messages</h2>
-  <label id="translation-bar" hidden>Translate to
+  <div id="translation-bar" hidden><label>Read in
     <select id="reading" aria-label="Translate incoming messages to"><option value="">Off</option></select>
-    <span title="Your partner can translate your messages too.">LibreTranslate</span>
-  </label>
+    </label><label title="Your partner can translate your messages too.">Writing in
+    <select id="writing" aria-label="Language of my outgoing messages"><option value="">Auto</option></select>
+    </label></div>
   <div id="shared" role="status"></div>
   <div id="messages" role="log" aria-label="Messages" aria-live="polite" tabindex="0"></div>
   <div id="typing" role="status" aria-live="polite"></div>

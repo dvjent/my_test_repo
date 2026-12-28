@@ -160,6 +160,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     if(!turnConfigured()) return reply(409);
     return reply(200,{iceServers:iceServers()});
   }
+  if(path==='translation-status') return reply(200,translationStatus());
   if(path==='translation-test'){
     await testTranslation();
     return reply(200,translationStatus());
