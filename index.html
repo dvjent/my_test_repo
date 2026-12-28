@@ -276,8 +276,8 @@ body.in-call{--visible:100dvh}
 #preferences small{line-height:1.45;display:block}
 #preferences label{display:block;font-size:14px;font-weight:bold;margin-top:16px}
 #preferences select{display:block;width:100%;margin-top:6px;padding:10px;background:white;border:1px solid #cbc9dc;border-radius:12px;font:400 16px Arial;color:inherit}
-#preferences #fallback,#preferences #language-fallback{font-weight:400;line-height:1.5;margin-top:10px}
-#any-language,#worldwide{accent-color:#6448e9;vertical-align:middle;width:17px;height:17px;margin:0 6px 0 0}
+#preferences #privacy,#preferences #fallback,#preferences #language-fallback{font-weight:400;line-height:1.5;margin-top:10px}
+#hide-country,#any-language,#worldwide{accent-color:#6448e9;vertical-align:middle;width:17px;height:17px;margin:0 6px 0 0}
 #preferences .row{margin-top:20px}
 #preferences button{height:44px;background:#6448e9;flex:1}
 #preferences #reset-filters{color:#5036bb;background:#eeeaff}
@@ -311,6 +311,8 @@ body.in-call{--visible:100dvh}
   #actions #controls{gap:5px}
   #actions #controls button{width:42px;height:42px}
 }
+.home-country{font:bold 14px Arial;margin-top:16px}
+#country{display:block;font:400 16px Arial;margin-top:6px;color:#504c69}
 #language-chips{display:flex;flex-wrap:wrap;gap:6px}
 #preferences #language-chips button{flex:none;height:34px;margin:7px 0 2px;padding:0 11px;font-size:14px;color:#5032ba;background:#eeeaff}
 #preferences .row{position:sticky;bottom:0;background:white;padding:8px 0}
@@ -420,23 +422,24 @@ body.in-call{--visible:100dvh}
 <dialog id="preferences" aria-labelledby="pref-title">
   <form method="dialog" autocomplete="off">
     <h2 id="pref-title">Match preferences</h2>
-    <small>Choices reset when you reload. Gender is self-reported and used only for matching.</small>
-    <div id="language-fields" hidden>
-      <label>Conversation languages<select id="language" aria-describedby="language-help"></select></label>
-      <div id="language-chips"></div>
-      <small id="language-help">Choose up to three. Only a shared language is shown to your partner.</small>
-      <label id="language-fallback" hidden><input type="checkbox" id="any-language" checked>Allow any language after 5 seconds</label>
-    </div>
+    <small>Choices reset on reload.</small>
     <div id="country-fields">
-      <label>My country<select id="country"><option value="auto">Automatic (IP)</option><option value="">Prefer not to say</option></select></label>
-      <small>Automatic shows your approximate country flag to matches. Choose another country for matching only, or “Prefer not to say” to hide both. VPNs can affect detection.</small>
+      <div class="home-country">My country <span id="country">Automatic (IP)</span></div>
+      <label id="privacy"><input id="hide-country" type="checkbox">Hide my country and flag</label>
+      <small>Detected by IP. A VPN can change the result.</small>
       <label>Partner’s country<select id="destination"><option value="">Worldwide</option></select></label>
       <label id="fallback" hidden><input type="checkbox" id="worldwide" checked>Search worldwide after 5 seconds</label>
+    </div>
+    <div id="language-fields" hidden>
+      <label>Conversation languages<select id="language" aria-describedby="language-help"></select></label>
+      <div id="language-chips" aria-live="polite"></div>
+      <small id="language-help">Choose up to three. Only a shared language is shown to your partner.</small>
+      <label id="language-fallback" hidden><input type="checkbox" id="any-language" checked>Allow any language after 5 seconds</label>
     </div>
     <div id="gender-fields">
       <label>My gender<select id="gender"><option value="">Prefer not to say</option></select></label>
       <label>Match me with<select id="seeking"><option value="">Everyone</option></select></label>
-      <small>Both people’s gender preferences must match, even when searching worldwide.</small>
+      <small>Gender is self-reported. Both preferences must match.</small>
     </div>
     <div class="row"><button type="button" id="reset-filters">Reset</button><button>Done</button></div>
   </form>

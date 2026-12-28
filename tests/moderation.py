@@ -61,12 +61,11 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.click('text=Mark reviewed')
         admin.wait_for_selector('#empty')
         a.set_viewport_size({'width':320,'height':568})
-        for page,country,gender in [(a,'CA','Woman'),(b,'US','Man')]:
+        for page,gender in [(a,'Woman'),(b,'Man')]:
             page.goto(url)
             page.click('#open-filters')
             page.select_option('#language','es' if page==a else 'de')
             page.uncheck('#any-language')
-            page.select_option('#country',country)
             page.select_option('#gender',gender)
             if page==a:
                 page.select_option('#destination','GB')

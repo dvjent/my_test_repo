@@ -216,10 +216,9 @@ sockets.on('connection', (ws,req) => {
       requireState(!joined);
       const data=Array.isArray(d)?{topics:d}:d??{};
       const topics=data.topics??[];
-      // Only automatic mode shares a server-derived flag. A manual country
-      // remains a matching preference and can never supply the badge.
+      // Only accept consent to detection, never a caller-supplied country code.
       peer.flag=filters.country && data.country==='auto'?detectCountry(req):'';
-      Object.assign(peer,preferences({...data,country:peer.flag || data.country},filters));
+      Object.assign(peer,preferences({...data,country:peer.flag},filters));
       requireState(Array.isArray(topics) && topics.length<=topicLimit);
       peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))]:[];
       joined=true;

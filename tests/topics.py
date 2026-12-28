@@ -39,9 +39,14 @@ with sync_playwright() as pw:
     print('Topics, limits, shared-only disclosure, Next, fallback and Stop passed')
     for p in [a,b,c]: p.close()
     a,b=page(375,[]),page(1100,[])
-    for p,home,destination,gender,seeking in [(a,'CA','GB','Man','Woman'),(b,'US','CA','Woman','Man')]:
+    for p,destination,gender,seeking in [(a,'GB','Man','Woman'),(b,'BD','Woman','Man')]:
         p.click('#open-filters')
-        for key,value in zip(['country','destination','gender','seeking'],[home,destination,gender,seeking]):
+        p.select_option('#language','af')
+        p.select_option('#destination','BD')
+        expect(p.locator('#language-chips button')).to_have_text(['Bangla ×'])
+        p.select_option('#destination','')
+        expect(p.locator('#language-chips button')).to_have_count(0)
+        for key,value in zip(['destination','gender','seeking'],[destination,gender,seeking]):
             p.select_option('#'+key,value)
         p.click('#preferences .row button:last-child')
     a.click('#stop')

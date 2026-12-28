@@ -82,17 +82,15 @@ fetch('/secret-status').then(r=>r.json()).then(s=>{
   if(s.valid===true) $('secret').textContent='secret retrieved';
 }).catch(()=>{});
 
-const fields=['country','destination','gender','seeking'];
+const fields=['destination','gender','seeking'];
 const names=new Intl.DisplayNames(['en'],{type:'region'});
 const regions=countries.map(code=>[code,names.of(code)]).sort((a,b)=>a[1].localeCompare(b[1]));
-for(const id of ['country','destination']){
-  for(const [code,name] of regions) $(id).add(new Option(name,code));
-}
+for(const [code,name] of regions) $('destination').add(new Option(name,code));
 for(const id of ['gender','seeking']){
   for(const gender of genders) $(id).add(new Option(gender,gender));
 }
 const languageNames=new Intl.DisplayNames(['en'],{type:'language'});
-const languageName=code=>languageNames.of(code);
+const languageName=code=>code==='bn'?'Bangla':languageNames.of(code);
 const picked=new Set();
 const picker=$('language');
 for(const code of [...languages].sort((a,b)=>languageName(a).localeCompare(languageName(b),'en'))){
@@ -125,18 +123,32 @@ picker.onchange=()=>{
   if(languages.includes(picker.value) && picked.size<languageLimit) picked.add(picker.value);
   showLanguages();
 };
+const languageHelp=$('language-help').textContent;
+$('destination').onchange=()=>{
+  if(!enabled.language) return;
+  const region=$('destination').value;
+  // Unicode likely subtags provide a starting point, never a claim about a caller.
+  const likely=region?new Intl.Locale('und-'+region).maximize().language:'';
+  const code=likely==='nb'?'no':likely;
+  picked.clear();
+  if(languages.includes(code)) picked.add(code);
+  showLanguages();
+};
 function choices(){
   return {...Object.fromEntries(fields.map(id=>[id,$(id).value])),worldwide:$('worldwide').checked,
-    languages:[...picked],anyLanguage:$('any-language').checked};
+    country:$('hide-country').checked?'':'auto',languages:[...picked],anyLanguage:$('any-language').checked};
 }
 function summarize(){
   const {destination,worldwide,seeking} = choices();
   $('fallback').hidden=!destination;
+  $('language-help').textContent=destination
+    ? 'Changing country replaces your languages. You can edit the suggestion or add more, up to three.'
+    : languageHelp;
   const selected=[];
   if(picked.size) selected.push([...picked].map(languageName).join(', ')+($('any-language').checked?' → Any language':' only'));
   if(destination) selected.push(names.of(destination)+(worldwide?' → Worldwide':' only'));
   if(seeking) selected.push(seeking);
-  if(!selected.length && ($('gender').value || (enabled.country && $('country').selectedIndex>0))) selected.push('Preferences set');
+  if(!selected.length && ($('gender').value || (enabled.country && $('hide-country').checked))) selected.push('Preferences set');
   $('selected').textContent=selected.join(' · ');
 }
 $('open-filters').onclick=()=>$('preferences').showModal();
@@ -157,7 +169,7 @@ function applyFilters(filters){
     const group=$(key+'-fields');
     group.hidden=!filters[key];
     if(group.hidden) for(const select of group.querySelectorAll('select')){
-      if(select.id!=='country' || select.value!=='auto') select.value='';
+      select.value='';
     }
   }
   $('language-fields').hidden=!filters.language;
@@ -169,10 +181,10 @@ function applyFilters(filters){
   $('flag-hint').hidden=!filters.country;
   if(!filters.country){
     $('worldwide').checked=true;
-    $('country').options[0].text='Automatic (IP)';
+    $('country').textContent='Automatic (IP)';
   }else{
     fetch('/country').then(r=>r.json()).then(({country})=>{
-      if(enabled.country && countries.includes(country)) $('country').options[0].text='Automatic · '+names.of(country);
+      if(enabled.country) $('country').textContent=countries.includes(country)?'Automatic · '+names.of(country):'Automatic · Unknown';
     }).catch(()=>{});
   }
   summarize();
