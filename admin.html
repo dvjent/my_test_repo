@@ -58,6 +58,8 @@ header{min-height:84px;height:auto;padding:12px 0}
 #geo small{line-height:1.45}
 #geo-result{display:block;font-weight:600;overflow-wrap:anywhere}
 #partners{border-radius:18px;padding:18px;background:white;border:1px solid #dedee6;margin-bottom:24px}
+#partners nav+small+nav{margin-top:16px}
+#offer-period{color:#5032ba}
 #offer-editor{max-width:none;margin:12px 0 0;padding:14px;background:#fafafd}
 #offer-editor label{display:block;margin-bottom:12px}
 #offer-editor input{background:white;border:1px solid #d4d2e0;max-width:100%}
@@ -113,7 +115,17 @@ header{min-height:84px;height:auto;padding:12px 0}
 <section id="partners">
   <nav><b>Affiliate buttons</b><button id="new-offer">Add button</button></nav>
   <small>Published buttons appear while searching and after chat ends. Links open in a new tab.</small>
-  <small>Lifetime totals · Updated every 15 seconds. Each button counts once per search or ended chat when at least half is visible or someone clicks it. Click-through rate (CTR) is clicks divided by impressions.</small>
+  <nav><label for="offer-range">Date range</label>
+    <select id="offer-range">
+      <option value="today">Today</option>
+      <option value="yesterday">Yesterday</option>
+      <option value="7">Last 7 days</option>
+      <option value="30">Last 30 days</option>
+      <option value="all" selected>All time</option>
+    </select>
+  </nav>
+  <small id="offer-period"></small>
+  <small>Updated every 15 seconds. Each button counts once per search or ended chat when at least half is visible or someone clicks it. Click-through rate (CTR) is clicks divided by impressions.</small>
   <small id="offer-sync" role="status"></small>
   <div id="offer-rows"></div>
   <form id="offer-editor" hidden>

@@ -258,7 +258,7 @@ export function deviceSetup(){
   let request=0,inventory=0;
   const micTest=microphoneTest(refresh);
   const dialog=$('setup-dialog'),mini=$('mini-preview'),miniFeed=$('mini-feed');
-  let dialogOnly=false;
+  let dialogOnly=false,paused=false,resumePreview=true;
   function syncMini(){
     const stream=dialog.open?feed.srcObject:null;
     if(miniFeed.srcObject!==stream) miniFeed.srcObject=stream;
@@ -267,16 +267,24 @@ export function deviceSetup(){
     mini.setAttribute('aria-pressed',String(Boolean(stream)));
     mini.querySelector('span').textContent=stream?'Stop':preview.hasAttribute('aria-busy')?'Cancel':'Preview';
   }
-  mini.onclick=()=>{
-    if(feed.srcObject || preview.hasAttribute('aria-busy')) stop();
-    else{dialogOnly=true;open('video')}
-  };
+  function togglePreview(inside){
+    paused=Boolean(feed.srcObject || preview.hasAttribute('aria-busy'));
+    if(paused) stop();
+    else{dialogOnly=inside;open('video')}
+  }
+  function defaultPreview(inside){
+    if(paused || panel.hidden || document.hidden || !media || feed.srcObject || preview.hasAttribute('aria-busy')) return;
+    dialogOnly=inside;
+    open('video');
+  }
+  mini.onclick=()=>togglePreview(true);
   $('setup-gear').onclick=()=>{
     $('alert').textContent='';
     $('setup-status').textContent='';
     refresh();
     dialogOnly=false;
     dialog.showModal();
+    defaultPreview(true);
     syncMini();
   };
   $('setup-done').onclick=()=>dialog.close();
@@ -349,6 +357,7 @@ export function deviceSetup(){
       $('badge').textContent='Preview only';
       syncMirror();
     }catch(error){
+      if(current===request && kind==='video') paused=true;
       if(current===request) setupMessage().textContent=kind==='audio'?'Check microphone permissions and try again.'
         :error.name==='NotAllowedError'?'Allow camera access and try Preview again.'
         :'Could not open that camera. Choose another camera or Default camera, then retry Preview.';
@@ -362,7 +371,7 @@ export function deviceSetup(){
       }
     }
   }
-  preview.onclick=()=>feed.srcObject || preview.hasAttribute('aria-busy')?stop():open('video');
+  preview.onclick=()=>togglePreview(false);
   mirror.onchange=()=>{save('mirror',String(mirror.checked));syncMirror()};
   for(const kind of ['video','audio']){
     const input=$('setup-'+kind);
@@ -395,11 +404,24 @@ export function deviceSetup(){
   function hide(){
     dialog.close();
     panel.hidden=true;
+    resumePreview=false;
     release();
   }
   window.addEventListener('pagehide',release);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) release()});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      resumePreview=!panel.hidden && Boolean(feed.srcObject || preview.hasAttribute('aria-busy'));
+      release();
+    }else if(resumePreview){
+      resumePreview=false;
+      defaultPreview(dialog.open && dialogOnly);
+    }
+  });
   media?.addEventListener('devicechange',refresh);
   show();
+  if(!document.hidden){
+    resumePreview=false;
+    defaultPreview(false);
+  }
   return {show,hide};
 }

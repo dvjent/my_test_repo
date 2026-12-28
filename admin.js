@@ -484,21 +484,50 @@ function showOfferTotals(node,{impressions,clicks}){
     return cell;
   }));
 }
-setInterval(async()=>{
-  if(document.hidden || $('dashboard').hidden || !$('offer-rows').querySelector('.offer-totals')) return;
+let totalsRequest=0;
+function offerPeriod(){
+  const range=$('offer-range').value;
+  if(range==='all'){
+    $('offer-period').textContent='Includes totals from before dated tracking began.';
+    return {};
+  }
+  const now=new Date();
+  const midnight=offset=>new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset);
+  const yesterday=range==='yesterday';
+  const days=Number(range)||1;
+  const start=midnight(yesterday?-1:1-days),end=midnight(yesterday?0:1);
+  const format=new Intl.DateTimeFormat(undefined,{dateStyle:'medium'});
+  $('offer-period').textContent=format.formatRange(start,new Date(end-1))+
+    ' · '+format.resolvedOptions().timeZone;
+  return {start:start.getTime()/60000,end:end.getTime()/60000};
+}
+async function refreshOfferTotals(clear=false){
+  const seq=++totalsRequest,period=offerPeriod();
+  const cells=$('offer-rows').querySelectorAll('.offer-totals');
+  if(clear) for(const node of cells) node.textContent='Loading…';
+  $('offer-sync').textContent='';
+  if(!cells.length || $('dashboard').hidden) return;
   try{
-    const res=await fetch('/admin/api/affiliate-stats',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const res=await fetch('/admin/api/affiliate-stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(period)});
     if(res.status===401) return signedIn(false);
     if(!res.ok) throw Error();
     const rows=await res.json();
-    if($('dashboard').hidden) return;
+    if(seq!==totalsRequest || $('dashboard').hidden) return;
     for(const row of rows){
       const node=$('offer-totals-'+row.id);
       if(node) showOfferTotals(node,row);
     }
-    $('offer-sync').textContent='';
-  }catch{$('offer-sync').textContent='Counts unavailable. Retrying in 15 seconds.'}
-},15000);
+  }catch{
+    if(seq!==totalsRequest) return;
+    if(clear) for(const node of cells) node.textContent='—';
+    $('offer-sync').textContent='Counts unavailable. Retrying in 15 seconds.';
+  }
+}
+$('offer-range').onchange=()=>refreshOfferTotals(true);
+setInterval(()=>{if(!document.hidden && !$('dashboard').hidden) refreshOfferTotals()},15000);
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && !$('dashboard').hidden) refreshOfferTotals();
+});
 function displayOffers(rows){
   if(!rows || $('dashboard').hidden) return;
   const list=$('offer-rows');
@@ -527,10 +556,15 @@ function displayOffers(rows){
     const totals=document.createElement('div');
     totals.className='offer-totals';
     totals.id='offer-totals-'+row.id;
-    showOfferTotals(totals,row);
+    if($('offer-range').value==='all') showOfferTotals(totals,row);
     line.append(label,edit,remove,totals);
     list.append(line);
   }
+  if($('offer-range').value==='all'){
+    totalsRequest++;
+    offerPeriod();
+    $('offer-sync').textContent='';
+  }else refreshOfferTotals(true);
 }
 editor.onsubmit=async event=>{
   event.preventDefault();

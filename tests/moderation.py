@@ -107,6 +107,12 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.wait_for_function("async()=> (await request('affiliate-stats'))[0].impressions===2",polling=300,timeout=6000)
         admin.click('#refresh')
         expect(admin.locator('.offer-totals')).to_contain_text('50.00%')
+        for period in ['yesterday','today','7','30','all','today']:
+            admin.select_option('#offer-range',period)
+            values=['0','0','—'] if period=='yesterday' else ['2','1','50.00%']
+            expect(admin.locator('.offer-totals strong')).to_have_text(values)
+        assert admin.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        print('All five affiliate date ranges passed',flush=True)
         admin.click('#offer-rows button:text("Edit")')
         admin.fill('#offer-label','Learn a language')
         admin.click('#save-offer')

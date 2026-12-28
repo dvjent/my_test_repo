@@ -40,6 +40,35 @@ for(const name of ['impressions','clicks']){
     db.exec(`ALTER TABLE affiliates ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
   }
 }
+// Keep the existing lifetime counters. Minute buckets allow local calendar
+// boundaries (including daylight-saving changes) without storing individual events.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS affiliate_minutes(
+    button INTEGER NOT NULL, minute INTEGER NOT NULL,
+    impressions INTEGER NOT NULL, clicks INTEGER NOT NULL,
+    PRIMARY KEY(button,minute)
+  ) WITHOUT ROWID;
+  CREATE TRIGGER IF NOT EXISTS affiliate_count AFTER UPDATE OF impressions,clicks ON affiliates
+  BEGIN
+    INSERT INTO affiliate_minutes VALUES(
+      NEW.id,unixepoch()/60,NEW.impressions-OLD.impressions,NEW.clicks-OLD.clicks
+    ) ON CONFLICT(button,minute) DO UPDATE SET
+      impressions=impressions+excluded.impressions,clicks=clicks+excluded.clicks;
+  END;
+  CREATE TRIGGER IF NOT EXISTS affiliate_cleanup AFTER DELETE ON affiliates
+  BEGIN
+    DELETE FROM affiliate_minutes WHERE button=OLD.id;
+  END;
+`);
+const pruneMinutes=db.prepare('DELETE FROM affiliate_minutes WHERE minute < unixepoch()/60-32*1440');
+pruneMinutes.run();
+setInterval(()=>pruneMinutes.run(),86400000).unref();
+const affiliateWindow=db.prepare(`
+  SELECT a.id,coalesce(sum(m.impressions),0) impressions,coalesce(sum(m.clicks),0) clicks
+  FROM affiliates a LEFT JOIN affiliate_minutes m
+    ON a.id=m.button AND m.minute>=? AND m.minute<?
+  GROUP BY a.id ORDER BY a.id
+`);
 const affiliateTotals=db.prepare('SELECT id,impressions,clicks FROM affiliates');
 const countEvent=db.prepare(`UPDATE affiliates SET impressions=impressions+?,clicks=clicks+?
   WHERE enabled AND id=? AND revision=?`);
@@ -246,7 +275,13 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     cookie('',0);
     return reply(200);
   }
-  if(path==='affiliate-stats') return reply(200,affiliateTotals.all());
+  if(path==='affiliate-stats'){
+    const {start,end}=data;
+    if(start===undefined && end===undefined) return reply(200,affiliateTotals.all());
+    if(!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+       start>=end || end-start>31*1440) return reply(400);
+    return reply(200,affiliateWindow.all(start,end));
+  }
   if(path==='affiliates') return reply(200,buttons(true));
   if(path==='affiliate'){
     if(!saveButton(data)) return reply(422);
