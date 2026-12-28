@@ -30,6 +30,43 @@ db.exec(`
   INSERT OR IGNORE INTO settings VALUES('media','mediasoup');
   CREATE TABLE IF NOT EXISTS bans(subject TEXT PRIMARY KEY, created TEXT NOT NULL);
 `);
+db.exec(`CREATE TABLE IF NOT EXISTS affiliates(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, url TEXT NOT NULL,
+  image BLOB, enabled INTEGER NOT NULL, revision TEXT NOT NULL
+)`);
+const listOffers=db.prepare(`SELECT id,label,url,enabled,revision,image IS NOT NULL AS pictured, CASE WHEN NOT enabled THEN image END AS draft
+  FROM affiliates WHERE enabled OR ? ORDER BY id`);
+const picture=db.prepare('SELECT image FROM affiliates WHERE id=? AND revision=? AND enabled');
+export function affiliateImage(id,revision){
+  return picture.get(id,revision)?.image;
+}
+function buttons(all=false){
+  return listOffers.all(Number(all)).map(({id,label,url,enabled,revision,pictured,draft})=>({
+    id,label,url,enabled:Boolean(enabled),image:draft?'data:image/png;base64,'+Buffer.from(draft).toString('base64'):pictured?'/affiliate-image/'+id+'/'+revision:''
+  }));
+}
+export let published=buttons();
+function saveButton({id,label,url,image,enabled,remove}){
+  if(!Number.isSafeInteger(id) || id<0) return false;
+  if(remove===true) return db.prepare('DELETE FROM affiliates WHERE id=?').run(id).changes===1;
+  if(typeof label!=='string' || !label.trim() || label.length>80 ||
+     typeof enabled!=='boolean' || typeof url!=='string' || url.length>2048) return false;
+  let dest;
+  try{dest=new URL(url)}catch{return false}
+  if(dest.protocol!=='https:' || dest.username || dest.password) return false;
+  let png=null;
+  if(image){
+    if(typeof image!=='string' || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) return false;
+    png=Buffer.from(image.slice(22),'base64');
+    if(png.length<33 || png.length>90000 || png.toString('hex',0,16)!=='89504e470d0a1a0a0000000d49484452' ||
+       png.readUInt32BE(16)!==128 || png.readUInt32BE(20)!==128) return false;
+  }
+  const values=[label.trim(),dest.href,Number(enabled),randomBytes(12).toString('hex')];
+  if(!id) db.prepare('INSERT INTO affiliates(label,url,enabled,revision,image) VALUES(?,?,?,?,?)').run(...values,png);
+  else return db.prepare(`UPDATE affiliates SET label=?,url=?,enabled=?,revision=?,
+    image=CASE WHEN ? THEN image ELSE ? END WHERE id=?`).run(...values,Number(image===undefined),png,id).changes===1;
+  return true;
+}
 initTranslation(db);
 export const connections=analytics(db);
 export const applyTranslationRelease=()=>activateSix(db);
@@ -113,7 +150,7 @@ const list=db.prepare(`SELECT r.id,r.time,r.reason,r.blocked,r.reviewed,
   FROM reports r LEFT JOIN bans b ON r.subject=b.subject
   WHERE (?='all' OR (?='open' AND reviewed=0) OR (?='banned' AND b.subject IS NOT NULL))
   ORDER BY r.id DESC LIMIT 26 OFFSET ?`);
-export async function admin(req,res,path,disconnect,filtersChanged,translationChanged){
+export async function admin(req,res,path,disconnect,filtersChanged,translationChanged,offersChanged){
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Content-Type','application/json');
   const reply=(code,data={})=>res.writeHead(code).end(JSON.stringify(data));
@@ -127,9 +164,10 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(!['login','forgot','reset'].includes(path) && !validSession(token)) return reply(401);
   let body='',data;
   try{
+    req.setEncoding("utf8");
     for await(const chunk of req){
       body+=chunk;
-      if(body.length>2048) return reply(413);
+      if(body.length>(path==='affiliate'?128000:2048)) return reply(413);
     }
     data=JSON.parse(body);
     if(!data || typeof data!=='object') return reply(400);
@@ -179,6 +217,13 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     sessions.delete(token);
     cookie('',0);
     return reply(200);
+  }
+  if(path==='affiliates') return reply(200,buttons(true));
+  if(path==='affiliate'){
+    if(!saveButton(data)) return reply(422);
+    published=buttons();
+    offersChanged();
+    return reply(200,buttons(true));
   }
   if(path==='turn-test'){
     if(!turnConfigured()) return reply(409);

@@ -57,6 +57,18 @@ header{min-height:84px;height:auto;padding:12px 0}
 #geo button{margin:0;width:auto}
 #geo small{line-height:1.45}
 #geo-result{display:block;font-weight:600;overflow-wrap:anywhere}
+#partners{border-radius:18px;padding:18px;background:white;border:1px solid #dedee6;margin-bottom:24px}
+#offer-editor{max-width:none;margin:12px 0 0;padding:14px;background:#fafafd}
+#offer-editor label{display:block;margin-bottom:12px}
+#offer-editor input{background:white;border:1px solid #d4d2e0;max-width:100%}
+#offer-editor button{width:auto;margin:0;background:#eeebfb;color:#5032ba}
+#offer-editor #save-offer,#new-offer{background:#6448e9;color:white}
+#offer-live{width:19px;min-height:19px;margin:14px 6px 0 0;accent-color:#6448e9;vertical-align:bottom}
+#offer-rows>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #ecebf2;margin-top:12px;padding-top:12px}
+#offer-rows span{flex:1 1 145px;min-width:0;overflow-wrap:anywhere}
+#partners img{width:42px;height:42px;border-radius:10px;background:white}
+#offer-preview{display:flex;align-items:center;gap:10px;background:#f2efff;color:#432daa;border:1px solid #e0d9ff;border-radius:14px;max-width:100%;width:fit-content;font-weight:bold;padding:10px 14px;margin:12px 0;overflow-wrap:anywhere}
+#offer-preview::after{content:'';margin-left:auto;flex:0 0 14px;height:14px;background:currentColor;clip-path:polygon(15% 0,100% 0,100% 85%,86% 85%,86% 24%,10% 100%,0 90%,76% 14%,15% 14%)}
 </style>
 <main>
 <header><b><span>Hello</span> / Moderation</b><div id="account" class="actions" hidden><button id="change">Change password</button><button id="logout">Sign out</button></div></header>
@@ -93,6 +105,23 @@ header{min-height:84px;height:auto;padding:12px 0}
   </nav>
   <small id="mode-status" role="status"></small>
   <small>Changes apply to new matches. Direct connections may reveal partners’ public IP addresses. Mediasoup keeps them private from each other.</small>
+</section>
+<section id="partners">
+  <nav><b>Affiliate buttons</b><button id="new-offer">Add button</button></nav>
+  <small>Published buttons appear while searching and after chat ends. Links open in a new tab.</small>
+  <div id="offer-rows"></div>
+  <form id="offer-editor" hidden>
+    <label>Button text<input id="offer-label" maxlength="80" required></label>
+    <label>Destination link<input id="offer-url" type="url" placeholder="https://" maxlength="2048" required></label>
+    <label>Image (optional)<input id="offer-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <small>PNG, JPEG or WebP up to 5 MB. Square images work best.</small>
+    <div id="offer-preview"><img id="offer-icon" alt="" hidden><span id="offer-name"></span></div>
+    <button type="button" id="clear-icon" hidden>Remove image</button>
+    <label><input id="offer-live" type="checkbox"> Published</label>
+    <div class="actions"><button type="submit" id="save-offer">Save button</button>
+      <button type="button" id="cancel-offer">Cancel</button></div>
+  </form>
+  <small id="offer-status" role="status"></small>
 </section>
 <section id="analytics">
   <nav><b>Connection analytics</b><small id="connection-time"></small></nav>

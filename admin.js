@@ -6,6 +6,8 @@ function signedIn(ok){
   $('dashboard').hidden=$('account').hidden=!ok;
   $('recovery').hidden=$('update').hidden=true;
   if(!ok){
+    closeEditor();
+    $('offer-rows').replaceChildren();
     version++;
     $('geo-ip').value=$('geo-result').textContent=$('geo-current').textContent='';
     $('rows').replaceChildren();
@@ -23,6 +25,7 @@ async function request(action,data={}){
       if(action==='login') $('status').textContent='Incorrect email or password.';
       return;
     }
+    if(action==='affiliate') return;
     $('status').textContent=({
       400:'Choose a different password with 12–128 characters.',
       410:'This link is invalid or expired. Request a new link.',
@@ -204,6 +207,7 @@ async function load(){
   if(!result || seq!==version) return;
   displayConnections(result.connections);
   signedIn(true);
+  request('affiliates').then(displayOffers);
   $('mail-status').textContent=result.recoveryConfigured?'Password recovery · SMTP configured':'Password recovery · SMTP setup required';
   displayFilters(result.filters);
   showGeo(result.geo);
@@ -405,3 +409,116 @@ setInterval(async()=>{
     $('connection-time').textContent='Refresh failed. Retrying in 15 seconds.';
   }
 },15000);
+
+const editor=$('offer-editor'),fileInput=$('offer-file');
+let editingId=0,iconData,iconJob=0;
+function closeEditor(){
+  iconJob++;
+  editor.hidden=true;
+  editor.reset();
+  editingId=0;
+  iconData=undefined;
+  $('offer-icon').removeAttribute('src');
+  $('offer-status').textContent='';
+  $('save-offer').disabled=false;
+}
+function previewIcon(src){
+  $('offer-icon').hidden=$('clear-icon').hidden=!src;
+  if(src) $('offer-icon').src=src;
+  else $('offer-icon').removeAttribute('src');
+}
+function editOffer(row={}){
+  closeEditor();
+  editingId=row.id||0;
+  $('offer-label').value=row.label||'';
+  $('offer-url').value=row.url||'';
+  $('offer-live').checked=row.enabled??true;
+  $('offer-label').oninput();
+  previewIcon(row.image);
+  editor.hidden=false;
+  $('offer-label').focus();
+}
+$('offer-label').oninput=()=>$('offer-name').textContent=$('offer-label').value||'Button preview';
+$('new-offer').onclick=()=>editOffer();
+$('cancel-offer').onclick=closeEditor;
+$('clear-icon').onclick=()=>{
+  iconJob++;
+  fileInput.value='';
+  iconData=null;
+  previewIcon(null);
+  $('save-offer').disabled=false;
+  $('offer-status').textContent='';
+};
+fileInput.onchange=async()=>{
+  const file=fileInput.files[0];
+  if(!file) return;
+  const job=++iconJob;
+  $('save-offer').disabled=true;
+  $('offer-status').textContent='';
+  try{
+    if(file.size>5*1024**2 || !['image/png','image/jpeg','image/webp'].includes(file.type)) throw Error();
+    const bitmap=await createImageBitmap(file);
+    try{
+      if(job!==iconJob) return;
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=128;
+      const factor=128/Math.max(bitmap.width,bitmap.height);
+      const w=bitmap.width*factor,h=bitmap.height*factor;
+      canvas.getContext('2d').drawImage(bitmap,(128-w)/2,(128-h)/2,w,h);
+      iconData=canvas.toDataURL('image/png');
+      previewIcon(iconData);
+    }finally{bitmap.close()}
+  }catch{
+    if(job===iconJob){
+      fileInput.value='';
+      $('offer-status').textContent='Choose a valid PNG, JPEG or WebP up to 5 MB.';
+    }
+  }finally{if(job===iconJob) $('save-offer').disabled=false}
+};
+function displayOffers(rows){
+  if(!rows || $('dashboard').hidden) return;
+  const list=$('offer-rows');
+  list.replaceChildren();
+  if(!rows.length) list.append(element('small','No affiliate buttons yet.'));
+  for(const row of rows){
+    const line=document.createElement('div'),label=element('span',row.label);
+    if(row.image){
+      const icon=new Image();
+      icon.alt='';
+      icon.src=row.image;
+      line.append(icon);
+    }
+    label.append(element('small',(row.enabled?'Published':'Hidden')+' · '+new URL(row.url).hostname));
+    const edit=element('button','Edit'),remove=element('button','Delete');
+    edit.onclick=()=>editOffer(row);
+    remove.className='danger';
+    remove.onclick=async()=>{
+      if(!confirm('Delete “'+row.label+'”?')) return;
+      const next=await request('affiliate',{id:row.id,remove:true});
+      if(next){
+        if(editingId===row.id) closeEditor();
+        displayOffers(next);
+      }
+    };
+    line.append(label,edit,remove);
+    list.append(line);
+  }
+}
+editor.onsubmit=async event=>{
+  event.preventDefault();
+  const label=$('offer-label').value.trim(),url=$('offer-url').value.trim();
+  try{
+    const target=new URL(url);
+    if(!label || target.protocol!=='https:' || target.username || target.password) throw Error();
+  }catch{
+    $('offer-status').textContent='Enter button text and an HTTPS link without login details.';
+    return;
+  }
+  $('save-offer').disabled=true;
+  const rows=await request('affiliate',{id:editingId,label,url,image:iconData,enabled:$('offer-live').checked});
+  $('save-offer').disabled=false;
+  if(!rows){$('offer-status').textContent='Could not save. Check the fields and try again.';return}
+  closeEditor();
+  displayOffers(rows);
+  $('offer-status').textContent='Button saved.';
+};

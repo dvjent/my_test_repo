@@ -405,8 +405,25 @@ footer a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offs
 footer #route:empty{display:none}
 footer #route{margin-right:auto;border-left:1px solid #d8d7df;padding-left:10px}
 @media(max-width:520px){footer #route{display:none}}
+header strong.row{min-width:0;flex:1;justify-content:flex-start}
+header strong svg,#presence{flex:none}
+#greeting{position:relative;display:block;overflow:hidden;min-width:0;width:185px;max-width:calc(50vw - 290px);height:1.55em;padding:0;background:none;color:inherit;border-radius:4px;transform:none;letter-spacing:inherit;text-align:left}
+#greeting span{position:absolute;left:0;top:50%;white-space:nowrap;transform:translateY(-50%);line-height:1.45}
+#greeting span:not(:lang(en)){letter-spacing:normal}
+@media(max-width:1100px){#greeting{max-width:calc(50vw - 162px)}}
+@media(max-width:800px){#greeting{max-width:165px}}
+#offers{margin:20px 0 14px;border-top:1px solid #e5e4ed;padding-top:14px}
+#offers small{display:block;font-size:13px;line-height:1.45;margin-bottom:10px}
+#offer-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,214px),1fr));gap:10px}
+#offer-list a{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 14px;min-height:60px;background:#f2efff;color:#432daa;border:1px solid #e0d9ff;border-radius:14px;text-decoration:none;font-size:15px;font-weight:bold;line-height:1.35;overflow-wrap:anywhere}
+#offer-list a:hover,#offer-list a:focus-visible{background:#e6e0ff;border-color:#927bff}
+
+#offer-list img{flex:none;width:42px;height:42px;border-radius:10px;background:white}
+@media(max-width:800px){#offers{margin-top:12px;padding-top:10px}}
+#offer-list a::after{content:'';margin-left:auto;flex:0 0 14px;height:14px;background:currentColor;clip-path:polygon(15% 0,100% 0,100% 85%,86% 85%,86% 24%,10% 100%,0 90%,76% 14%,15% 14%)}
+@media(max-width:800px){body:not(.in-call):has(#offers:not([hidden])) #video-panel{min-height:328px}}
 </style>
-<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
+<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
   <span><b id="waiting">–</b> waiting</span>
 </div></header>
@@ -414,6 +431,10 @@ footer #route{margin-right:auto;border-left:1px solid #d8d7df;padding-left:10px}
 <section id="panel">
 <h1 id="title"></h1>
 <p id="intro">Meet someone new on video and text chat.</p>
+<aside id="offers" hidden aria-label="Affiliate links">
+  <small>Sponsored · We may earn a commission through these links.</small>
+  <div id="offer-list"></div>
+</aside>
 <form id="topics" autocomplete="off">
   <div class="row"><label for="topic">Topics <small>(optional)</small></label><small id="topic-count"></small>
     <button type="button" id="open-filters" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Filters</button>

@@ -4,7 +4,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,detectCountry} from './country.js';
 import {countries,topicKey,topicLimit,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -40,8 +40,9 @@ const files = new Map([
 // Lobby viewers can watch aggregate counts without taking a chat slot.
 const online = new Set();
 const subscribers = new Set();
+let offerVersion=randomUUID();
 function snapshot(){
-  return 'data: '+JSON.stringify({online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
+  return 'data: '+JSON.stringify({offerVersion,online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
 }
 function broadcast(data=snapshot()){
   for(const res of subscribers){
@@ -64,8 +65,20 @@ const server = createServer((req,res) => {
     },refreshFilters,()=>{
       for(const peer of online) if(!readingLanguages().includes(peer.reading)) peer.reading='';
       broadcast();
-    }).catch(()=>res.writeHead(500).end());
+    },()=>{offerVersion=randomUUID();broadcast()}).catch(()=>res.writeHead(500).end());
     return;
+  }
+  if(req.method==='GET' && req.url==='/affiliates'){
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+    return res.end(JSON.stringify(published));
+  }
+  const image=req.url.match(/^\/affiliate-image\/(\d+)\/([a-f0-9]{24})$/);
+  if(req.method==='GET' && image){
+    const png=affiliateImage(image[1],image[2]);
+    if(!png) return res.writeHead(404).end();
+    res.writeHead(200,{'Content-Type':'image/png','X-Content-Type-Options':'nosniff',
+      'Content-Security-Policy':"default-src 'none'; sandbox",'Cache-Control':'private, max-age=3600'});
+    return res.end(png);
   }
   if(req.method==='GET' && req.url==='/country'){
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Country-Database':countryBuild()});

@@ -160,3 +160,11 @@ With an authorized test target, set LIBRETRANSLATE_URL and run node tests/transl
 The admin dashboard shows cumulative per-match results and refreshes every 15 seconds. The server saves totals in SQLite when a match ends. Active matches are included in live counts and can be lost on restart. Both peers must report playback. A reported relay on either side takes precedence over direct samples. Missing route data stays unclassified. Setup failures and later drops require a browser failure report, so lost signaling can leave failures uncounted. Early exits are excluded from the direct success denominator.
 
 Browsers sample outbound RTP payload bytes at five-second intervals. The estimate counts direct P2P intervals as avoided single-relay egress. It excludes intervals spanning a route change from savings. It cannot measure packet overhead, multiple relay hops, unreported traffic or billing. Browser telemetry is approximate and untrusted. Run node tests/connections.mjs for local metrics tests.
+
+## Affiliate buttons and greetings
+
+Open **Admin → Affiliate buttons → Add button**. Enter a label and HTTPS destination. Optionally upload a PNG, JPEG or WebP up to 5 MB. The admin browser fits the image inside a 128 × 128 PNG before saving it in SQLite. Clear **Published** to keep a draft. Edit a button to replace or remove its image, change its destination or hide it. Deleting a button removes it from the database.
+
+Published buttons appear in creation order during search and after Stop. The initial lobby and active chats have no sponsored area. Changes reach open pages through the presence stream. Images come from this server. Links open in a separate tab with sponsored, noopener and noreferrer attributes.
+
+Click the greeting next to the camera logo to pause or resume the language rotation. Reduced-motion users start with a static greeting.

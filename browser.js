@@ -291,9 +291,94 @@ function updateLanguages(codes=[]){
   reading.value=codes.includes(saved)?saved:'';
   if(previous!==reading.value) reading.onchange?.();
 }
+function animateGreeting(){
+  const words=[
+    ['en','Hello'],['es','Hola'],['fr','Bonjour'],['hi','नमस्ते'],['zh','你好'],['pt','Olá'],
+    ['ar','مرحبًا'],['it','Ciao'],['ja','こんにちは'],['de','Hallo'],['bn','হ্যালো'],
+    ['ko','안녕하세요'],['tr','Merhaba'],['he','שלום'],['ru','Привет'],['sw','Jambo'],
+    ['el','Γεια σου'],['id','Halo'],['vi','Xin chào'],['th','สวัสดี'],['pl','Cześć'],['uk','Привіт']
+  ];
+  const button=$('greeting'), reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let index=0,paused=reduced.matches,timer;
+  function fit(){
+    for(const span of button.children){
+      span.style.fontSize='';
+      if(button.clientWidth && span.offsetWidth>button.clientWidth)
+        span.style.fontSize=(button.clientWidth-1)/span.offsetWidth+'em';
+    }
+  }
+  function change(){
+    index=(index+1)%words.length;
+    const old=button.firstElementChild,word=document.createElement('span');
+    word.lang=words[index][0];
+    word.dir='auto';
+    word.textContent=words[index][1];
+    button.append(word);
+    fit();
+    const frames=[{opacity:1,filter:'blur(0)',transform:'translateY(-50%) scale(1)'},
+      {opacity:0,filter:'blur(7px)',transform:'translateY(-50%) scale(.85,1.18)'}];
+    const timing={duration:650,easing:'ease-in-out',fill:'forwards'};
+    old.animate(frames,timing).onfinish=()=>old.remove();
+    word.animate(frames,{...timing,direction:'reverse',fill:'none'});
+  }
+  function schedule(){
+    clearInterval(timer);
+    button.title=paused?'Play greetings':'Pause greetings';
+    button.setAttribute('aria-label','Hello · '+button.title);
+    if(!paused && !document.hidden) timer=setInterval(change,3400);
+  }
+  button.onclick=()=>{paused=!paused;schedule()};
+  reduced.onchange=()=>{paused=reduced.matches;schedule()};
+  document.addEventListener('visibilitychange',schedule);
+  new ResizeObserver(fit).observe(button);
+  schedule();
+}
+animateGreeting();
+
+let showOffers=false,offerVersion,loadedVersion,loadingVersion;
+async function renderOffers(){
+  const section=$('offers'),list=$('offer-list');
+  section.hidden=!showOffers || loadedVersion!==offerVersion || !list.childElementCount;
+  if(!showOffers || !offerVersion || loadedVersion===offerVersion || loadingVersion===offerVersion) return;
+  const version=loadingVersion=offerVersion;
+  try{
+    const res=await fetch('/affiliates');
+    if(!res.ok) throw Error();
+    const offers=await res.json();
+    if(version!==offerVersion) return;
+    list.replaceChildren(...offers.map(({label,url,image})=>{
+      const a=document.createElement('a');
+      a.href=url;
+      a.target='_blank';
+      a.rel='sponsored noopener noreferrer';
+      if(image){
+        const img=new Image();
+        img.alt='';
+        img.src=image;
+        img.onerror=()=>img.remove();
+        a.append(img);
+      }
+      const name=document.createElement('span');
+      name.textContent=label;
+      a.append(name);
+      return a;
+    }));
+    loadedVersion=version;
+    section.hidden=!showOffers || !offers.length;
+  }catch{if(version===offerVersion) section.hidden=true}
+  finally{if(loadingVersion===version) loadingVersion=null}
+}
+function offersVisible(value){
+  showOffers=value;
+  renderOffers();
+}
+
 const presence=new EventSource('/presence');
 presence.onmessage=({data})=>{
-  const {online,waiting,filters,translation}=JSON.parse(data);
+  const snapshot=JSON.parse(data);
+  const {online,waiting,filters,translation}=snapshot;
+  offerVersion=snapshot.offerVersion;
+  renderOffers();
   updateLanguages(translation);
   applyFilters(filters);
   $('online').textContent=online;
@@ -368,6 +453,7 @@ async function begin(){
     return;
   }
   if(!addTopic()) return;
+  offersVisible(false);
   lobbyDevices.hide();
   $('topics').hidden=true;
   toggle.disabled=true;
@@ -541,6 +627,7 @@ async function begin(){
     $('stage').classList.remove('paired');
   }
   function search(){
+    offersVisible(true);
     clearMatch();
     status('Finding someone…',[$('selected').textContent,topics.size?'Shared topics first.':'','Stop to edit your preferences.'].filter(Boolean).join(' '),'Searching…');
   }
@@ -559,6 +646,7 @@ async function begin(){
     releaseDevices?.();
     local?.getTracks().forEach(t=>t.stop());
     $('local').hidden=$('controls').hidden=true;
+    offersVisible(true);
     status('Chat ended',message,'Camera off');
     $('topics').hidden=false;
     lobbyDevices.show();
@@ -717,6 +805,7 @@ async function begin(){
       const m=JSON.parse(data);
       if(m.event==='waiting') search();
       else if(m.event==='matched'){
+        offersVisible(false);
         clearMatch();
         status('Connecting…','We found a partner. Setting up video…','Connecting…');
         $('safety').hidden=false;
