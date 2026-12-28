@@ -313,9 +313,9 @@ body.in-call{--visible:100dvh}
 }
 .home-country{font:bold 14px Arial;margin-top:16px}
 #country{display:block;font:400 16px Arial;margin-top:6px;color:#504c69}
-#language-chips{display:flex;flex-wrap:wrap;gap:6px}
-#preferences #language-chips button{flex:none;height:34px;margin:7px 0 2px;padding:0 11px;font-size:14px;color:#5032ba;background:#eeeaff}
-#preferences .row{position:sticky;bottom:0;background:white;padding:8px 0}
+.preference-chips{display:flex;flex-wrap:wrap;gap:6px}
+#preferences .preference-chips button{flex:none;max-width:100%;white-space:normal;min-height:34px;height:auto;margin:7px 0 2px;padding:0 11px;font-size:14px;color:#5032ba;background:#eeeaff}
+#preferences .row{position:sticky;bottom:0;background:white;padding:8px 0;box-shadow:0 22px white}
 #preferences{scroll-padding-bottom:65px}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
@@ -427,13 +427,15 @@ body.in-call{--visible:100dvh}
       <div class="home-country">My country <span id="country">Automatic (IP)</span></div>
       <label id="privacy"><input id="hide-country" type="checkbox">Hide my country and flag</label>
       <small>Detected by IP. A VPN can change the result.</small>
-      <label>Partner’s country<select id="destination"><option value="">Worldwide</option></select></label>
+      <label>Partner countries<select id="destination"><option value="">Worldwide</option></select></label>
+      <div class="preference-chips" id="country-chips" aria-live="polite"></div>
+      <small id="country-help">Choose one or more countries.</small>
       <label id="fallback" hidden><input type="checkbox" id="worldwide" checked>Search worldwide after 5 seconds</label>
     </div>
     <div id="language-fields" hidden>
       <label>Conversation languages<select id="language" aria-describedby="language-help"></select></label>
-      <div id="language-chips" aria-live="polite"></div>
-      <small id="language-help">Choose up to three. Only a shared language is shown to your partner.</small>
+      <div class="preference-chips" id="language-chips" aria-live="polite"></div>
+      <small id="language-help">Remove a language with × or add another. Only a shared language is shown to your partner.</small>
       <label id="language-fallback" hidden><input type="checkbox" id="any-language" checked>Allow any language after 5 seconds</label>
     </div>
     <div id="gender-fields">

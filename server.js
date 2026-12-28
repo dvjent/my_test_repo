@@ -109,7 +109,7 @@ function enqueue(peer) {
   peer.flexible=false;
   if(tryMatch(peer)) return;
   peer.send({event:'waiting'});
-  if(peer.topics.length || (peer.destination && peer.worldwide) || (peer.languages.length && peer.anyLanguage)){
+  if(peer.topics.length || (peer.destinations.length && peer.worldwide) || (peer.languages.length && peer.anyLanguage)){
     peer.fallback=setTimeout(()=>{
       if(!waiting.has(peer)) return;
       peer.flexible=true;
@@ -137,8 +137,8 @@ function tryMatch(peer){
        !peer.flexible && !p.flexible) continue;
     const score=shared.length+(topicLimit+1)*(
       (language?3:0)+
-      Number(!!peer.destination && peer.destination===p.country)+
-      Number(!!p.destination && p.destination===peer.country));
+      Number(peer.destinations.includes(p.country))+
+      Number(p.destinations.includes(peer.country)));
     if(score<best) continue;
     if(score>best){
       choices.length=0;

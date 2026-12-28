@@ -1,5 +1,5 @@
 import {capture,deviceControls} from './devices.js';
-import {topicKey,topicLimit,countries,genders,languages,languageLimit} from './topics.js';
+import {topicKey,topicLimit,countries,genders,languages} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
 const next=$('next');
@@ -82,7 +82,7 @@ fetch('/secret-status').then(r=>r.json()).then(s=>{
   if(s.valid===true) $('secret').textContent='secret retrieved';
 }).catch(()=>{});
 
-const fields=['destination','gender','seeking'];
+const fields=['gender','seeking'];
 const names=new Intl.DisplayNames(['en'],{type:'region'});
 const regions=countries.map(code=>[code,names.of(code)]).sort((a,b)=>a[1].localeCompare(b[1]));
 for(const [code,name] of regions) $('destination').add(new Option(name,code));
@@ -97,56 +97,71 @@ for(const code of [...languages].sort((a,b)=>languageName(a).localeCompare(langu
   picker.add(new Option(languageName(code),code));
 }
 picker.add(new Option('Any language','',true,true),0);
-function showLanguages(){
-  const full=picked.size>=languageLimit;
-  picker.options[0].text=full?'Three languages selected':picked.size?'Add another language':'Any language';
-  picker.value='';
-  picker.disabled=full;
-  for(const option of picker.options) option.disabled=picked.has(option.value);
-  $('language-chips').replaceChildren();
-  for(const code of picked){
+const destinations=new Set();
+function drawPicker(select,container,values,limit,name,labels,update){
+  const full=values.size>=limit;
+  select.options[0].text=labels[full?2:values.size?1:0];
+  select.value='';
+  select.disabled=full;
+  for(const option of select.options) option.disabled=values.has(option.value);
+  container.replaceChildren();
+  for(const code of values){
     const chip=document.createElement('button');
     chip.type='button';
-    chip.textContent=languageName(code)+' ×';
-    chip.setAttribute('aria-label','Remove '+languageName(code));
+    chip.textContent=name(code)+' ×';
+    chip.setAttribute('aria-label','Remove '+name(code));
     chip.onclick=()=>{
-      picked.delete(code);
-      showLanguages();
+      values.delete(code);
+      update();
       summarize();
-      picker.focus();
+      select.focus();
     };
-    $('language-chips').append(chip);
+    container.append(chip);
   }
+}
+function showLanguages(){
+  drawPicker(picker,$('language-chips'),picked,languages.length,languageName,
+    ['Any language','Add another language','All languages selected'],showLanguages);
   $('language-fallback').hidden=!picked.size;
 }
 picker.onchange=()=>{
-  if(languages.includes(picker.value) && picked.size<languageLimit) picked.add(picker.value);
+  if(languages.includes(picker.value)) picked.add(picker.value);
   showLanguages();
 };
-const languageHelp=$('language-help').textContent;
-$('destination').onchange=()=>{
+function showCountries(){
+  drawPicker($('destination'),$('country-chips'),destinations,countries.length,code=>names.of(code),
+    ['Worldwide','Add another country','All countries selected'],countriesChanged);
+  $('fallback').hidden=!destinations.size;
+}
+function countriesChanged(){
+  showCountries();
   if(!enabled.language) return;
-  const region=$('destination').value;
-  // Unicode likely subtags provide a starting point, never a claim about a caller.
-  const likely=region?new Intl.Locale('und-'+region).maximize().language:'';
-  const code=likely==='nb'?'no':likely;
   picked.clear();
-  if(languages.includes(code)) picked.add(code);
+  for(const region of destinations){
+    // Regional defaults are editable suggestions, not claims about callers.
+    const likely=new Intl.Locale('und-'+region).maximize().language;
+    const code=likely==='nb'?'no':likely;
+    if(languages.includes(code)) picked.add(code);
+  }
   showLanguages();
+}
+$('destination').onchange=()=>{
+  const region=$('destination').value;
+  if(countries.includes(region)) destinations.add(region);
+  countriesChanged();
 };
 function choices(){
   return {...Object.fromEntries(fields.map(id=>[id,$(id).value])),worldwide:$('worldwide').checked,
-    country:$('hide-country').checked?'':'auto',languages:[...picked],anyLanguage:$('any-language').checked};
+    destinations:[...destinations],country:$('hide-country').checked?'':'auto',languages:[...picked],anyLanguage:$('any-language').checked};
 }
 function summarize(){
-  const {destination,worldwide,seeking} = choices();
-  $('fallback').hidden=!destination;
-  $('language-help').textContent=destination
-    ? 'Changing country replaces your languages. You can edit the suggestion or add more, up to three.'
-    : languageHelp;
+  const {worldwide,seeking} = choices();
+  $('country-help').textContent=enabled.language
+    ? 'Choose one or more countries, then edit the suggested languages below. Changing countries resets the suggestions.'
+    : 'Choose one or more countries.';
   const selected=[];
   if(picked.size) selected.push([...picked].map(languageName).join(', ')+($('any-language').checked?' → Any language':' only'));
-  if(destination) selected.push(names.of(destination)+(worldwide?' → Worldwide':' only'));
+  if(destinations.size) selected.push([...destinations].map(code=>names.of(code)).join(', ')+(worldwide?' → Worldwide':' only'));
   if(seeking) selected.push(seeking);
   if(!selected.length && ($('gender').value || (enabled.country && $('hide-country').checked))) selected.push('Preferences set');
   $('selected').textContent=selected.join(' · ');
@@ -155,6 +170,8 @@ $('open-filters').onclick=()=>$('preferences').showModal();
 $('preferences').onchange=summarize;
 $('reset-filters').onclick=()=>{
   $('preferences').querySelector('form').reset();
+  destinations.clear();
+  showCountries();
   picked.clear();
   showLanguages();
   summarize();
@@ -180,6 +197,8 @@ function applyFilters(filters){
   }
   $('flag-hint').hidden=!filters.country;
   if(!filters.country){
+    destinations.clear();
+    showCountries();
     $('worldwide').checked=true;
     $('country').textContent='Automatic (IP)';
   }else{

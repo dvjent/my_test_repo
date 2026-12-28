@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(a.locator('#waiting')).to_have_text('2')
         admin.uncheck('#allow-country')
         admin.click('#save-filters')
-        expect(a.locator('#destination')).to_have_value('')
+        expect(a.locator('#country-chips button')).to_have_count(0)
         expect(a.locator('#seeking')).to_have_value('Woman')
         expect(a.locator('#waiting')).to_have_text('2')
         admin.uncheck('#allow-gender')

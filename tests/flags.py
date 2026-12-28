@@ -9,6 +9,12 @@ with sync_playwright() as pw:
     def join(ip,width,height):
         page=browser.new_page(viewport={'width':width,'height':height},extra_http_headers={'X-Real-IP':ip})
         page.goto(url)
+        page.click('#open-filters')
+        for code in ['IN','CN','IL','CO']:
+            page.select_option('#destination',code)
+        page.select_option('#destination','GB' if width==1440 else 'US')
+        page.uncheck('#worldwide')
+        page.click('#preferences .row button:last-child')
         page.click('#stop')
         return page
     a=join('2001:4860:4860::8888',1440,900)
@@ -27,6 +33,10 @@ with sync_playwright() as pw:
     a.click('#open-filters')
     expect(a.locator('#country')).to_have_text('Automatic · United States')
     expect(a.locator('select#country')).to_have_count(0)
+    a.click('#reset-filters')
+    b.click('#open-filters')
+    b.click('#reset-filters')
+    b.click('#preferences .row button:last-child')
     a.check('#hide-country')
     a.click('#preferences .row button:last-child')
     a.click('#stop')
