@@ -338,7 +338,6 @@ animateGreeting();
 let showOffers=false,offerVersion,loadedVersion,loadingVersion;
 // Keep visibility accounting independent of presence updates and re-renders.
 const seenOffers=new Map();
-let offerScreen='';
 function trackButton(link,clicked=false){
   if(!showOffers || $('offers').hidden || !link.isConnected || (!clicked && document.hidden)) return;
   const {id,revision}=link.dataset;
@@ -397,10 +396,9 @@ async function renderOffers(){
   }catch{if(version===offerVersion) section.hidden=true}
   finally{if(loadingVersion===version) loadingVersion=null}
 }
-function offersVisible(screen){
-  if(offerScreen!==screen) seenOffers.clear();
-  offerScreen=screen;
-  showOffers=Boolean(screen);
+function offersVisible(visible){
+  if(showOffers!==visible) seenOffers.clear();
+  showOffers=visible;
   renderOffers();
   observeOffers();
 }
@@ -659,7 +657,7 @@ async function begin(){
     $('stage').classList.remove('paired');
   }
   function search(){
-    offersVisible('search');
+    offersVisible(false);
     clearMatch();
     status('Finding someone…',[$('selected').textContent,topics.size?'Shared topics first.':'','Stop to edit your preferences.'].filter(Boolean).join(' '),'Searching…');
   }
@@ -678,7 +676,7 @@ async function begin(){
     releaseDevices?.();
     local?.getTracks().forEach(t=>t.stop());
     $('local').hidden=$('controls').hidden=true;
-    offersVisible('ended');
+    offersVisible(true);
     status('Chat ended',message,'Camera off');
     $('topics').hidden=false;
     lobbyDevices.show();

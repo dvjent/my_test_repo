@@ -85,7 +85,14 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         visitor.goto(url)
         expect(visitor.locator('#offers')).to_be_hidden()
         expect(visitor.locator('#greeting')).to_have_attribute('title','Play greetings')
+        def search_without_ads(count):
+            visitor.click('#stop')
+            expect(visitor.locator('#title')).to_have_text('Finding someone…')
+            expect(visitor.locator('#offers')).to_be_hidden()
+            assert admin.evaluate("async()=> (await request('affiliate-stats'))[0].impressions")==count
+        search_without_ads(0)
         visitor.click('#stop')
+        expect(visitor.locator('#title')).to_have_text('Chat ended')
         expect(visitor.locator('#partner-heading small')).to_have_text('Sponsored Ads')
         expect(visitor.locator('#partner-heading small')).to_be_visible()
         expect(visitor.locator('#offer-list a')).to_have_text('Explore languages')
@@ -103,6 +110,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.wait_for_function("async()=> (await request('affiliate-stats'))[0].clicks===1",polling=300,timeout=6000)
         assert admin.evaluate("async()=> (await request('affiliate-stats'))[0].impressions")==1
         assert 'clicks' not in visitor.request.get(url+'/affiliates').json()[0]
+        search_without_ads(1)
         visitor.click('#stop')
         expect(visitor.locator('#title')).to_have_text('Chat ended')
         expect(visitor.locator('#offers')).to_be_visible()
