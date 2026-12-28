@@ -179,6 +179,14 @@ function restorePreferences(){
     for(const [values,allowed,target] of [[saved.destinations,countries,destinations],[saved.languages,languages,picked]]){
       if(Array.isArray(values)) for(const code of values) if(allowed.includes(code)) target.add(code);
     }
+    for(const field of fields) $(field).value=genders.includes(saved[field])?saved[field]:'';
+    if(Array.isArray(saved.topics)){
+      for(const value of saved.topics){
+        const key=topicKey(value);
+        if(key) topics.add(key);
+        if(topics.size===topicLimit) break;
+      }
+    }
     $('hide-country').checked=saved.hideCountry===true;
     $('worldwide').checked=saved.worldwide!==false;
     $('any-language').checked=saved.anyLanguage!==false;
@@ -188,18 +196,24 @@ function restorePreferences(){
 }
 function preferencesChanged(){
   summarize();
-  const {destinations,languages,worldwide,anyLanguage}=choices();
+  savePreferences();
+}
+function savePreferences(){
+  const {destinations,languages,worldwide,anyLanguage,gender,seeking}=choices();
   try{
     localStorage.setItem(preferenceKey,JSON.stringify({
+      gender,seeking,topics:[...topics],
       destinations,languages,worldwide,anyLanguage,hideCountry:$('hide-country').checked
     }));
   }catch{}
 }
-restorePreferences();
 $('preferences').onchange=preferencesChanged;
 $('reset-filters').onclick=()=>{
   try{localStorage.removeItem(preferenceKey)}catch{}
   $('preferences').querySelector('form').reset();
+  topics.clear();
+  topicInput.value=$('topic-error').textContent='';
+  drawTopics();
   destinations.clear();
   showCountries();
   picked.clear();
@@ -274,6 +288,7 @@ function drawTopics(){
     chip.setAttribute('aria-label','Remove '+key);
     chip.onclick=()=>{
       topics.delete(key);
+      savePreferences();
       $('topic-error').textContent='';
       drawTopics();
       topicInput.focus();
@@ -294,6 +309,7 @@ function addTopic(){
     return false;
   }
   topics.add(key);
+  savePreferences();
   topicInput.value='';
   drawTopics();
   return true;
@@ -304,6 +320,7 @@ $('topics').onsubmit=e=>{
   topicInput.focus();
 };
 topicInput.oninput=()=>$('topic-error').textContent='';
+restorePreferences();
 drawTopics();
 const toggle=$('stop');
 function setStopped(stopped){

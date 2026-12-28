@@ -79,7 +79,7 @@ Run `python3 tests/moderation.py` after npm run build with Chromium and Playwrig
 
 ## Match preferences
 
-Open Filters beside Topics before starting or after Stop. My country is detected by IP and cannot be set manually. Hide my country and flag omits it from matching and the Connected badge. Gender is optional and self-reported. Both callers must meet each other’s gender preferences. Selecting one or more partner countries limits matching to any of them for five seconds each time you enter the queue. Uncheck worldwide fallback to keep that limit until you stop. Country and language selections, both fallback settings and the flag privacy choice are stored in this browser. Reset clears them. Gender is session-only. A match can still imply a selected attribute.
+Open Filters beside Topics before starting or after Stop. My country is detected by IP and cannot be set manually. Hide my country and flag omits it from matching and the Connected badge. Gender is optional and self-reported. Both callers must meet each other’s gender preferences. Selecting one or more partner countries limits matching to any of them for five seconds each time you enter the queue. Uncheck worldwide fallback to keep that limit until you stop. This browser saves both gender fields, partner countries, languages, fallback settings, flag privacy and topics in local storage. Anyone using the same browser profile can see them. Reset in Filters clears all of these preferences. A match can still imply a selected attribute.
 
 Use Browse by region to search and select multiple flags. Select all and Clear apply to visible countries in that region. Clear all returns to Worldwide. Browse languages supports search by name or language code and the same selection controls by alphabetic group. Apply saves the selection in this browser. Closing the picker discards edits.
 
@@ -95,7 +95,7 @@ The local @ip-location-db/geo-whois-asn-country-mmdb snapshot includes data from
 
 ## Optional topics
 
-Enter up to five topics before starting. Press Enter or Add to create a chip and tap × to remove it. Stop makes them editable again. The page keeps topics across matches until you reload. The server holds them only for the current connection.
+Enter up to five topics before starting. Press Enter or Add to create a chip and tap × to remove it. Stop makes them editable again. Added topics are saved across visits. Removing a topic updates the saved list immediately. The server holds them only for the current connection.
 
 Matching compares normalized, case-insensitive topic names and prioritizes preferred countries, then the most shared topics among eligible partners. Ties are random. A participant with topics opens up to random matches after five seconds. Two people with no topics can match immediately. Blocks, bans and previous-partner exclusions still apply. Only shared topics are sent to the other browser.
 
