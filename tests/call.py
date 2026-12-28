@@ -287,6 +287,15 @@ with sync_playwright() as pw:
     }''')
     a.click('#layouts [data-layout=pip]')
     a.set_viewport_size({'width':1100,'height':730})
+    a.click('#cam')
+    a.wait_for_selector('#orb b')
+    for layout in ['stacked','split','pip']:
+        a.click('#layouts [data-layout='+layout+']')
+        own=a.locator('#local').bounding_box()
+        core=a.locator('#orb b').bounding_box()
+        for pos,size in [('x','width'),('y','height')]:
+            assert abs(own[pos]+own[size]/2-core[pos]-core[size]/2)<1
+    a.click('#cam')
     a.fill('#message','private draft')
     expect_typing(b)
     expect_typing(a,False)

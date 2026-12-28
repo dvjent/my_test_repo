@@ -20,6 +20,37 @@ for(const button of layouts){
   };
 }
 
+// Use only local brightness, with different thresholds to avoid flicker.
+const lightSample=document.createElement('canvas');
+lightSample.width=lightSample.height=8;
+const lightContext=lightSample.getContext('2d',{willReadFrequently:true});
+let lightTimer;
+function updateOrb(){
+  clearInterval(lightTimer);
+  const orb=$('orb'),video=$('local');
+  orb.hidden=true;
+  if(document.hidden || !$('stage').classList.contains('paired')) return;
+  function sample(){
+    if($('cam').classList.contains('off')){
+      orb.hidden=false;
+      return;
+    }
+    if(!lightContext || video.readyState<2) return;
+    lightContext.drawImage(video,0,0,8,8);
+    const pixels=lightContext.getImageData(0,0,8,8).data;
+    let total=0;
+    for(let i=0;i<pixels.length;i+=4){
+      total+=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];
+    }
+    orb.hidden=total/64>(orb.hidden?42:54);
+  }
+  sample();
+  lightTimer=setInterval(sample,750);
+}
+const orbObserver=new MutationObserver(updateOrb);
+for(const node of [$('stage'),$('cam')]) orbObserver.observe(node,{attributes:true,attributeFilter:['class']});
+document.addEventListener('visibilitychange',updateOrb);
+
 // Keep the same controls and media elements when crossing the desktop breakpoint.
 const desktop=matchMedia('(min-width:801px) and (min-height:521px)');
 const backdrop=$('backdrop');
