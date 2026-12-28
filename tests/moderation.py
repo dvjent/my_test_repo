@@ -87,7 +87,10 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(visitor.locator('#greeting')).to_have_attribute('title','Play greetings')
         def search_without_ads(count):
             visitor.click('#stop')
-            expect(visitor.locator('#title')).to_have_text('Finding someone…')
+            expect(visitor.locator('#title')).to_have_text('Searching for a partner...')
+            expect(visitor.locator('#intro')).to_be_hidden()
+            expect(visitor.locator('#panel .hint')).to_be_hidden()
+            expect(visitor.locator('.search-dots span').first).to_have_css('animation-name','none')
             expect(visitor.locator('#offers')).to_be_hidden()
             assert admin.evaluate("async()=> (await request('affiliate-stats'))[0].impressions")==count
         search_without_ads(0)

@@ -677,7 +677,16 @@ async function begin(){
   function search(){
     offersVisible(false);
     clearMatch();
-    status('Finding someone…',[$('selected').textContent,topics.size?'Shared topics first.':'','Stop to edit your preferences.'].filter(Boolean).join(' '),'Searching…');
+    status('Searching for a partner',[$('selected').textContent,topics.size?'Shared topics first.':''].filter(Boolean).join(' '),'Searching…');
+    const dots=document.createElement('span');
+    dots.className='search-dots';
+    dots.setAttribute('aria-hidden','true');
+    for(let i=0;i<3;i++){
+      const dot=document.createElement('span');
+      dot.textContent='.';
+      dots.append(dot);
+    }
+    $('title').append(dots);
   }
   const onHide=()=>finish('You left the chat.',false);
   function finish(message,displayAds=true){
