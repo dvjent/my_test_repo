@@ -66,6 +66,15 @@ db.exec(`
   BEGIN
     DELETE FROM affiliate_history WHERE button=OLD.id;
   END;
+  CREATE TABLE IF NOT EXISTS affiliate_groups(
+    button INTEGER NOT NULL, minute INTEGER NOT NULL, dimension TEXT NOT NULL,
+    category TEXT NOT NULL, impressions INTEGER NOT NULL, clicks INTEGER NOT NULL,
+    PRIMARY KEY(button,minute,dimension,category)
+  ) WITHOUT ROWID;
+  CREATE TRIGGER IF NOT EXISTS affiliate_groups_cleanup AFTER DELETE ON affiliates
+  BEGIN
+    DELETE FROM affiliate_groups WHERE button=OLD.id;
+  END;
   CREATE TRIGGER IF NOT EXISTS affiliate_count AFTER UPDATE OF impressions,clicks ON affiliates
   BEGIN
     INSERT INTO affiliate_minutes VALUES(
@@ -93,6 +102,11 @@ const dailyBuckets=db.prepare(`
     FROM affiliate_minutes WHERE minute>=? AND minute<? GROUP BY button,bucket
   UNION ALL SELECT button,minute,impressions,clicks FROM affiliate_history WHERE minute>=? AND minute<?
 `);
+const groupTotals=db.prepare(`
+  SELECT dimension,category,sum(impressions) impressions,sum(clicks) clicks
+  FROM affiliate_groups WHERE button=? AND minute>=? AND minute<?
+  GROUP BY dimension,category
+`);
 function dailyOffers(format,start=0,end=Number.MAX_SAFE_INTEGER){
   const lifetime=end===Number.MAX_SAFE_INTEGER && start===0;
   const rows=db.prepare('SELECT id,label,impressions,clicks FROM affiliates ORDER BY id').all();
@@ -100,6 +114,9 @@ function dailyOffers(format,start=0,end=Number.MAX_SAFE_INTEGER){
   for(const row of rows){
     if(!lifetime) row.impressions=row.clicks=0;
     row.days={};
+    row.country=[];
+    row.device=[];
+    for(const {dimension,...counts} of groupTotals.iterate(row.id,start,end)) row[dimension].push(counts);
     byId.set(row.id,row);
   }
   const dates=new Map();
@@ -117,12 +134,23 @@ function dailyOffers(format,start=0,end=Number.MAX_SAFE_INTEGER){
   return rows;
 }
 const countEvent=db.prepare(`UPDATE affiliates SET impressions=impressions+?,clicks=clicks+?
-  WHERE enabled AND id=? AND revision=?`);
+  WHERE enabled AND id=? AND revision=? RETURNING unixepoch()/900*15 AS bucket`);
+const countGroup=db.prepare(`INSERT INTO affiliate_groups VALUES(?,?,?,?,?,?)
+  ON CONFLICT(button,minute,dimension,category) DO UPDATE SET
+    impressions=impressions+excluded.impressions,clicks=clicks+excluded.clicks`);
+function deviceType(headers){
+  const ua=headers['user-agent']||'';
+  if(/iPad|Tablet|Kindle|Silk\/|PlayBook/i.test(ua)) return 'Tablet';
+  if(/Mobile|iPhone|iPod|Windows Phone/i.test(ua) || headers['sec-ch-ua-mobile']==='?1') return 'Mobile';
+  if(/Android/i.test(ua)) return 'Tablet';
+  if(/Windows NT|Macintosh|X11|CrOS/i.test(ua)) return 'Desktop';
+  return 'Unknown';
+}
 // Deduplicate a display if a click races its visibility notification.
 // Only aggregate counters are persisted.
 const displays=new Map(),rates=new Map();
 setInterval(()=>{rates.clear();displays.clear()},60000).unref();
-export function affiliateEvent(browser,id,revision,display,action){
+export function affiliateEvent(browser,id,revision,display,action,country,headers){
   if(!Number.isSafeInteger(id) || typeof revision!=='string' || !/^[a-f0-9]{24}$/.test(revision) ||
      typeof display!=='string' || !/^[a-f0-9-]{36}$/.test(display) ||
      !['view','click','first-click'].includes(action)) return;
@@ -132,7 +160,22 @@ export function affiliateEvent(browser,id,revision,display,action){
   const key=id+'-'+display;
   const view=action!=='click' && !displays.has(key);
   if(!view && action==='view') return;
-  if(countEvent.run(Number(view),Number(action!=='view'),id,revision).changes && view){
+  const impressions=Number(view),clicks=Number(action!=='view');
+  // Keep separate aggregates, without recording a visitor or country/device pair.
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const event=countEvent.get(impressions,clicks,id,revision);
+    if(event){
+      countGroup.run(id,event.bucket,'country',country||'Unknown',impressions,clicks);
+      countGroup.run(id,event.bucket,'device',deviceType(headers),impressions,clicks);
+    }
+    db.exec('COMMIT');
+    if(!event) return;
+  }catch(error){
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  if(view){
     if(displays.size>=20000) displays.delete(displays.keys().next().value);
     displays.set(key,true);
   }

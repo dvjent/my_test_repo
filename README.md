@@ -175,6 +175,8 @@ The dashboard defaults to All time. Today, Yesterday, Last 7 days and Last 30 da
 
 The server accepts events for published revisions only. The existing browser cookie limits requests and random display IDs help suppress duplicate views in memory. SQLite stores lifetime totals and per-button minute counts for 32 days, then 15-minute aggregates until deletion. The daily chart and CSV use the same local date range. Selecting All buttons exports one row per button per day from its first recorded activity in All time, or for every day in a fixed range. Undated lifetime counts are shown separately. These browser-reported counts are approximate and cannot verify conversions or page loads on partner sites.
 
+Choose **Group by → Country** or **Device type** to rank the selected buttons by impressions, clicks or weighted CTR. The CSV follows the grouping and lists each button separately. Unattributed represents older totals. Unknown includes hidden or unavailable countries and unrecognized devices. IP estimates can reflect VPN exits and desktop-mode tablets may appear as desktops. Separate 15-minute aggregates for each dimension are removed with the button.
+
 ### Camera settings preview
 
 The lobby starts a local video-only preview when visible and permitted. The gear dialog shares that feed and mirror setting. Stop ends a chat without restarting the camera. Opening settings after a chat starts a temporary preview. Manually stopped previews stay off until restarted or the page reloads. Closing settings releases a preview started in the dialog and leaves an existing lobby preview running.

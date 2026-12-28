@@ -79,8 +79,9 @@ const server = createServer((req,res) => {
     req.on('end',()=>{
       if(body.length>512) return res.writeHead(413).end();
       try{
-        const {id,revision,display,action}=JSON.parse(body);
-        affiliateEvent(browser,id,revision,display,action);
+        const {id,revision,display,action,showCountry}=JSON.parse(body);
+        const country=showCountry===true && filters.country?detectCountry(req):'';
+        affiliateEvent(browser,id,revision,display,action,country,req.headers);
         res.writeHead(204).end();
       }catch{res.writeHead(400).end()}
     });

@@ -538,18 +538,52 @@ function series(rows){
   return result;
 }
 const rate=day=>day.impressions?day.clicks*100/day.impressions:null;
+const breakdown=$('breakdown'),rank=$('rank');
+const groupLabels={date:'Date',device:'Device type',country:'Country'};
+const regions=new Intl.DisplayNames(['en'],{type:'region'});
+function grouped(rows){
+  const dimension=breakdown.value;
+  if(dimension==='date') return series(rows);
+  const groups=new Map();
+  let impressions=0,clicks=0;
+  for(const row of rows){
+    impressions+=row.impressions;
+    clicks+=row.clicks;
+    for(const item of row[dimension]){
+      const key=item.category;
+      if(!groups.has(key)){
+        const label=dimension==='country' && key!=='Unknown'?regions.of(key):key;
+        groups.set(key,{label,impressions:0,clicks:0});
+      }
+      const group=groups.get(key);
+      group.impressions+=item.impressions;
+      group.clicks+=item.clicks;
+      impressions-=item.impressions;
+      clicks-=item.clicks;
+    }
+  }
+  const score=item=>rank.value==='ctr'?(rate(item)??-1):item[rank.value];
+  const result=[...groups.values()].sort((a,b)=>score(b)-score(a)||b.impressions-a.impressions||a.label.localeCompare(b.label));
+  if(impressions || clicks) result.push({label:'Unattributed',impressions,clicks,legacy:true});
+  return result;
+}
 function renderDaily(){
-  const data=series(selectedRows());
+  const byDate=breakdown.value==='date';
+  rank.hidden=$('rank-label').hidden=byDate;
+  $('group-name').textContent=groupLabels[breakdown.value];
+  const data=grouped(selectedRows());
+  if(byDate) data.reverse();
+  const legacy=day=>day.date==='Undated'||day.legacy;
   const max=[0,0,100];
   const metrics=day=>[day.impressions,day.clicks,rate(day)];
-  for(const day of data) if(day.date!=='Undated') metrics(day).forEach((n,i)=>max[i]=Math.max(n,max[i]));
-  const bars=data.reverse().map(day=>{
-    const tr=document.createElement('tr'),heading=element('th',day.date);
+  for(const day of data) if(!legacy(day)) metrics(day).forEach((n,i)=>max[i]=Math.max(n,max[i]));
+  const bars=data.map(day=>{
+    const tr=document.createElement('tr'),heading=element('th',day.date??day.label);
     heading.scope='row';
     tr.append(heading);
     metrics(day).forEach((n,i)=>{
       const cell=document.createElement('td');
-      cell.style.setProperty('--value',day.date==='Undated'?'0%':100*n/(max[i]||1)+'%');
+      cell.style.setProperty('--value',legacy(day)?'0%':100*n/(max[i]||1)+'%');
       cell.append(element('span',n===null?'—':i===2?n.toFixed(2)+'%':n.toLocaleString()));
       tr.append(cell);
     });
@@ -560,22 +594,24 @@ function renderDaily(){
   $('daily-export').disabled=!data.length;
   $('daily-note').textContent=data.length?
     'Each column has its own scale. '+(picker.value?'CSV includes this button.':'CSV lists each button separately.')+
-    (data[0].date==='Undated'?' Undated counts predate daily tracking.':''):'No activity recorded yet.';
+    (data[0].date==='Undated'?' Undated counts predate daily tracking.':'')+
+    (data.some(item=>item.legacy)?' Unattributed counts predate this breakdown.':'')+
+    (byDate?'':breakdown.value==='country'?' Countries are approximate. Unknown includes hidden locations.':' Device types are estimated from browser information.'):'No activity recorded yet.';
 }
-picker.onchange=()=>{$('daily-scroll').scrollTop=0;renderDaily()};
+picker.onchange=breakdown.onchange=rank.onchange=()=>{$('daily-scroll').scrollTop=0;renderDaily()};
 $('daily-export').onclick=()=>{
-  const lines=[['Date','Time zone','Button ID','Button','Impressions','Clicks','CTR (%)']];
+  const lines=[[groupLabels[breakdown.value],'Time zone','Button ID','Button','Impressions','Clicks','CTR (%)']];
   for(const row of selectedRows()){
     // Treat spreadsheet formulas as text even when a label starts with whitespace.
     const label=/^[\s\u0000-\u001f]*[=+@\-]/.test(row.label)?"'"+row.label:row.label;
-    for(const day of series([row])){
-      lines.push([day.date,dailyReport.period.zone,row.id,label,day.impressions,day.clicks,rate(day)?.toFixed(2)??'']);
+    for(const day of grouped([row])){
+      lines.push([day.date??day.label,dailyReport.period.zone,row.id,label,day.impressions,day.clicks,rate(day)?.toFixed(2)??'']);
     }
   }
   const csv=lines.map(line=>line.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\r\n');
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob(['\ufeff',csv,'\r\n'],{type:'text/csv;charset=utf-8'}));
-  link.download='affiliate-'+(picker.value||'all')+'-'+$('offer-range').value+'.csv';
+  link.download='affiliate-'+breakdown.value+'-'+(picker.value||'all')+'-'+$('offer-range').value+'.csv';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 };

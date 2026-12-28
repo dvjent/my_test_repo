@@ -348,7 +348,7 @@ function trackButton(link,clicked=false){
   seenOffers.set(revision,display);
   const action=clicked?(previous?'click':'first-click'):'view';
   fetch('/affiliate-event',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({id:Number(id),revision,display,action}),keepalive:true}).catch(()=>{});
+    body:JSON.stringify({id:Number(id),revision,display,action,showCountry:!$('hide-country').checked}),keepalive:true}).catch(()=>{});
 }
 const offerObserver=new IntersectionObserver(entries=>{
   for(const entry of entries) if(entry.intersectionRatio>=.5) trackButton(entry.target);

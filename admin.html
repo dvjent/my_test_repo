@@ -142,14 +142,20 @@ header{min-height:84px;height:auto;padding:12px 0}
   <small>Updated every 15 seconds. Each button counts once per search or ended chat when at least half is visible or someone clicks it. Click-through rate (CTR) is clicks divided by impressions.</small>
   <small id="offer-sync" role="status"></small>
   <div id="daily" hidden>
-    <nav><label for="daily-button"><b>Daily activity</b></label>
+    <nav><label for="daily-button"><b>Affiliate activity</b></label>
       <select id="daily-button"></select>
       <button id="daily-export">Export CSV</button>
     </nav>
+    <nav style="margin-top:10px">
+      <label for="breakdown">Group by</label>
+      <select id="breakdown"><option value="date">Day</option><option value="country">Country</option><option value="device">Device type</option></select>
+      <label for="rank" id="rank-label" hidden>Highest first</label>
+      <select id="rank" hidden><option value="impressions">Impressions</option><option value="clicks">Clicks</option><option value="ctr">CTR</option></select>
+    </nav>
     <small id="daily-note"></small>
-    <div id="daily-scroll" tabindex="0" role="region" aria-label="Daily affiliate chart">
-      <table aria-label="Daily affiliate performance">
-        <thead><tr><th>Date</th><th>Impressions</th><th>Clicks</th><th>CTR</th></tr></thead>
+    <div id="daily-scroll" tabindex="0" role="region" aria-label="Affiliate chart">
+      <table aria-label="Affiliate performance">
+        <thead><tr><th id="group-name">Date</th><th>Impressions</th><th>Clicks</th><th>CTR</th></tr></thead>
         <tbody id="daily-bars"></tbody>
       </table>
     </div>
