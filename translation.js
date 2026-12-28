@@ -11,7 +11,11 @@ function endpoint(value){
     return u.href.replace(/\/+$/,'');
   }catch{return;}
 }
-const base=endpoint(process.env.LIBRETRANSLATE_URL);
+// Only the existing Omegle18 deployment uses the shared translator by default.
+const site=process.env.ANNOUNCED_ADDRESS==='199.19.74.162' &&
+  process.env.MODERATION_DB==='/data/moderation.sqlite';
+const shared='https://mmtranslate.chattooi.com';
+const base=endpoint(process.env.LIBRETRANSLATE_URL || (site && !key ? shared : undefined));
 // Only exact, predefined phrases are retained. No free-form message history.
 const phrases={
   en:['Hello','Hi','How are you?','Where are you from?','Thank you','Nice to meet you','Goodbye'],
@@ -53,6 +57,21 @@ export function initTranslation(db){
   }
   schedule();
   if(settings.enabled) void testTranslation();
+}
+// One-time release for the existing site. Never override an admin save,
+// including a disable during a provider check or between retries.
+export async function activateSix(db){
+  if(!site || base!==shared || revision || db.prepare(
+    "SELECT 1 FROM settings WHERE name='translationSixApplied'").get()) return false;
+  const config={enabled:true,targets:['en','es','pt','fr','hi','de'],rpm:60,concurrency:2};
+  for(const wait of [0,15000,60000]){
+    if(wait) await new Promise(resolve=>setTimeout(resolve,wait));
+    if(revision) return false;
+    if(await saveTranslation(db,config,()=>revision===0)) return true;
+    if(revision) return false;
+  }
+  console.warn('Translation activation deferred. Check LibreTranslate in admin.');
+  return false;
 }
 export function readingLanguages(){
   return settings.enabled?settings.targets:[];
@@ -125,7 +144,7 @@ export async function saveTranslation(db,data,authorized){
   if(enabled && (!base || !await testTranslation() || targets.some(c=>!available.includes(c)))) return false;
   if(before!==revision || !authorized()) return false;
   const next={enabled,targets:[...new Set(targets)],rpm,base,concurrency};
-  db.prepare("INSERT OR REPLACE INTO settings VALUES('translation',?)").run(JSON.stringify(next));
+  db.prepare("INSERT OR REPLACE INTO settings VALUES('translation',?),('translationSixApplied','1')").run(JSON.stringify(next));
   settings=next;
   revision++;
   if(!enabled) probe?.controller.abort();

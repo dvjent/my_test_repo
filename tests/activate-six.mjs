@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+const db=new DatabaseSync(':memory:');
+db.exec('create table settings(name text primary key,value text)');
+delete process.env.LIBRETRANSLATE_URL;
+delete process.env.LIBRETRANSLATE_API_KEY;
+process.env.MODERATION_DB='/data/moderation.sqlite';
+process.env.ANNOUNCED_ADDRESS='199.19.74.162';
+const targets=['en','es','pt','fr','hi','de'];
+let calls=0;
+global.fetch=async(url,options)=>{
+  calls++;
+  assert(url.startsWith('https://mmtranslate.chattooi.com/'));
+  if(url.endsWith('/languages')) return Response.json(targets.map(code=>({code,targets})));
+  assert(!JSON.parse(options.body).api_key);
+  return Response.json({translatedText:'Hola'});
+};
+async function load(i){
+  const app=await import('../translation.js?boot='+i);
+  app.initTranslation(db);
+  return app;
+}
+const first=await load(1);
+assert(await first.activateSix(db));
+assert.equal(calls,2);
+const reboot=await load(2);
+assert.equal(await reboot.activateSix(db),false);
+assert.deepEqual(reboot.readingLanguages(),targets);
+assert.equal(reboot.translationStatus().concurrency,2);
+assert.equal(reboot.translationStatus().rpm,60);
+assert(await reboot.saveTranslation(db,{enabled:false,targets,rpm:30},()=>true));
+const disabled=await load(3);
+assert.equal(await disabled.activateSix(db),false);
+assert.deepEqual(disabled.readingLanguages(),[]);
+db.exec('delete from settings');
+const racing=await load(4);
+const initial=racing.activateSix(db);
+assert(await racing.saveTranslation(db,{enabled:false,targets,rpm:30},()=>true));
+assert.equal(await initial,false);
+assert.deepEqual(racing.readingLanguages(),[]);
+console.log('Activation, persistence, admin disable and concurrent save passed');

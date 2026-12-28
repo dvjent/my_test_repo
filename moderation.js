@@ -1,4 +1,4 @@
-import {initTranslation,translationStatus,saveTranslation,testTranslation} from './translation.js';
+import {activateSix,initTranslation,translationStatus,saveTranslation,testTranslation} from './translation.js';
 import {recoveryConfigured,isAdmin,requestReset,validLink,revokeLinks} from './recovery.js';
 import {turnConfigured,iceServers} from './turn.js';
 import {DatabaseSync} from 'node:sqlite';
@@ -29,6 +29,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS bans(subject TEXT PRIMARY KEY, created TEXT NOT NULL);
 `);
 initTranslation(db);
+export const applyTranslationRelease=()=>activateSix(db);
 const defaults={country:true,gender:true,language:true,topics:true};
 const stored=db.prepare("SELECT value FROM settings WHERE name='filters'").get();
 export let filters={...defaults,...(stored?JSON.parse(stored.value):{})};

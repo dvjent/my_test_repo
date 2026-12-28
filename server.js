@@ -3,7 +3,7 @@ import {monitorTurn,turnHealth} from './turn-health.js';
 import {turnConfigured,iceServers} from './turn.js';
 import {detectCountry} from './country.js';
 import {countries,topicKey,topicLimit,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -349,3 +349,8 @@ sockets.on('connection', (ws,req) => {
 });
 monitorTurn();
 server.listen(Number(env.PORT || 3000),'0.0.0.0');
+
+// Keep the lobby available during the initial provider check.
+applyTranslationRelease().then(applied=>{
+  if(applied) broadcast();
+}).catch(()=>console.error('Could not save translation settings'));

@@ -136,7 +136,7 @@ The tests in tests/p2p.py use synthetic inputs to verify live sender replacement
 
 ## Optional LibreTranslate text chat
 
-Translation starts off. The 120 matchmaking languages remain independent of the ten reading languages. No translation server or model files are needed on the chat host.
+Fresh installations start with translation off. The existing Omegle18 deployment uses https://mmtranslate.chattooi.com and activates English, Spanish, Portuguese, French, Hindi and German once after a successful provider check. The initial limits are 60 requests per minute and two concurrent requests. Subsequent admin saves take precedence across restarts. Each reader still defaults to Off. The 120 matchmaking languages remain independent of the ten reading languages. No translation server or model files are needed on the chat host.
 
 1. Check the translator's GET /languages response. The ten codes are en, es, pt, fr, ar, ru, hi, zh, de and tr. For a new dedicated instance, LT_LOAD_ONLY=en,es,pt,fr,ar,ru,hi,zh,de,tr limits the model set. Keep any other languages needed by existing clients on a shared instance.
 2. Add LIBRETRANSLATE_URL to /etc/hello-world/.env on the video host. Use the HTTPS base URL without /translate, credentials, query string or redirects. Plain HTTP is accepted only on loopback inside the container. Set LIBRETRANSLATE_API_KEY if required. Recreate the app container through the deployment workflow to load the environment.
