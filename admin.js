@@ -7,6 +7,9 @@ function signedIn(ok){
   $('recovery').hidden=$('update').hidden=true;
   if(!ok){
     closeEditor();
+    totalsRequest++;
+    clearDaily();
+    picker.replaceChildren();
     $('offer-rows').replaceChildren();
     version++;
     $('geo-ip').value=$('geo-result').textContent=$('geo-current').textContent='';
@@ -484,11 +487,103 @@ function showOfferTotals(node,{impressions,clicks}){
     return cell;
   }));
 }
+let dailyReport;
+const picker=$('daily-button');
+function clearDaily(){
+  dailyReport=null;
+  $('daily').hidden=true;
+  $('daily-bars').replaceChildren();
+}
+function setDaily(rows,period){
+  const options=[new Option('All buttons',''),...rows.map(row=>new Option(row.label+' · #'+row.id,String(row.id)))];
+  if(options.some((option,i)=>option.text!==picker.options[i]?.text || option.value!==picker.options[i]?.value) ||
+     options.length!==picker.length){
+    const selected=picker.value;
+    picker.replaceChildren(...options);
+    picker.value=rows.some(row=>String(row.id)===selected)?selected:'';
+  }
+  dailyReport={rows,period};
+  $('daily').hidden=!rows.length;
+  renderDaily();
+}
+function selectedRows(){
+  return dailyReport.rows.filter(row=>!picker.value || picker.value===String(row.id));
+}
+function series(rows){
+  const {start,end}=dailyReport.period;
+  const days=new Map();
+  let impressions=0,clicks=0;
+  for(const row of rows){
+    impressions+=row.impressions;
+    clicks+=row.clicks;
+    for(const [date,counts] of Object.entries(row.days)){
+      const day=days.get(date)||{impressions:0,clicks:0};
+      day.impressions+=counts.impressions;
+      day.clicks+=counts.clicks;
+      days.set(date,day);
+      impressions-=counts.impressions;
+      clicks-=counts.clicks;
+    }
+  }
+  const iso=new Intl.DateTimeFormat('sv-SE',{timeZone:dailyReport.period.zone});
+  const first=start===undefined?[...days.keys()].sort()[0]:iso.format(start*60000);
+  const last=end===undefined?iso.format(new Date()):iso.format(end*60000-1);
+  // Iterate ISO calendar dates independently of 23- and 25-hour days.
+  const result=[];
+  for(let t=Date.parse(first);t<=Date.parse(last);t+=86400000){
+    const date=new Date(t).toISOString().slice(0,10);
+    result.push({date,...(days.get(date)||{impressions:0,clicks:0})});
+  }
+  if(impressions || clicks) result.push({date:'Undated',impressions,clicks});
+  return result;
+}
+const rate=day=>day.impressions?day.clicks*100/day.impressions:null;
+function renderDaily(){
+  const data=series(selectedRows());
+  const max=[0,0,100];
+  const metrics=day=>[day.impressions,day.clicks,rate(day)];
+  for(const day of data) if(day.date!=='Undated') metrics(day).forEach((n,i)=>max[i]=Math.max(n,max[i]));
+  const bars=data.reverse().map(day=>{
+    const tr=document.createElement('tr'),heading=element('th',day.date);
+    heading.scope='row';
+    tr.append(heading);
+    metrics(day).forEach((n,i)=>{
+      const cell=document.createElement('td');
+      cell.style.setProperty('--value',day.date==='Undated'?'0%':100*n/(max[i]||1)+'%');
+      cell.append(element('span',n===null?'—':i===2?n.toFixed(2)+'%':n.toLocaleString()));
+      tr.append(cell);
+    });
+    return tr;
+  });
+  $('daily-bars').replaceChildren(...bars);
+  $('daily-scroll').hidden=!data.length;
+  $('daily-export').disabled=!data.length;
+  $('daily-note').textContent=data.length?
+    'Each column has its own scale. '+(picker.value?'CSV includes this button.':'CSV lists each button separately.')+
+    (data[0].date==='Undated'?' Undated counts predate daily tracking.':''):'No activity recorded yet.';
+}
+picker.onchange=()=>{$('daily-scroll').scrollTop=0;renderDaily()};
+$('daily-export').onclick=()=>{
+  const lines=[['Date','Time zone','Button ID','Button','Impressions','Clicks','CTR (%)']];
+  for(const row of selectedRows()){
+    // Treat spreadsheet formulas as text even when a label starts with whitespace.
+    const label=/^[\s\u0000-\u001f]*[=+@\-]/.test(row.label)?"'"+row.label:row.label;
+    for(const day of series([row])){
+      lines.push([day.date,dailyReport.period.zone,row.id,label,day.impressions,day.clicks,rate(day)?.toFixed(2)??'']);
+    }
+  }
+  const csv=lines.map(line=>line.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\r\n');
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob(['\ufeff',csv,'\r\n'],{type:'text/csv;charset=utf-8'}));
+  link.download='affiliate-'+(picker.value||'all')+'-'+$('offer-range').value+'.csv';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
 let totalsRequest=0;
 function offerPeriod(){
   const range=$('offer-range').value;
   if(range==='all'){
-    $('offer-period').textContent='Includes totals from before dated tracking began.';
+    $('offer-period').textContent='Daily history starts at first recorded activity · '+Intl.DateTimeFormat().resolvedOptions().timeZone;
     return {};
   }
   const now=new Date();
@@ -502,7 +597,8 @@ function offerPeriod(){
   return {start:start.getTime()/60000,end:end.getTime()/60000};
 }
 async function refreshOfferTotals(clear=false){
-  const seq=++totalsRequest,period=offerPeriod();
+  const seq=++totalsRequest,period={...offerPeriod(),daily:true,zone:Intl.DateTimeFormat().resolvedOptions().timeZone};
+  if(clear){clearDaily();$('daily-scroll').scrollTop=0}
   const cells=$('offer-rows').querySelectorAll('.offer-totals');
   if(clear) for(const node of cells) node.textContent='Loading…';
   $('offer-sync').textContent='';
@@ -513,12 +609,14 @@ async function refreshOfferTotals(clear=false){
     if(!res.ok) throw Error();
     const rows=await res.json();
     if(seq!==totalsRequest || $('dashboard').hidden) return;
+    setDaily(rows,period);
     for(const row of rows){
       const node=$('offer-totals-'+row.id);
       if(node) showOfferTotals(node,row);
     }
   }catch{
     if(seq!==totalsRequest) return;
+    clearDaily();
     if(clear) for(const node of cells) node.textContent='—';
     $('offer-sync').textContent='Counts unavailable. Retrying in 15 seconds.';
   }
@@ -560,11 +658,7 @@ function displayOffers(rows){
     line.append(label,edit,remove,totals);
     list.append(line);
   }
-  if($('offer-range').value==='all'){
-    totalsRequest++;
-    offerPeriod();
-    $('offer-sync').textContent='';
-  }else refreshOfferTotals(true);
+  refreshOfferTotals(true);
 }
 editor.onsubmit=async event=>{
   event.preventDefault();

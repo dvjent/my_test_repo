@@ -1,5 +1,5 @@
 """Test local date boundaries with a legacy SQLite fixture and a fixed browser clock."""
-import os,subprocess,sqlite3,tempfile,hashlib,secrets
+import csv,os,subprocess,sqlite3,tempfile,hashlib,secrets
 from playwright.sync_api import sync_playwright,expect
 with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
  path=d+'/legacy.db'
@@ -28,6 +28,39 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
    p.select_option('#offer-range',key)
    expect(p.locator('.offer-totals strong')).to_have_text(values)
    if key=='yesterday':assert p.evaluate('offerPeriod().end-offerPeriod().start')==23*60
+   bars=p.locator('#daily-bars tr')
+   expect(bars).to_have_count({'today':1,'yesterday':1,'7':7,'30':30,'all':32}[key])
+   if key=='7':
+    expect(bars.nth(2).locator('td')).to_have_text(['0','0','—'])
+    expect(bars.first.locator('td')).to_have_text(['2','1','50.00%'])
+  expect(bars.first.locator('td')).to_have_text(['58','6','10.34%'])
+  # Simulate expiry of two minutes within one quarter hour.
+  db.execute("INSERT INTO affiliate_minutes VALUES(1,?,1,0)",(minute+1,))
+  db.execute("DELETE FROM affiliate_minutes WHERE minute<=?",(minute+1,))
+  assert db.execute("SELECT impressions,clicks FROM affiliate_history").fetchall()==[(13,1)]
+  db.execute("INSERT INTO affiliates VALUES(2,?,'https://example.org',NULL,0,'revision',3,1)",('=old,"label"',))
+  db.execute("INSERT INTO affiliate_minutes VALUES(2,?,3,1)",(p.evaluate("new Date(2026,2,8).getTime()/60000"),))
+  db.commit()
+  p.evaluate('refreshOfferTotals(true)')
+  expect(bars.last.locator('td')).to_have_text(['13','1','7.69%'])
+  p.select_option('#offer-range','7')
+  expect(bars).to_have_count(7)
+  expect(bars.nth(1).locator('td')).to_have_text(['7','2','28.57%'])
+  def export():
+   with p.expect_download() as download:
+    p.click('#daily-export')
+   with open(download.value.path(),encoding='utf-8-sig',newline='') as f:
+    return list(csv.reader(f))[1:]
+  rows=export()
+  assert len(rows)==14 and rows[-2]==['2026-03-08','America/Los_Angeles','2','\'=old,"label"','3','1','33.33']
+  p.select_option('#daily-button','2')
+  expect(bars.nth(1).locator('td')).to_have_text(['3','1','33.33%'])
+  assert export()==rows[7:]
+  p.set_viewport_size(dict(width=320,height=720))
+  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  db.execute("DELETE FROM affiliates WHERE id=1")
+  assert not db.execute("SELECT * FROM affiliate_history").fetchall()
+  print('Daily chart, archive, combined and per-button CSV, safe labels and mobile width passed')
   print('Preserved legacy totals, 23-hour yesterday, midnight, 7/30-day boundaries and weighted CTR passed')
  finally:
   proc.kill();proc.wait()

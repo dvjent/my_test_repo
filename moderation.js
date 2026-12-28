@@ -48,6 +48,24 @@ db.exec(`
     impressions INTEGER NOT NULL, clicks INTEGER NOT NULL,
     PRIMARY KEY(button,minute)
   ) WITHOUT ROWID;
+  -- Roll expired minutes into quarter hours to preserve local midnight
+  -- boundaries even in regions with 30- or 45-minute UTC offsets.
+  CREATE TABLE IF NOT EXISTS affiliate_history(
+    button INTEGER NOT NULL, minute INTEGER NOT NULL,
+    impressions INTEGER NOT NULL, clicks INTEGER NOT NULL,
+    PRIMARY KEY(button,minute)
+  ) WITHOUT ROWID;
+  CREATE TRIGGER IF NOT EXISTS affiliate_archive BEFORE DELETE ON affiliate_minutes
+  WHEN EXISTS(SELECT 1 FROM affiliates WHERE id=OLD.button)
+  BEGIN
+    INSERT INTO affiliate_history VALUES(OLD.button,OLD.minute/15*15,OLD.impressions,OLD.clicks)
+    ON CONFLICT(button,minute) DO UPDATE SET
+      impressions=impressions+excluded.impressions,clicks=clicks+excluded.clicks;
+  END;
+  CREATE TRIGGER IF NOT EXISTS affiliate_history_cleanup AFTER DELETE ON affiliates
+  BEGIN
+    DELETE FROM affiliate_history WHERE button=OLD.id;
+  END;
   CREATE TRIGGER IF NOT EXISTS affiliate_count AFTER UPDATE OF impressions,clicks ON affiliates
   BEGIN
     INSERT INTO affiliate_minutes VALUES(
@@ -70,6 +88,34 @@ const affiliateWindow=db.prepare(`
   GROUP BY a.id ORDER BY a.id
 `);
 const affiliateTotals=db.prepare('SELECT id,impressions,clicks FROM affiliates');
+const dailyBuckets=db.prepare(`
+  SELECT button,minute/15*15 bucket,sum(impressions) impressions,sum(clicks) clicks
+    FROM affiliate_minutes WHERE minute>=? AND minute<? GROUP BY button,bucket
+  UNION ALL SELECT button,minute,impressions,clicks FROM affiliate_history WHERE minute>=? AND minute<?
+`);
+function dailyOffers(format,start=0,end=Number.MAX_SAFE_INTEGER){
+  const lifetime=end===Number.MAX_SAFE_INTEGER && start===0;
+  const rows=db.prepare('SELECT id,label,impressions,clicks FROM affiliates ORDER BY id').all();
+  const byId=new Map();
+  for(const row of rows){
+    if(!lifetime) row.impressions=row.clicks=0;
+    row.days={};
+    byId.set(row.id,row);
+  }
+  const dates=new Map();
+  for(const {button,bucket,impressions,clicks} of dailyBuckets.iterate(start,end,start,end)){
+    const row=byId.get(button);
+    if(!dates.has(bucket)) dates.set(bucket,format.format(bucket*60000));
+    const day=row.days[dates.get(bucket)]??={impressions:0,clicks:0};
+    day.impressions+=impressions;
+    day.clicks+=clicks;
+    if(!lifetime){
+      row.impressions+=impressions;
+      row.clicks+=clicks;
+    }
+  }
+  return rows;
+}
 const countEvent=db.prepare(`UPDATE affiliates SET impressions=impressions+?,clicks=clicks+?
   WHERE enabled AND id=? AND revision=?`);
 // Deduplicate a display if a click races its visibility notification.
@@ -277,10 +323,16 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   }
   if(path==='affiliate-stats'){
     const {start,end}=data;
-    if(start===undefined && end===undefined) return reply(200,affiliateTotals.all());
-    if(!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
-       start>=end || end-start>31*1440) return reply(400);
-    return reply(200,affiliateWindow.all(start,end));
+    const all=start===undefined && end===undefined;
+    if(!all && (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+       start>=end || end-start>31*1440)) return reply(400);
+    if(data.daily===true){
+      if(typeof data.zone!=='string' || data.zone.length>80) return reply(400);
+      let format;
+      try{format=new Intl.DateTimeFormat('sv-SE',{timeZone:data.zone})}catch{return reply(400)}
+      return reply(200,dailyOffers(format,start,end));
+    }
+    return reply(200,all?affiliateTotals.all():affiliateWindow.all(start,end));
   }
   if(path==='affiliates') return reply(200,buttons(true));
   if(path==='affiliate'){
