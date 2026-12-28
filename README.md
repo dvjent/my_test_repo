@@ -91,7 +91,9 @@ In /admin, use Match filters to switch language, country, gender and topics on o
 
 Nginx must overwrite X-Real-IP with $remote_addr as in deploy/video-nginx.conf.example. Keep the container HTTP port bound to host loopback. If Docker uses a different host gateway from 172.17.0.1, set PROXY_GATEWAY to that address. GET /country returns the caller’s own estimate, or an empty country if unavailable. VPNs and network routing affect accuracy.
 
-The local @ip-location-db/geo-whois-asn-country-mmdb snapshot includes data from the [Number Resource Organization](https://www.nro.net/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Update the pinned package and rebuild periodically. SVGs come from [flag-icons](https://github.com/lipis/flag-icons) under MIT.
+The app bundles the [user-country database](https://github.com/sapics/ip-location-db/releases) under [PDDL](https://opendatacommons.org/licenses/pddl/1-0/), including NRO statistics from the [Number Resource Organization](https://www.nro.net/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The production app checks the upstream SHA-256 and MMDB each month starting at 04:00 UTC on the first day (hourly timer, immediate catch-up on boot). It verifies the checksum, format, age and IPv4/IPv6 lookups before atomically replacing user-country.snapshot in the persistent moderation directory. Failures retain the loaded database and retry the next day. No visitor IPs leave the server for these checks. The admin Country detection panel shows the active build, update status and connection source, and accepts a public IP for a local lookup. GET /country includes the active build time in X-Country-Database.
+
+Filters and Start refresh the browser estimate. Matchmaking uses the address from the trusted WebSocket handshake on every match attempt. After switching VPN exits, Stop and Start establish a fresh socket. Next keeps the same socket. SVGs come from [flag-icons](https://github.com/lipis/flag-icons) under MIT.
 
 ## Optional topics
 

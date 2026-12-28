@@ -170,7 +170,24 @@ function summarize(){
   if(!selected.length && ($('gender').value || (enabled.country && $('hide-country').checked))) selected.push('Preferences set');
   $('selected').textContent=selected.join(' · ');
 }
-$('open-filters').onclick=()=>$('preferences').showModal();
+let lookupNumber=0;
+async function refreshCountry(){
+  const number=++lookupNumber;
+  if(!enabled.country) return;
+  let label='Automatic · Unknown';
+  try{
+    const response=await fetch('/country',{cache:'no-store'});
+    if(response.ok){
+      const {country}=await response.json();
+      if(countries.includes(country)) label='Automatic · '+names.of(country);
+    }
+  }catch{}
+  if(number===lookupNumber && enabled.country) $('country').textContent=label;
+}
+$('open-filters').onclick=()=>{
+  refreshCountry();
+  $('preferences').showModal();
+};
 const preferenceKey='hello.matchPreferences.v1';
 function restorePreferences(){
   try{
@@ -249,9 +266,7 @@ function applyFilters(filters){
     $('worldwide').checked=true;
     $('country').textContent='Automatic (IP)';
   }else{
-    fetch('/country').then(r=>r.json()).then(({country})=>{
-      if(enabled.country) $('country').textContent=countries.includes(country)?'Automatic · '+names.of(country):'Automatic · Unknown';
-    }).catch(()=>{});
+    refreshCountry();
   }
   summarize();
   for(const el of document.querySelectorAll('#topics label,#topic-count,#topic-box,#topic-error,#topic-help')) el.hidden=!filters.topics;
@@ -680,6 +695,7 @@ async function begin(){
       $('notice').textContent=message;
       noticeTimer=setTimeout(()=>$('notice').textContent='',3500);
     });
+    refreshCountry();
     ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/random');
     ws.onclose=e=>e.code===4003?finish('This browser has been banned from matching.'):failed();
     ws.onmessage=({data})=>{

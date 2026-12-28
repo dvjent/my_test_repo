@@ -1,7 +1,8 @@
 import {readingLanguages,translateIncoming} from './translation.js';
 import {monitorTurn,turnHealth} from './turn-health.js';
 import {turnConfigured,iceServers} from './turn.js';
-import {detectCountry} from './country.js';
+import {dirname} from 'node:path';
+import {countryBuild,scheduleCountryUpdates,detectCountry} from './country.js';
 import {countries,topicKey,topicLimit,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
 import {applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
@@ -11,6 +12,7 @@ import {WebSocketServer} from 'ws';
 import {createWorker} from 'mediasoup';
 
 const env = process.env;
+if(env.ANNOUNCED_ADDRESS && env.MODERATION_DB) scheduleCountryUpdates(dirname(env.MODERATION_DB));
 const valid = Boolean(env.HELLO_SECRET && createHash('sha256').update(env.HELLO_SECRET).digest('hex') === env.HELLO_SHA256);
 delete env.HELLO_SECRET;
 delete env.HELLO_SHA256;
@@ -64,7 +66,7 @@ const server = createServer((req,res) => {
     return;
   }
   if(req.method==='GET' && req.url==='/country'){
-    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store'});
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Country-Database':countryBuild()});
     return res.end(JSON.stringify({country:filters.country?detectCountry(req):''}));
   }
   const flag=req.url.match(/^\/flags\/([A-Z]{2})\.svg$/)?.[1];
@@ -101,7 +103,7 @@ function refreshFilters(){
   // Clear disabled fields even for callers who will requeue via Next.
   for(const peer of online){
     Object.assign(peer,preferences(peer,filters));
-    if(!filters.country) peer.flag='';
+    if(!filters.country){peer.flag='';peer.lookupCountry=()=>'';}
     if(!filters.topics) peer.topics=[];
   }
   for(const peer of waiting) tryMatch(peer);
@@ -131,8 +133,11 @@ function tryMatch(peer){
   if(peer.ws.readyState!==1) return false;
   let best=-1;
   const choices=[];
+  peer.country=peer.flag=peer.lookupCountry();
   for(const p of waiting){
-    if(p===peer || p.ws.readyState!==1 || p.last===peer.id || peer.last===p.id ||
+    if(p===peer) continue;
+    p.country=p.flag=p.lookupCountry();
+    if(p.ws.readyState!==1 || p.last===peer.id || peer.last===p.id ||
         !accepts(peer,p) || !accepts(p,peer) || blocked(peer.user,p.user)) continue;
     const language=languageMatch(peer,p);
     if(language===null) continue;
@@ -222,8 +227,9 @@ sockets.on('connection', (ws,req) => {
       const data=Array.isArray(d)?{topics:d}:d??{};
       const topics=data.topics??[];
       // Only accept consent to detection, never a caller-supplied country code.
-      peer.flag=filters.country && data.country==='auto'?detectCountry(req):'';
-      Object.assign(peer,preferences({...data,country:peer.flag},filters));
+      const showCountry=data.country==='auto' && filters.country;
+      peer.lookupCountry=()=>showCountry && filters.country?detectCountry(req):'';
+      Object.assign(peer,preferences({...data,country:''},filters));
       requireState(Array.isArray(topics) && topics.length<=topicLimit);
       peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))]:[];
       peer.reading=readingLanguages().includes(data.reading)?data.reading:'';

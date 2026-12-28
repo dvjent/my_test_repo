@@ -21,7 +21,7 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 [hidden]{display:none!important}
 #matching input{width:20px;min-height:20px;margin:0;accent-color:#6448e9}
 #matching label{display:flex;align-items:center;gap:6px}
-#relay,#matching,#routing,#translation{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
+#geo,#relay,#matching,#routing,#translation{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
 #routing select{max-width:100%;font-size:16px}
 #routing button{color:white;background:#6448e9}
 #routing small{margin:10px 0 0}
@@ -51,6 +51,11 @@ header{min-height:84px;height:auto;padding:12px 0}
 #translation-stats strong{display:block;font-size:17px;margin-top:4px;color:#252339}
 #translation-health[data-warn=true]{color:#ac342a}
 #save-translation{color:white;background:#6448e9}
+#geo form{margin:12px 0 0;padding:0;max-width:none;border:0;display:flex;gap:8px;flex-wrap:wrap}
+#geo input{margin:0;flex:1 1 172px;min-width:0}
+#geo button{margin:0;width:auto}
+#geo small{line-height:1.45}
+#geo-result{display:block;font-weight:600;overflow-wrap:anywhere}
 </style>
 <main>
 <header><b><span>Hello</span> / Moderation</b><div id="account" class="actions" hidden><button id="change">Change password</button><button id="logout">Sign out</button></div></header>
@@ -110,6 +115,18 @@ header{min-height:84px;height:auto;padding:12px 0}
     <button id="save-filters">Save filters</button>
   </nav>
   <small id="filter-status" role="status">Disabling a filter clears it for everyone in the queue. Current calls continue.</small>
+</section>
+<section id="geo">
+  <nav><b>Country detection</b><button id="geo-refresh">Recheck my connection</button></nav>
+  <p id="geo-current"></p>
+  <small id="geo-db"></small>
+  <small id="geo-update"></small>
+  <form id="geo-form">
+    <input id="geo-ip" aria-label="Public IPv4 or IPv6 address" placeholder="Public IPv4 or IPv6 address" maxlength="45" autocomplete="off" spellcheck="false" required>
+    <button>Look up country</button>
+  </form>
+  <output id="geo-result" role="status"></output>
+  <small>Lookups run locally. Test addresses are never saved. A VPN exit may be registered elsewhere. The Connected flag shows your partner’s estimated country.</small>
 </section>
 <section id="translation">
   <nav><b>Text translation</b><button id="test-translation">Test LibreTranslate</button></nav>

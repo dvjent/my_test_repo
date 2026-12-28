@@ -7,6 +7,7 @@ function signedIn(ok){
   $('recovery').hidden=$('update').hidden=true;
   if(!ok){
     version++;
+    $('geo-ip').value=$('geo-result').textContent=$('geo-current').textContent='';
     $('rows').replaceChildren();
     $($('email').value?'password':'email').focus();
   }
@@ -170,6 +171,33 @@ $('apply').onclick=async()=>{
     $('mode').onchange();
   }
 };
+function showGeo(geo){
+  if(!geo) return;
+  const names=new Intl.DisplayNames(['en'],{type:'region'});
+  const describe=entry=>[entry.country?names.of(entry.country)+' ('+entry.country+')':entry.reason,entry.family,entry.source].filter(Boolean).join(' · ');
+  const date=t=>new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC';
+  $('geo-current').textContent='Your connection · '+describe(geo.current);
+  $('geo-db').textContent='IP Location DB · user-country · Built '+date(geo.build)+' · '+geo.state;
+  $('geo-update').textContent=geo.nextCheck?
+    (geo.lastCheck?'Last check this session · '+date(geo.lastCheck)+' · ':'')+'Monthly updates · Next check from '+date(geo.nextCheck):
+    'Automatic updates run on the deployment server.';
+  $('geo-result').textContent=geo.test?'Test result · '+describe(geo.test):'';
+}
+async function checkGeo(ip){
+  const seq=version;
+  $('geo-result').textContent='Checking…';
+  const geo=await request('country-check',{ip});
+  if(seq!==version || $('dashboard').hidden) return;
+  if(geo) showGeo(geo);
+  else $('geo-result').textContent='Could not complete lookup.';
+}
+$('geo-refresh').onclick=()=>checkGeo('');
+$('geo-form').onsubmit=event=>{
+  event.preventDefault();
+  const ip=$('geo-ip').value;
+  $('geo-ip').value='';
+  checkGeo(ip);
+};
 async function load(){
   const seq=++version;
   const result=await request('reports',{filter:$('filter').value,page});
@@ -177,6 +205,7 @@ async function load(){
   signedIn(true);
   $('mail-status').textContent=result.recoveryConfigured?'Password recovery · SMTP configured':'Password recovery · SMTP setup required';
   displayFilters(result.filters);
+  showGeo(result.geo);
   displayTranslation(result.translation);
   if(!applying && !$('mode').disabled) showMode(result.mode,result.turn);
   refreshHealth();

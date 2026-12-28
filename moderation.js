@@ -1,3 +1,4 @@
+import {countryDiagnostics} from './country.js';
 import {activateSix,initTranslation,translationStatus,saveTranslation,testTranslation} from './translation.js';
 import {recoveryConfigured,isAdmin,requestReset,validLink,revokeLinks} from './recovery.js';
 import {turnConfigured,iceServers} from './turn.js';
@@ -161,6 +162,9 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     if(!turnConfigured()) return reply(409);
     return reply(200,{iceServers:iceServers()});
   }
+  if(path==='country-check'){
+    return reply(200,countryDiagnostics(req,typeof data.ip==='string'?data.ip.trim():''));
+  }
   if(path==='translation-status') return reply(200,translationStatus());
   if(path==='translation-test'){
     await testTranslation();
@@ -188,7 +192,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{geo:countryDiagnostics(req),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);

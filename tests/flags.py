@@ -43,5 +43,17 @@ with sync_playwright() as pw:
     b.click('#stop')
     expect(b.locator('#badge')).to_have_text('Connected',timeout=15000)
     expect(b.locator('#badge img')).to_have_count(0)
+    for page in (a,b): page.click('#stop')
+    a.set_extra_http_headers({'X-Real-IP':'80.12.0.1'})
+    b.set_extra_http_headers({'X-Real-IP':'80.128.0.1'})
+    for page,country in [(a,'France'),(b,'Germany')]:
+        page.click('#open-filters')
+        expect(page.locator('#country')).to_have_text('Automatic · '+country)
+        page.uncheck('#hide-country')
+        page.click('#preferences .row button:last-child')
+        page.click('#stop')
+    for page,code in [(a,'DE'),(b,'FR')]:
+        expect(page.locator('#badge img')).to_have_attribute('src','/flags/'+code+'.svg',timeout=15000)
+    print('Reconnected France/Germany OK')
     print('Desktop and mobile partner flags, Next cleanup and opt-out passed')
     browser.close()

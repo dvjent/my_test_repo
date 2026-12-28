@@ -53,10 +53,21 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert admin.evaluate("""async()=> (await fetch('/admin/api/ban',{method:'POST',
            headers:{'Content-Type':'application/json'},body:'{"id":1}'})).status""")==401
         admin.fill('#email','admin@omegle18.me')
+        assert admin.evaluate("""async()=> (await fetch('/admin/api/country-check',{method:'POST',
+           headers:{'Content-Type':'application/json'},body:'{}'})).status""")==401
         admin.fill('#password','wrong')
         admin.click('#login button[type=submit]')
         admin.get_by_text('Incorrect email or password.').wait_for()
         login()
+        expect(admin.locator('#geo-db')).to_contain_text('user-country')
+        admin.fill('#geo-ip','2a01:cb00::1')
+        admin.click('#geo-form button')
+        expect(admin.locator('#geo-result')).to_contain_text('France (FR)')
+        expect(admin.locator('#geo-ip')).to_have_value('')
+        assert admin.eval_on_selector('#geo','e=>e.scrollWidth<=e.clientWidth')
+        admin.set_extra_http_headers({'X-Real-IP':'80.128.0.1'})
+        admin.click('#geo-refresh')
+        expect(admin.locator('#geo-current')).to_contain_text('Germany (DE)')
         admin.get_by_text('Spam or scam').wait_for()
         admin.click('text=Mark reviewed')
         admin.wait_for_selector('#empty')
