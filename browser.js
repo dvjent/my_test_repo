@@ -337,14 +337,23 @@ animateGreeting();
 
 let showOffers=false,offerVersion,loadedVersion,loadingVersion;
 // Keep visibility accounting independent of presence updates and re-renders.
-const seenOffers=new Map();
+// Keep Stop and impression deduplication scoped to this history entry.
+const restoredOffers=history.state?.stoppedOffers;
+const stopped=Array.isArray(restoredOffers);
+const seenOffers=new Map(stopped?restoredOffers:[]);
+function rememberStop(){
+  try{history.replaceState({...history.state,stoppedOffers:showOffers?[...seenOffers]:null},'')}catch{}
+}
 function trackButton(link,clicked=false){
   if(!showOffers || $('offers').hidden || !link.isConnected || (!clicked && document.hidden)) return;
   const {id,revision}=link.dataset;
   const previous=seenOffers.get(revision);
   if(previous && !clicked) return;
   const display=previous || crypto.randomUUID();
-  seenOffers.set(revision,display);
+  if(!previous){
+    seenOffers.set(revision,display);
+    rememberStop();
+  }
   const action=clicked?(previous?'click':'first-click'):'view';
   fetch('/affiliate-event',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({id:Number(id),revision,display,action,showCountry:!$('hide-country').checked}),keepalive:true}).catch(()=>{});
@@ -397,8 +406,11 @@ async function renderOffers(){
   finally{if(loadingVersion===version) loadingVersion=null}
 }
 function offersVisible(visible){
-  if(showOffers!==visible) seenOffers.clear();
-  showOffers=visible;
+  if(showOffers!==visible){
+    seenOffers.clear();
+    showOffers=visible;
+    rememberStop();
+  }
   renderOffers();
   observeOffers();
 }
@@ -475,7 +487,13 @@ function setStopped(stopped){
   toggle.querySelector('span').textContent=stopped?'Start':'Stop';
   toggle.disabled=false;
 }
-const lobbyDevices=deviceSetup();
+const lobbyDevices=deviceSetup(!stopped);
+if(stopped){
+  showOffers=true;
+  status('Chat ended','Press Start to match again.','Camera off');
+  setStopped(true);
+  renderOffers();
+}
 toggle.onclick=begin;
 async function begin(){
   if(!isSecureContext || !navigator.mediaDevices){
@@ -661,8 +679,8 @@ async function begin(){
     clearMatch();
     status('Finding someone…',[$('selected').textContent,topics.size?'Shared topics first.':'','Stop to edit your preferences.'].filter(Boolean).join(' '),'Searching…');
   }
-  const onHide=()=>finish('You left the chat.');
-  function finish(message){
+  const onHide=()=>finish('You left the chat.',false);
+  function finish(message,displayAds=true){
     if(ended) return;
     ended=true;
     review.close();
@@ -676,7 +694,7 @@ async function begin(){
     releaseDevices?.();
     local?.getTracks().forEach(t=>t.stop());
     $('local').hidden=$('controls').hidden=true;
-    offersVisible(true);
+    offersVisible(displayAds);
     status('Chat ended',message,'Camera off');
     $('topics').hidden=false;
     lobbyDevices.show();

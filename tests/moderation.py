@@ -101,6 +101,14 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert visitor.evaluate('document.documentElement.scrollWidth<=innerWidth')
         visitor.locator('#offer-list a').scroll_into_view_if_needed()
         admin.wait_for_function("async()=> (await request('affiliate-stats'))[0].impressions===1",polling=300,timeout=6000)
+        for width in [320,1440]:
+            visitor.set_viewport_size(dict(width=width,height=800))
+            visitor.reload()
+            expect(visitor.locator('#title')).to_have_text('Chat ended')
+            expect(visitor.locator('#partner-heading small')).to_be_visible()
+            visitor.locator('#offer-list a').scroll_into_view_if_needed()
+            assert visitor.evaluate("document.querySelector('#preview-feed').srcObject===null")
+        visitor.set_viewport_size(dict(width=320,height=568))
         visitor.evaluate('window.scrollTo(0,0)')
         visitor.locator('#offer-list a').scroll_into_view_if_needed()
         visitor.context.route('https://example.com/**',lambda route:route.fulfill(body='test'))
@@ -110,6 +118,10 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.wait_for_function("async()=> (await request('affiliate-stats'))[0].clicks===1",polling=300,timeout=6000)
         assert admin.evaluate("async()=> (await request('affiliate-stats'))[0].impressions")==1
         assert 'clicks' not in visitor.request.get(url+'/affiliates').json()[0]
+        search_without_ads(1)
+        visitor.reload()
+        expect(visitor.locator('#offers')).to_be_hidden()
+        expect(visitor.locator('#title')).to_be_empty()
         search_without_ads(1)
         visitor.click('#stop')
         expect(visitor.locator('#title')).to_have_text('Chat ended')

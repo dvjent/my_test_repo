@@ -253,12 +253,12 @@ function microphoneTest(refresh){
 }
 
 // The lobby owns a video-only stream. It never joins a match.
-export function deviceSetup(){
+export function deviceSetup(autoPreview=true){
   const panel=$('setup'),preview=$('preview'),feed=$('preview-feed'),mirror=$('setup-mirror');
   let request=0,inventory=0;
   const micTest=microphoneTest(refresh);
   const dialog=$('setup-dialog'),mini=$('mini-preview'),miniFeed=$('mini-feed');
-  let dialogOnly=false,paused=false,resumePreview=true;
+  let dialogOnly=false,paused=false,resumePreview=autoPreview;
   function syncMini(){
     const stream=dialog.open?feed.srcObject:null;
     if(miniFeed.srcObject!==stream) miniFeed.srcObject=stream;
@@ -419,7 +419,7 @@ export function deviceSetup(){
   });
   media?.addEventListener('devicechange',refresh);
   show();
-  if(!document.hidden){
+  if(autoPreview && !document.hidden){
     resumePreview=false;
     defaultPreview(false);
   }
