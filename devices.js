@@ -1,4 +1,29 @@
 const $=id=>document.getElementById(id);
+function settingsTabs(prefix,onTopics){
+  const tabs=[$(prefix+'-devices-tab'),$(prefix+'-topics-tab')];
+  function select(index){
+    tabs.forEach((tab,i)=>{
+      tab.setAttribute('aria-selected',String(i===index));
+      tab.tabIndex=i===index?0:-1;
+      $(tab.getAttribute('aria-controls')).hidden=i!==index;
+    });
+    if(index===1) onTopics?.();
+  }
+  tabs.forEach((tab,i)=>{
+    tab.onclick=()=>select(i);
+    tab.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+      e.preventDefault();
+      const target=e.key==='Home'?0:e.key==='End'?1:1-i;
+      select(target);
+      tabs[target].focus();
+    };
+  });
+  return ()=>{
+    $(prefix+'-topics').append($('topics'));
+    select(0);
+  };
+}
 const media=navigator.mediaDevices;
 const preferences={};
 for(const key of ['audio','video','facing','mirror']){
@@ -160,7 +185,9 @@ export function deviceControls(stream,getCall,finish,notify){
       if(!closed) refresh();
     }
   }
+  const prepare=settingsTabs('live');
   $('open-devices').onclick=()=>{
+    prepare();
     $('device-status').textContent='';
     dialog.showModal();
     refresh();
@@ -278,7 +305,9 @@ export function deviceSetup(autoPreview=true){
     open('video');
   }
   mini.onclick=()=>togglePreview(true);
+  const prepare=settingsTabs('setup',()=>micTest.stop());
   $('setup-gear').onclick=()=>{
+    prepare();
     $('alert').textContent='';
     $('setup-status').textContent='';
     refresh();

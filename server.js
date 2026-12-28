@@ -1,3 +1,4 @@
+import {topicPresence} from './trends.js';
 import {readingLanguages,translateIncoming} from './translation.js';
 import {monitorTurn,turnHealth} from './turn-health.js';
 import {turnConfigured,iceServers} from './turn.js';
@@ -41,32 +42,13 @@ const files = new Map([
 const online = new Set();
 const subscribers = new Set();
 let offerVersion=randomUUID();
-// Publish counts only for known labels. Never broadcast free-form user input.
-const publicTopics=new Map([
-  'Music','Late Night','Travel','Movies','Gaming','Games','Sports','Food','Cooking','Books',
-  'Art','Anime','Photography','Fitness','Football','Soccer','Basketball','Tennis','Cricket',
-  'Dancing','Dance','Singing','Guitar','Pop','Hip Hop','Rock','K-pop','Rap','Jazz','Concerts',
-  'Fashion','Pets','Dogs','Cats','Nature','Hiking','Camping','Cars','Coffee','Comedy','Memes',
-  'Technology','Tech','Programming','Science','Space','History','Culture','Languages','English',
-  'Spanish','French','Friends','Friendship','Chat','Dating','Relationships','Life','Deep Talk',
-  'Netflix','TV','Reading','Writing','Chess','Minecraft','Roblox','Fortnite','Valorant','Yoga'
-].map(label=>[topicKey(label),label]));
-function trendingTopics(){
-  if(!filters.topics) return [];
-  const counts=new Map();
-  for(const peer of online){
-    for(const topic of peer.topics){
-      const label=publicTopics.get(topic);
-      if(!label) continue;
-      if(!counts.has(label)) counts.set(label,new Set());
-      counts.get(label).add(peer.user);
-    }
-  }
-  return [...counts].map(([label,users])=>[label,users.size])
-    .sort(([a,n],[b,m])=>m-n || a.localeCompare(b)).slice(0,6);
-}
+let trendTimer;
+const trends=topicPresence(()=>{
+  // Coalesce bursts of edits across tabs into one presence update.
+  trendTimer??=setTimeout(()=>{trendTimer=null;broadcast()},100);
+});
 function snapshot(){
-  return 'data: '+JSON.stringify({offerVersion,trending:trendingTopics(),online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
+  return 'data: '+JSON.stringify({offerVersion,trending:filters.topics?trends.ranking():[],online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
 }
 function broadcast(data=snapshot()){
   for(const res of subscribers){
@@ -92,7 +74,7 @@ const server = createServer((req,res) => {
     },()=>{offerVersion=randomUUID();broadcast()}).catch(()=>res.writeHead(500).end());
     return;
   }
-  if(req.method==='POST' && req.url==='/affiliate-event'){
+  if(req.method==='POST' && ['/affiliate-event','/topic-activity'].includes(req.url)){
     const browser=browserId(req);
     const origin=(env.ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https'?'https://':'http://')+req.headers.host;
     if(!browser || req.headers.origin!==origin || req.headers['content-type']!=='application/json')
@@ -103,6 +85,10 @@ const server = createServer((req,res) => {
     req.on('end',()=>{
       if(body.length>512) return res.writeHead(413).end();
       try{
+        if(req.url==='/topic-activity'){
+          if(!filters.topics || banned(browser)) return res.writeHead(403).end();
+          return res.writeHead(trends.update(browser,JSON.parse(body))?204:400).end();
+        }
         const {id,revision,display,action,showCountry}=JSON.parse(body);
         const country=showCountry===true && filters.country?detectCountry(req):'';
         affiliateEvent(browser,id,revision,display,action,country,req.headers);
@@ -138,7 +124,12 @@ const server = createServer((req,res) => {
       'X-Accel-Buffering':'no'});
     res.write(snapshot());
     subscribers.add(res);
-    res.once('close',()=>subscribers.delete(res));
+    const id=browserId(req);
+    const disconnect=id && trends.connect(id);
+    res.once('close',()=>{
+      subscribers.delete(res);
+      disconnect?.();
+    });
     return;
   }
   const file = files.get(req.url.split('?')[0]);
@@ -158,6 +149,7 @@ let serial = 0;
 // Only ready, unpaired sockets enter this pool. Remember the last peer by
 // numeric ID so a disconnected socket cannot be kept alive by its partner.
 function refreshFilters(){
+  if(!filters.topics) trends.reset();
   // Clear disabled fields even for callers who will requeue via Next.
   for(const peer of online){
     Object.assign(peer,preferences(peer,filters));

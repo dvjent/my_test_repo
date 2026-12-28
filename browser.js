@@ -1,7 +1,7 @@
 import {sampleCall} from './sampling.js';
 import {multiPicker} from './country-picker.js';
 import {capture,deviceControls,deviceSetup} from './devices.js';
-import {topicKey,topicLimit,countries,genders,languages} from './topics.js';
+import {publicTopics,topicKey,topicLimit,countries,genders,languages} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
 const next=$('next');
@@ -268,6 +268,11 @@ function applyFilters(filters){
   }
   summarize();
   for(const el of document.querySelectorAll('#topics label,#topic-count,#topic-box,#topic-error,#topic-help')) el.hidden=!filters.topics;
+  $('live-topics-tab').hidden=!filters.topics;
+  $('setup-topics-tab').hidden=!filters.topics && $('open-filters').hidden;
+  for(const prefix of ['setup','live']){
+    if($(prefix+'-topics-tab').hidden && !$(prefix+'-topics').hidden) $(prefix+'-devices-tab').click();
+  }
   if(!filters.topics){
     topics.clear();
     topicInput.value=$('topic-error').textContent='';
@@ -419,7 +424,7 @@ let updateSearchTopics;
 function syncTrends(){
   const searching=!$('search-label').hidden;
   const buttons=$('trend-list').querySelectorAll('button');
-  $('trending').hidden=!enabled.topics || (!searching && ($('topics').hidden || !buttons.length));
+  $('trending').hidden=!enabled.topics || (!searching && ($('setup').hidden || !buttons.length));
   for(const button of buttons){
     const selected=topics.has(button.dataset.key);
     button.title=selected?'Already in your topics':'Add to your topics';
@@ -431,7 +436,13 @@ function syncTrends(){
 function showTrends(items){
   const list=$('trend-list');
   const focused=list.contains(document.activeElement) && document.activeElement.dataset.key;
+  const existing=new Map([...list.children].map(el=>[el.dataset.key,el]));
   list.replaceChildren(...items.map(([label,count])=>{
+    const prior=existing.get(topicKey(label));
+    if(prior){
+      prior.lastElementChild.textContent='('+count+')';
+      return prior;
+    }
     const chip=document.createElement('button'),total=document.createElement('small');
     const key=topicKey(label);
     chip.type='button';
@@ -442,7 +453,6 @@ function showTrends(items){
       $('topic-error').textContent='';
       savePreferences();
       drawTopics();
-      updateSearchTopics?.();
     };
     total.textContent='('+count+')';
     chip.append(label,total);
@@ -456,14 +466,52 @@ function showTrends(items){
   syncTrends();
   if(focused) [...list.children].find(el=>el.dataset.key===focused)?.focus({preventScroll:true});
 }
+// A presence reconnect must not count as user activity. Coalesce input events
+// and send the age of the last interaction, never the input itself.
+let lastInput=Date.now(), activityTimer, lastSent=0, sending=false, dirty=false;
+async function sendActivity(){
+  clearTimeout(activityTimer);
+  activityTimer=null;
+  if(!enabled.topics || presence.readyState!==EventSource.OPEN) return;
+  if(sending){dirty=true;return}
+  const age=Math.max(0,Date.now()-lastInput);
+  if(age>=300000) return;
+  sending=true;
+  lastSent=Date.now();
+  try{
+    const keys=[...topics].filter(key=>publicTopics.has(key));
+    const response=await fetch('/topic-activity',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({keys,age}),signal:AbortSignal.timeout(10000)
+    });
+    if(response.status>=500) throw Error();
+  }catch{
+    activityTimer=setTimeout(sendActivity,15000);
+  }finally{
+    sending=false;
+    if(dirty){dirty=false;sendActivity()}
+  }
+}
+function active(){
+  lastInput=Date.now();
+  if(!activityTimer) activityTimer=setTimeout(sendActivity,Math.max(0,15000-(lastInput-lastSent)));
+}
+for(const type of ['pointerdown','pointermove','keydown','wheel','touchstart','focus'])
+  window.addEventListener(type,active,{passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) active()});
 const presence=new EventSource('/presence');
+let initialSnapshot=true;
+presence.onopen=()=>{initialSnapshot=true};
 presence.onmessage=({data})=>{
   const snapshot=JSON.parse(data);
   const {online,waiting,filters,translation}=snapshot;
   offerVersion=snapshot.offerVersion;
   renderOffers();
   updateLanguages(translation);
+  const resumed=initialSnapshot || !enabled.topics;
+  initialSnapshot=false;
   applyFilters(filters);
+  if(resumed && filters.topics) sendActivity();
   showTrends(snapshot.trending||[]);
   $('online').textContent=online;
   $('waiting').textContent=waiting;
@@ -480,7 +528,16 @@ function status(title, intro, badge){
   $('badge').textContent=badge;
 }
 const topics=new Set(), topicInput=$('topic');
-function drawTopics(){
+let drawnTopics='';
+function drawTopics(notify=true){
+  const signature=JSON.stringify([...topics]);
+  if(signature!==drawnTopics){
+    drawnTopics=signature;
+    if(notify){
+      sendActivity();
+      updateSearchTopics?.();
+    }
+  }
   $('chips').replaceChildren();
   for(const key of topics){
     const chip=document.createElement('button');
@@ -522,8 +579,24 @@ $('topics').onsubmit=e=>{
   topicInput.focus();
 };
 topicInput.oninput=()=>$('topic-error').textContent='';
+for(const id of ['setup-done','devices-done']){
+  $(id).addEventListener('click',e=>{
+    if(topicInput.getClientRects().length && !addTopic()) e.stopImmediatePropagation();
+  },true);
+}
 restorePreferences();
-drawTopics();
+drawTopics(false);
+window.addEventListener('storage',e=>{
+  if(e.key!==preferenceKey || !enabled.topics) return;
+  try{
+    const values=JSON.parse(e.newValue)?.topics || [];
+    if(!Array.isArray(values)) return;
+    topics.clear();
+    for(const key of values.slice(0,topicLimit).map(topicKey)) if(key) topics.add(key);
+    drawTopics(false);
+    updateSearchTopics?.();
+  }catch{}
+});
 const toggle=$('stop');
 function setStopped(stopped){
   toggle.classList.toggle('restart',stopped);
@@ -543,10 +616,8 @@ async function begin(){
     $('alert').textContent='Open this page over HTTPS or localhost to use your camera and microphone.';
     return;
   }
-  if(!addTopic()) return;
   offersVisible(false);
   lobbyDevices.hide();
-  $('topics').hidden=true;
   syncTrends();
   toggle.disabled=true;
   $('alert').textContent='';
@@ -694,7 +765,6 @@ async function begin(){
     }
   };
   function clearMatch(){
-    updateSearchTopics=undefined;
     $('panel').classList.remove('searching');
     $('search-label').hidden=$('trending').hidden=true;
     $('shared').textContent='';
@@ -727,13 +797,13 @@ async function begin(){
     status('','','');
     $('panel').classList.add('searching');
     $('search-label').hidden=false;
-    updateSearchTopics=()=>rpc('topics',[...topics]).catch(()=>{});
     syncTrends();
   }
   const onHide=()=>finish('You left the chat.',false);
   function finish(message,displayAds=true){
     if(ended) return;
     ended=true;
+    updateSearchTopics=undefined;
     review.close();
     clearTimeout(noticeTimer);
     $('notice').textContent='';
@@ -747,9 +817,8 @@ async function begin(){
     $('local').hidden=$('controls').hidden=true;
     offersVisible(displayAds);
     status('Chat ended',message,'Camera off');
-    $('topics').hidden=false;
-    syncTrends();
     lobbyDevices.show();
+    syncTrends();
     setStopped(true);
     toggle.onclick=begin;
   }
@@ -941,12 +1010,12 @@ async function begin(){
       }else pending?.reply(m);
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+    updateSearchTopics=()=>rpc('topics',[...topics]).catch(()=>{});
     capabilities=rpc('join',{topics:[...topics],reading:reading.value,...choices()});
     await capabilities;
   }catch(error){
     if(!local){
       lobbyDevices.show();
-      $('topics').hidden=false;
       syncTrends();
       toggle.disabled=false;
       $('badge').textContent='Camera off';

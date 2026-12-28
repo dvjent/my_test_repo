@@ -470,6 +470,16 @@ header strong svg,#presence{flex:none}
 #mini-preview[aria-pressed=true] span{position:absolute;bottom:3px;padding:2px 7px;background:#161427bb;border-radius:8px;font-size:11px}
 #setup-title{min-width:0;overflow-wrap:anywhere}
 @media(max-width:380px){#setup-title{font-size:18px}}
+.settings-tabs{display:flex;padding:4px;background:#f0eef8;border-radius:14px;margin-bottom:18px;gap:4px}
+.settings-tabs button{flex:1;height:40px;border-radius:11px;color:#524e67;background:transparent;font-size:15px}
+.settings-tabs [aria-selected=true]{color:white;background:#6448e9}
+dialog #topics{margin:0}
+dialog #topics .row :is(label,small){margin:0}
+dialog #topics .row small{display:inline}
+dialog #topics #topic-count{margin-right:auto}
+#live-topics :is(#open-filters,.hint,#selected){display:none}
+#topics .hint{padding-top:12px;border-top:1px solid #ebe9f2}
+@media(max-width:420px){dialog #topics label small{display:none!important}}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -483,21 +493,7 @@ header strong svg,#presence{flex:none}
   <div id="partner-heading"><small>Sponsored Ads</small><b>Live Chat Partners</b></div>
   <div id="offer-list"></div>
 </aside>
-<form id="topics" autocomplete="off">
-  <div class="row"><label for="topic">Topics <small>(optional)</small></label><small id="topic-count"></small>
-    <button type="button" id="open-filters" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Filters</button>
-  </div>
-  <small id="selected"></small>
-  <div id="topic-box">
-    <div id="chips"></div>
-    <div id="topic-entry">
-      <input id="topic" maxlength="32" enterkeyhint="done" aria-describedby="topic-help topic-error">
-      <button type="submit">Add</button>
-    </div>
-  </div>
-  <div id="topic-error" role="alert"></div>
-  <small id="topic-help">Topics are saved on this device.</small>
-</form>
+
 <section id="trending" hidden>
   <h2>Top trending topics</h2>
   <div id="trend-list"></div>
@@ -518,7 +514,7 @@ header strong svg,#presence{flex:none}
     <button id="send" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M3 3l19 9-19 9 4-9-4-9zm4 9h15"/></svg></button>
   </form>
 </div>
-<small class="hint"><span id="flag-hint">Hide your country flag in Filters. </span>Stop turns off your camera and mic.</small>
+
 <div id="alert" role="alert"></div>
 </section>
 <section id="video-panel">
@@ -547,7 +543,7 @@ header strong svg,#presence{flex:none}
 </div></div>
 <div id="setup" role="group" aria-label="Camera and microphone setup">
   <button id="preview" aria-label="Preview camera" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><video id="preview-feed" autoplay muted playsinline hidden></video><span>Preview</span></button>
-  <button id="setup-gear" title="Camera and microphone settings" aria-label="Camera and microphone settings" aria-haspopup="dialog" aria-controls="setup-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19.48,8.90 19.86,10.04 22.34,10.18 22.34,13.82 19.86,13.96 19.48,15.10 18.94,16.17 20.60,18.02 18.02,20.60 16.17,18.94 15.10,19.48 13.96,19.86 13.82,22.34 10.18,22.34 10.04,19.86 8.90,19.48 7.83,18.94 5.98,20.60 3.40,18.02 5.06,16.17 4.52,15.10 4.14,13.96 1.66,13.82 1.66,10.18 4.14,10.04 4.52,8.90 5.06,7.83 3.40,5.98 5.98,3.40 7.83,5.06 8.90,4.52 10.04,4.14 10.18,1.66 13.82,1.66 13.96,4.14 15.10,4.52 16.17,5.06 18.02,3.40 20.60,5.98 18.94,7.83"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+  <button id="setup-gear" title="Devices and topics" aria-label="Devices and topics" aria-haspopup="dialog" aria-controls="setup-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19.48,8.90 19.86,10.04 22.34,10.18 22.34,13.82 19.86,13.96 19.48,15.10 18.94,16.17 20.60,18.02 18.02,20.60 16.17,18.94 15.10,19.48 13.96,19.86 13.82,22.34 10.18,22.34 10.04,19.86 8.90,19.48 7.83,18.94 5.98,20.60 3.40,18.02 5.06,16.17 4.52,15.10 4.14,13.96 1.66,13.82 1.66,10.18 4.14,10.04 4.52,8.90 5.06,7.83 3.40,5.98 5.98,3.40 7.83,5.06 8.90,4.52 10.04,4.14 10.18,1.66 13.82,1.66 13.96,4.14 15.10,4.52 16.17,5.06 18.02,3.40 20.60,5.98 18.94,7.83"/><circle cx="12" cy="12" r="3.5"/></svg></button>
 </div>
 <div id="badge" role="status">Camera off</div>
 <button id="safety" title="Report / Block" aria-label="Report / Block" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z M12 7v5m0 4v.1"/></svg></button>
@@ -556,7 +552,7 @@ header strong svg,#presence{flex:none}
 <button id="mic" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
 <button id="cam" aria-label="Turn camera off"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg></button>
 <button id="flip" hidden title="Flip camera" aria-label="Flip camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-2-3H9L6 6Z M8 12a4 4 0 0 1 7-2l1 1m0-3v3h-3m3 3a4 4 0 0 1-7 2l-1-1m0 3v-3h3"/></svg></button>
-<button id="open-devices" title="Camera and microphone" aria-label="Camera and microphone settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19.48,8.90 19.86,10.04 22.34,10.18 22.34,13.82 19.86,13.96 19.48,15.10 18.94,16.17 20.60,18.02 18.02,20.60 16.17,18.94 15.10,19.48 13.96,19.86 13.82,22.34 10.18,22.34 10.04,19.86 8.90,19.48 7.83,18.94 5.98,20.60 3.40,18.02 5.06,16.17 4.52,15.10 4.14,13.96 1.66,13.82 1.66,10.18 4.14,10.04 4.52,8.90 5.06,7.83 3.40,5.98 5.98,3.40 7.83,5.06 8.90,4.52 10.04,4.14 10.18,1.66 13.82,1.66 13.96,4.14 15.10,4.52 16.17,5.06 18.02,3.40 20.60,5.98 18.94,7.83"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+<button id="open-devices" title="Devices and topics" aria-label="Devices and topics" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19.48,8.90 19.86,10.04 22.34,10.18 22.34,13.82 19.86,13.96 19.48,15.10 18.94,16.17 20.60,18.02 18.02,20.60 16.17,18.94 15.10,19.48 13.96,19.86 13.82,22.34 10.18,22.34 10.04,19.86 8.90,19.48 7.83,18.94 5.98,20.60 3.40,18.02 5.06,16.17 4.52,15.10 4.14,13.96 1.66,13.82 1.66,10.18 4.14,10.04 4.52,8.90 5.06,7.83 3.40,5.98 5.98,3.40 7.83,5.06 8.90,4.52 10.04,4.14 10.18,1.66 13.82,1.66 13.96,4.14 15.10,4.52 16.17,5.06 18.02,3.40 20.60,5.98 18.94,7.83"/><circle cx="12" cy="12" r="3.5"/></svg></button>
 </div>
 </div>
 <div class="row" id="actions" role="group" aria-label="Match controls">
@@ -565,7 +561,12 @@ header strong svg,#presence{flex:none}
 </div>
 </section>
 </main>
-<dialog id="setup-dialog" aria-labelledby="setup-title">
+<dialog id="setup-dialog" aria-label="Settings">
+  <div role="tablist" class="settings-tabs" aria-label="Settings">
+    <button type="button" role="tab" id="setup-devices-tab" aria-controls="setup-inputs" aria-selected="true">Devices</button>
+    <button type="button" role="tab" id="setup-topics-tab" aria-controls="setup-topics" aria-selected="false" tabindex="-1">Topics</button>
+  </div>
+  <div role="tabpanel" id="setup-inputs" aria-labelledby="setup-devices-tab">
   <div class="row">
     <h2 id="setup-title">Camera &amp; microphone</h2>
     <button type="button" id="mini-preview" aria-label="Preview camera" aria-pressed="false">
@@ -584,15 +585,39 @@ header strong svg,#presence{flex:none}
   </div>
   <small>Changes are saved on this device. The mic test stops when you close settings.</small>
   <div id="setup-status" role="alert"></div>
+  </div>
+  <div role="tabpanel" id="setup-topics" aria-labelledby="setup-topics-tab" hidden><form id="topics" autocomplete="off">
+  <div class="row"><label for="topic">Topics <small>(optional)</small></label><small id="topic-count"></small>
+    <button type="button" id="open-filters" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Filters</button>
+  </div>
+  <small id="selected"></small>
+  <div id="topic-box">
+    <div id="chips"></div>
+    <div id="topic-entry">
+      <input id="topic" maxlength="32" enterkeyhint="done" aria-describedby="topic-help topic-error">
+      <button type="submit">Add</button>
+    </div>
+  </div>
+  <div id="topic-error" role="alert"></div>
+  <small id="topic-help">Topics are saved on this device.</small>
+<small class="hint"><span id="flag-hint">Hide your country flag in Filters. </span>Stop turns off your camera and mic.</small>
+</form></div>
   <button id="setup-done">Done</button>
 </dialog>
-<dialog id="devices" aria-labelledby="devices-title">
+<dialog id="devices" aria-label="Settings">
+  <div role="tablist" class="settings-tabs" aria-label="Settings">
+    <button type="button" role="tab" id="live-devices-tab" aria-controls="live-inputs" aria-selected="true">Devices</button>
+    <button type="button" role="tab" id="live-topics-tab" aria-controls="live-topics" aria-selected="false" tabindex="-1">Topics</button>
+  </div>
+  <div role="tabpanel" id="live-inputs" aria-labelledby="live-devices-tab">
   <h2 id="devices-title">Camera &amp; microphone</h2>
   <label>Camera<select id="video-input"></select></label>
   <label>Microphone<select id="audio-input"></select></label>
   <label><input type="checkbox" id="mirror">Mirror my preview</label>
   <small>Changes apply immediately. Mirroring only affects your view.</small>
   <div role="status" id="device-status"></div>
+  </div>
+  <div role="tabpanel" id="live-topics" aria-labelledby="live-topics-tab" hidden></div>
   <button id="devices-done">Done</button>
 </dialog>
 <dialog id="review" aria-labelledby="review-title">

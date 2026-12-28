@@ -36,3 +36,14 @@ export function accepts(a,b){
   return (!a.seeking || a.seeking===b.gender) &&
     (!a.destinations.length || a.destinations.includes(b.country) || (a.worldwide && a.flexible));
 }
+
+// Publish counts only for known labels. Never broadcast free-form user input.
+export const publicTopics=new Map([
+  'Racing','Weather','Music','Late Night','Travel','Movies','Gaming','Games','Sports','Food','Cooking','Books',
+  'Art','Anime','Photography','Fitness','Football','Soccer','Basketball','Tennis','Cricket',
+  'Dancing','Dance','Singing','Guitar','Pop','Hip Hop','Rock','K-pop','Rap','Jazz','Concerts',
+  'Fashion','Pets','Dogs','Cats','Nature','Hiking','Camping','Cars','Coffee','Comedy','Memes',
+  'Technology','Tech','Programming','Science','Space','History','Culture','Languages','English',
+  'Spanish','French','Friends','Friendship','Chat','Dating','Relationships','Life','Deep Talk',
+  'Netflix','TV','Reading','Writing','Chess','Minecraft','Roblox','Fortnite','Valorant','Yoga'
+].map(label=>[topicKey(label),label]));

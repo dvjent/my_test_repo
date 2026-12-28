@@ -1,0 +1,52 @@
+import {publicTopics,topicLimit} from './topics.js';
+
+export const idleMs=300000;
+
+// The homepage stream owns the lifetime of a browser, independently of matching.
+export function topicPresence(changed){
+  const browsers=new Map();
+  function clear(entry){
+    clearTimeout(entry.timer);
+    if(entry.keys.length){
+      entry.keys=[];
+      changed();
+    }
+  }
+  function connect(id){
+    const entry=browsers.get(id) || {tabs:0,keys:[],last:0};
+    browsers.set(id,entry);
+    entry.tabs++;
+    return ()=>{
+      if(--entry.tabs) return;
+      browsers.delete(id);
+      clear(entry);
+    };
+  }
+  function update(id,{keys,age}){
+    if(!Array.isArray(keys) || keys.length>topicLimit || !keys.every(k=>publicTopics.has(k)) ||
+       !Number.isFinite(age) || age<0 || age>=idleMs) return false;
+    const entry=browsers.get(id);
+    if(!entry) return false;
+    const now=Date.now();
+    entry.last=Math.max(entry.last,now-age);
+    clearTimeout(entry.timer);
+    entry.timer=setTimeout(()=>clear(entry),idleMs-(now-entry.last));
+    const next=[...new Set(keys)].sort();
+    if(next.join()!==entry.keys.join()){
+      entry.keys=next;
+      changed();
+    }
+    return true;
+  }
+  function ranking(){
+    const counts=new Map();
+    for(const {keys} of browsers.values()){
+      for(const key of keys){
+        const label=publicTopics.get(key);
+        counts.set(label,(counts.get(label)||0)+1);
+      }
+    }
+    return [...counts].sort(([a,n],[b,m])=>m-n || a.localeCompare(b)).slice(0,6);
+  }
+  return {connect,update,ranking,reset:()=>{for(const entry of browsers.values()) clear(entry)}};
+}

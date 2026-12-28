@@ -12,7 +12,7 @@ FROM node:24-trixie-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/client.js ./
-COPY --chmod=644 favicon.svg analytics.js privacy.html index.html server.js translation.js recovery.js country.js user-country.mmdb turn.js turn-health.js topics.js moderation.js admin.html admin.js package.json ./
+COPY --chmod=644 favicon.svg analytics.js privacy.html index.html trends.js server.js translation.js recovery.js country.js user-country.mmdb turn.js turn-health.js topics.js moderation.js admin.html admin.js package.json ./
 RUN mkdir /data && chown node:node /data
 ENV MODERATION_DB=/data/moderation.sqlite
 USER node

@@ -169,6 +169,8 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         a.set_viewport_size({'width':320,'height':568})
         for page,gender in [(a,'Woman'),(b,'Man')]:
             page.goto(url)
+            page.click('#setup-gear')
+            page.click('#setup-topics-tab')
             page.click('#open-filters')
             page.select_option('#language','es' if page==a else 'de')
             page.uncheck('#any-language')
@@ -179,6 +181,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                 page.uncheck('#worldwide')
             assert page.eval_on_selector('#preferences','d=>d.scrollWidth<=d.clientWidth')
             page.click('#preferences .row button:last-child')
+            page.click('#setup-done')
             page.click('#stop')
         expect(a.locator('#waiting')).to_have_text('2')
         admin.uncheck('#allow-country')
