@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(visitor.locator('#trend-list button')).to_have_count(2)
         admin.fill('#rule-text','TRAIL')
         admin.click('#topic-rule button')
-        expect(visitor.locator('#trend-list button')).to_have_text('Sky Diving(1)')
+        expect(visitor.locator('#trend-list button')).to_have_text(['Sky Diving(1)'])
         expect(visitor.locator('#chips button')).to_have_count(4)
         admin.click('#topics-blocked')
         admin.fill('#topic-search','bird')
