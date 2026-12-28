@@ -28,6 +28,7 @@ const router = await worker.createRouter({mediaCodecs:[
   {kind:'video',mimeType:'video/VP8',clockRate:90000}
 ]});
 const files = new Map([
+  ['/favicon.svg',['image/svg+xml',readFileSync('favicon.svg')]],
   ['/privacy',['text/html',readFileSync('privacy.html')]],
   ['/admin',['text/html',readFileSync('admin.html')]],
   ['/admin/',['text/html',readFileSync('admin.html')]],

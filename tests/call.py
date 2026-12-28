@@ -223,6 +223,8 @@ with sync_playwright() as pw:
             if desktop:
                 assert fixed==[a.locator(s).bounding_box() for s in anchors],(width,height,layout)
                 assert stage['width']>width*.55 and stage['height']>height*.65,stage
+                if width>=1800:
+                    assert fixed[0]["width"]>=590, fixed[0]
                 assert a.is_visible('#backdrop')
                 assert a.evaluate('document.documentElement.scrollHeight<=innerHeight')
             for selector in ['#message','#send','#stop','#next','#mic','#cam','#safety']:
