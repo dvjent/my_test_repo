@@ -96,7 +96,7 @@ function renderTopics(){
   });
   $('topic-list').replaceChildren(...(rows.length?rows:[element('small',query?'No matches.':restrictedView?'No restrictions.':'No active topics.')]));
 }
-async function refreshTopics(action,label){
+async function refreshTopics(action,label,fromInput=false){
   const id=++topicVersion;
   const data=await request('topics',{action,label});
   if(id!==topicVersion || $('dashboard').hidden) return;
@@ -107,13 +107,13 @@ async function refreshTopics(action,label){
   topicData=data;
   if(action){
     $('topic-result').textContent=(action==='remove'?'Removed restriction for “':'Restricted “')+label+'”.';
-    $('rule-text').value='';
+    if(fromInput && $('rule-text').value.trim()===label) $('rule-text').value='';
   }else $('topic-result').textContent='';
   renderTopics();
 }
 $('topic-rule').onsubmit=e=>{
   e.preventDefault();
-  refreshTopics('restrict',$('rule-text').value.trim());
+  refreshTopics('restrict',$('rule-text').value.trim(),true);
 };
 $('topic-refresh').onclick=()=>refreshTopics();
 $('topic-search').oninput=renderTopics;
