@@ -399,7 +399,12 @@ body.in-call{--visible:100dvh}
 .bubble .translated{border-top:1px solid #d6d4e2;margin-top:6px;padding-top:6px;color:#5036bb}
 .translated small{display:block;font-size:12px;color:#625a76}
 @media(max-width:370px){#translation-bar{padding:4px 6px;font-size:12px}}
-footer a{color:#5032ba;white-space:nowrap;text-underline-offset:3px}footer span:empty{display:none}@media(max-width:520px){#secret{display:none}}
+footer{color:#656471;font-size:12px}
+footer a{color:#5032ba;white-space:nowrap;text-decoration:none;font-weight:600;padding:5px 0}
+footer a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
+footer #route:empty{display:none}
+footer #route{margin-right:auto;border-left:1px solid #d8d7df;padding-left:10px}
+@media(max-width:520px){footer #route{display:none}}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Hello</strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -560,6 +565,6 @@ footer a{color:#5032ba;white-space:nowrap;text-underline-offset:3px}footer span:
   <div id="language-list"><p id="no-languages" hidden>No languages found.</p></div>
   <div class="row"><span id="language-count" role="status"></span><button id="clear-languages">Clear all</button><button id="apply-languages">Apply</button></div>
 </dialog>
-<footer><span id="route">P2P may reveal your IP</span><span id="secret"></span><a href="/privacy" target="_blank" rel="noopener">Privacy disclosure</a></footer>
+<footer><span>© 2026 Omegle18.me</span><span id="route"></span><a href="/privacy" target="_blank" rel="noopener">Privacy disclosure</a></footer>
 <script defer src="/client.js"></script>
 </html>

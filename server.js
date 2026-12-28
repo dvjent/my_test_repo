@@ -4,7 +4,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,detectCountry} from './country.js';
 import {countries,topicKey,topicLimit,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -40,7 +40,7 @@ const files = new Map([
 const online = new Set();
 const subscribers = new Set();
 function snapshot(){
-  return 'data: '+JSON.stringify({online:online.size,waiting:waiting.size,filters,translation:readingLanguages()})+'\n\n';
+  return 'data: '+JSON.stringify({online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
 }
 function broadcast(data=snapshot()){
   for(const res of subscribers){
@@ -365,7 +365,11 @@ sockets.on('connection', (ws,req) => {
     finally{busy=false;}
   });
 });
-monitorTurn();
+monitorTurn(health=>{
+  try{
+    if(applyRoutingRelease(health)) broadcast();
+  }catch{console.error('Could not save P2P routing selection')}
+});
 server.listen(Number(env.PORT || 3000),'0.0.0.0');
 
 // Keep the lobby available during the initial provider check.

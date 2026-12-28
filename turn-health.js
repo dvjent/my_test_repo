@@ -100,7 +100,7 @@ async function probe(server,protocol){
 const interval=300000;
 let state={udp:'Pending',tcp:'Pending',checkedAt:null,lastFailure:null};
 export function turnHealth(){return state;}
-async function check(retry=true){
+async function check(onChecked,retry=true){
   const servers=iceServers();
   const results=await Promise.all(['udp','tcp'].map(async protocol=>{
     try{return await probe(servers.find(s=>s.urls.endsWith('='+protocol)),protocol);}
@@ -108,7 +108,7 @@ async function check(retry=true){
   }));
   // A relay may still be starting. Confirm transient network failures once.
   if(retry && results.some(value=>value==='Timeout' || value==='Unreachable')){
-    setTimeout(()=>check(false),5000).unref();
+    setTimeout(()=>check(onChecked,false),5000).unref();
     return;
   }
   const checkedAt=new Date().toISOString();
@@ -116,9 +116,10 @@ async function check(retry=true){
   const failed=results.some(v=>v!=='Healthy');
   state={udp,tcp,checkedAt,lastFailure:failed?{udp,tcp,checkedAt}:state.lastFailure};
   if(failed) console.warn('TURN health',udp,tcp);
-  setTimeout(check,interval).unref();
+  setTimeout(()=>check(onChecked),interval).unref();
+  onChecked?.(state);
 }
-export function monitorTurn(){
-  if(turnConfigured()) void check();
+export function monitorTurn(onChecked){
+  if(turnConfigured()) void check(onChecked);
   else state={...state,udp:'Unconfigured',tcp:'Unconfigured'};
 }

@@ -16,6 +16,38 @@ def start(image,*args,command=()):
         '--user',f'{os.getuid()}:{os.getgid()}','--mount',f'type=bind,src={directory},dst=/data',
         *args,image,*command],text=True).strip()
 
+def bandwidth(pages,mode):
+    # Compare the same synthetic capture in two Chrome tabs. Sum both
+    # receivers' RTP payload, excluding headers, signaling and network overhead.
+    def sample(p):
+        return p.evaluate("""async()=>{
+          const reports=await Promise.all((window.transports||[window.pc]).map(pc=>pc.getStats()));
+          const inbound=reports.flatMap(r=>[...r.values()]).filter(r=>r.type==='inbound-rtp');
+          const bytes=kind=>inbound.filter(r=>r.kind===kind).reduce((n,r)=>n+r.bytesReceived,0);
+          const routes=reports.map(stats=>{
+            const selected=[...stats.values()].find(r=>r.type==='transport' && r.selectedCandidatePairId);
+            const pair=stats.get(selected.selectedCandidatePairId);
+            return [pair.localCandidateId,pair.remoteCandidateId].map(id=>stats.get(id).candidateType);
+          });
+          return {audio:bytes('audio'),video:bytes('video'),time:performance.now(),routes};
+        }""")
+    pages[0].wait_for_timeout(2000)
+    start=[sample(p) for p in pages]
+    for interval in range(3):
+        pages[0].wait_for_timeout(5000)
+        end=[sample(p) for p in pages]
+        kbps=0
+        for a,b in zip(start,end):
+            assert b['routes']==a['routes']
+            for pair in b['routes']:
+                assert ('relay' in pair)==(mode=='turn'),pair
+            for key in ('audio','video'):
+                assert b[key]>a[key],(a,b)
+                kbps+=8*(b[key]-a[key])/(b['time']-a['time'])
+        print('Bandwidth sample',mode,interval+1,'received kbps',round(kbps,2),
+              'estimated server egress kbps',0 if mode=='direct' else round(kbps,2),flush=True)
+        start=end
+
 def chat(relay):
     pages=[]
     for width in [375,1100]:
@@ -39,6 +71,7 @@ def chat(relay):
         if relay: assert kind[0]=='relay',kind
         else: assert all(x in ('host','prflx','srflx') for x in kind),kind
         assert p.eval_on_selector('#remote','v=>v.videoWidth>0 && v.srcObject.getAudioTracks().length===1')
+    bandwidth(pages,'turn' if relay else 'direct')
     switches(pages[0],True)
     if relay:
         admin.select_option('#mode','mediasoup')
@@ -57,7 +90,7 @@ def chat(relay):
     pages[0].close()
     print('Verified media, chat and Next over',kind,flush=True)
 
-def mediasoup_call(firefox, relay):
+def mediasoup_call(firefox, relay, benchmark=False):
     pages=[]
     try:
         for engine in (browser,firefox):
@@ -67,10 +100,10 @@ def mediasoup_call(firefox, relay):
               window.RTCPeerConnection=class extends RTCPeerConnection {
                 constructor(config){
                   const monitored=config?.iceServers?.some(s=>String(s.urls).startsWith('turn:'));
-                  super(monitored && FORCE_RELAY ? {...config,iceTransportPolicy:'relay'} : config);
+                  super(monitored && NO_RELAY ? {...config,iceServers:[]} : monitored && FORCE_RELAY ? {...config,iceTransportPolicy:'relay'} : config);
                   if(monitored) transports.push(this);
                 }
-              }""".replace('FORCE_RELAY','true' if relay else 'false'))
+              }""".replace('NO_RELAY',str(benchmark).lower()).replace('FORCE_RELAY','true' if relay else 'false'))
             devices(p)
             p.goto(url)
             p.click('#stop')
@@ -85,6 +118,9 @@ def mediasoup_call(firefox, relay):
                 function count(){ rendered++; v.requestVideoFrameCallback(count); }
                 v.requestVideoFrameCallback(count);
             }""")
+        if benchmark:
+            bandwidth(pages,'mediasoup')
+            return
         switches(pages[0],False)
         # Confirm both directions stay active and receive fresh audio and video.
         def sample(p):
@@ -167,6 +203,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert connections()['p2p']['direct']==1,connections()
         chat(True)
         assert connections()['p2p']['turn']==1,connections()
+        mediasoup_call(browser,False,benchmark=True)
         firefox=pw.firefox.launch(firefox_user_prefs={'media.navigator.streams.fake':True,
             'media.navigator.permission.disabled':True,'media.peerconnection.ice.loopback':True})
         print('Chrome',browser.version,'Firefox',firefox.version,flush=True)

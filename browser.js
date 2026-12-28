@@ -80,9 +80,6 @@ new ResizeObserver(()=>{
 }).observe(historyBox);
 
 if(location.hash) history.replaceState(null,'','/');
-fetch('/secret-status').then(r=>r.json()).then(s=>{
-  if(s.valid===true) $('secret').textContent='secret retrieved';
-}).catch(()=>{});
 
 const fields=['gender','seeking'];
 const names=new Intl.DisplayNames(['en'],{type:'region'});
@@ -535,7 +532,7 @@ async function begin(){
     old?.stopSampling?.();
     clearTimeout(old?.timer);
     old?.pc?.close();
-    $('route').textContent='P2P may reveal your IP';
+    $('route').textContent='';
     old?.send?.close();
     old?.recv?.close();
     $('remote').srcObject=null;
