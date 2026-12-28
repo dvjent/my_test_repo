@@ -24,6 +24,7 @@ jobs:
         run: |
           docker build --provenance=false -t "$IMAGE" .
           docker run --rm -v "$PWD/tests/trends.mjs:/app/tests/trends.mjs:ro" "$IMAGE" node --test tests/trends.mjs
+          docker run --rm -v "$PWD/tests/sessions.mjs:/app/tests/sessions.mjs:ro" "$IMAGE" node --test tests/sessions.mjs
           docker run --rm -v "$PWD/tests/turn.mjs:/app/tests/turn.mjs:ro" "$IMAGE" node tests/turn.mjs
           docker run -d --name smoke -p 127.0.0.1:3000:3000 "$IMAGE"
           curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/actual.html" http://127.0.0.1:3000/

@@ -298,10 +298,15 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert admin.evaluate('document.documentElement.scrollWidth<=innerWidth')
         admin.click('text=Ban browser')
         b.get_by_text('This browser has been banned from matching.').wait_for(timeout=15000)
-        admin.click('#logout')
-        admin.wait_for_selector('#login')
         stop(proc)
         proc=start()
+        admin.reload()
+        admin.wait_for_selector('#dashboard')
+        with admin.expect_response('**/admin/api/activity') as renewal:
+            admin.mouse.move(20,20)
+        assert renewal.value.status==200
+        admin.click('#logout')
+        admin.wait_for_selector('#login')
         login()
         expect(admin.locator('#personal-cap')).to_have_value('0')
         expect(admin.locator('#topic-cap')).to_have_value('2')

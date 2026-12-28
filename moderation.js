@@ -8,7 +8,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync,readFileSync,unlinkSync} from 'node:fs';
 import {dirname,join} from 'node:path';
-import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
+import {createHash,createHmac,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 
 const derive=promisify(scrypt);
@@ -300,9 +300,18 @@ function compromised(value){
   return createHash('sha256').update(value.slice(0,16)).digest('hex')===
     '836ddaae6afe2ea62c89a79ab78ea7734a91343b243767dadc1549d71593ee44';
 }
-const sessions=new Map();
+const idleMs=2*60*60*1000;
+db.exec('CREATE TABLE IF NOT EXISTS admin_sessions (digest TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
+const pruneSessions=db.prepare('DELETE FROM admin_sessions WHERE expires<=?');
+pruneSessions.run(Date.now());
+// Bind each opaque cookie to the current credential without storing the cookie.
+const sessionKey=token=>createHmac('sha256',activeHash).update(token).digest('hex');
+const session=db.prepare('SELECT expires FROM admin_sessions WHERE digest=?');
+const renew=db.prepare(`UPDATE admin_sessions SET expires=max(expires,?)
+  WHERE digest=? AND expires>? RETURNING expires`);
+const removeSession=db.prepare('DELETE FROM admin_sessions WHERE digest=?');
 let attempts=[], checking=false;
-const validSession=token=>sessions.get(token)>Date.now();
+const validSession=token=>token && session.get(sessionKey(token))?.expires>Date.now();
 const list=db.prepare(`SELECT r.id,r.time,r.reason,r.blocked,r.reviewed,
   substr(r.reporter,1,12) reporter,substr(r.subject,1,12) subject,
   b.created banned,(SELECT count(DISTINCT reporter) FROM reports WHERE subject=r.subject) reporters
@@ -357,23 +366,32 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
         if(!reset && !validSession(token)) return reply(401);
         db.prepare("INSERT OR REPLACE INTO settings VALUES('adminPassword',?)").run(JSON.stringify({bootstrap,hash}));
         activeHash=hash;
-        sessions.clear();
+        db.exec('DELETE FROM admin_sessions');
         revokeLinks();
         attempts=[];
         cookie('',0);
         return reply(200);
       }
     }finally{checking=false;}
-    for(const key of sessions.keys()) if(!validSession(key)) sessions.delete(key);
-    sessions.delete(token);
+    pruneSessions.run(Date.now());
+    if(token) removeSession.run(sessionKey(token));
     const key=randomBytes(32).toString('hex');
-    sessions.set(key,Date.now()+3600000);
-    cookie(key,3600);
+    db.prepare('INSERT INTO admin_sessions VALUES(?,?)').run(sessionKey(key),Date.now()+idleMs);
+    cookie(key,idleMs/1000);
     return reply(200);
   }
   if(!validSession(token)) return reply(401);
+  if(path==='activity'){
+    const now=Date.now();
+    const {age}=data;
+    if(!Number.isSafeInteger(age) || age<0 || age>=idleMs) return reply(400);
+    const row=renew.get(now+idleMs-age,sessionKey(token),now);
+    if(!row) return reply(401);
+    cookie(token,Math.ceil((row.expires-now)/1000));
+    return reply(200);
+  }
   if(path==='logout'){
-    sessions.delete(token);
+    if(token) removeSession.run(sessionKey(token));
     cookie('',0);
     return reply(200);
   }

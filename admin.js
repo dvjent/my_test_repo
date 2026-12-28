@@ -1,7 +1,38 @@
 const $=id=>document.getElementById(id);
 const reasons={spam:'Spam or scam',sexual:'Sexual content',harassment:'Harassment or threats',underage:'Suspected minor',other:'Other violation'};
 let page=0,version=0;
+// Only real input renews the session. Coalesce bursts and preserve the last
+// event's timestamp even when a background tab delays the timer.
+let authenticated=false,lastInput=0,lastSent=0,activityTimer;
+function sendActivity(){
+  clearTimeout(activityTimer);
+  activityTimer=null;
+  const age=Date.now()-lastInput;
+  if(!authenticated || age<0 || age>=7200000) return;
+  lastSent=Date.now();
+  fetch('/admin/api/activity',{method:'POST',keepalive:true,
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({age})})
+    .then(res=>{if(res.status===401 && authenticated) signedIn(false);})
+    .catch(()=>{}); // A transient network error is not a sign-out.
+}
+function recordInput(event){
+  if(!authenticated || !event.isTrusted || document.hidden) return;
+  lastInput=Date.now();
+  if(lastInput-lastSent>=15000) sendActivity();
+  else if(!activityTimer) activityTimer=setTimeout(sendActivity,15000-(lastInput-lastSent));
+}
+for(const type of ['pointerdown','pointermove','keydown','wheel','touchmove','input'])
+  document.addEventListener(type,recordInput,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && activityTimer) sendActivity();
+});
 function signedIn(ok){
+  authenticated=ok;
+  if(!ok){
+    clearTimeout(activityTimer);
+    activityTimer=null;
+    lastSent=0;
+  }
   $('login').hidden=ok;
   $('dashboard').hidden=$('account').hidden=!ok;
   $('recovery').hidden=$('update').hidden=true;
