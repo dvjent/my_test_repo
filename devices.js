@@ -28,8 +28,11 @@ async function acquireInputs(constraints){
   }
   return stream;
 }
+function audioConstraints(){
+  return preferences.audio?{deviceId:{exact:preferences.audio}}:true;
+}
 export function capture(){
-  return acquireInputs({video:videoConstraints(),audio:preferences.audio?{deviceId:{exact:preferences.audio}}:true});
+  return acquireInputs({video:videoConstraints(),audio:audioConstraints()});
 }
 
 export function deviceControls(stream,getCall,finish,notify){
@@ -173,10 +176,83 @@ export function deviceControls(stream,getCall,finish,notify){
   };
 }
 
+// This local analyser has no playback connection. Each test owns its stream,
+// including while a permission prompt or a source switch is pending.
+function microphoneTest(refresh){
+  const button=$('test-mic'),meter=$('mic-level');
+  let active;
+  function level(value){
+    meter.style.setProperty('--empty',(100-value)+'%');
+    meter.setAttribute('aria-valuenow',String(value));
+  }
+  function stop(){
+    const test=active;
+    if(!test) return;
+    active=null;
+    clearInterval(test.interval);
+    clearTimeout(test.timeout);
+    test.stream?.getTracks().forEach(t=>t.stop());
+    test.context?.close().catch(()=>{});
+    button.textContent='Test mic';
+    button.setAttribute('aria-pressed','false');
+    level(0);
+  }
+  async function start(){
+    stop();
+    const test=active={};
+    $('alert').textContent='';
+    button.textContent='Cancel';
+    button.setAttribute('aria-pressed','true');
+    try{
+      const context=test.context=new AudioContext();
+      const ready=context.resume();
+      ready.catch(()=>{}); // A cancelled permission prompt can close the context.
+      const stream=await acquireInputs({audio:audioConstraints()});
+      if(active!==test){
+        stream.getTracks().forEach(t=>t.stop());
+        return;
+      }
+      test.stream=stream;
+      stream.getAudioTracks()[0].onended=()=>{
+        if(active!==test) return;
+        stop();
+        $('alert').textContent='Microphone disconnected. Select another mic to test.';
+      };
+      test.timeout=setTimeout(stop,30000);
+      refresh();
+      await ready;
+      if(active!==test) return;
+      const analyser=context.createAnalyser();
+      analyser.fftSize=2048;
+      test.source=context.createMediaStreamSource(stream);
+      test.source.connect(analyser);
+      const samples=new Float32Array(analyser.fftSize);
+      let displayed=0;
+      button.textContent='Stop test';
+      test.interval=setInterval(()=>{
+        analyser.getFloatTimeDomainData(samples);
+        let energy=0;
+        for(const sample of samples) energy+=sample*sample;
+        // Map RMS from -60 dBFS to 0 dBFS with a short release.
+        const db=10*Math.log10(energy/samples.length || 1e-12);
+        displayed=Math.max(displayed-8,Math.min(100,Math.round((db+60)*100/60)));
+        level(displayed);
+      },50);
+    }catch{
+      if(active!==test) return;
+      stop();
+      $('alert').textContent='Could not test this microphone. Check permissions or choose another mic.';
+    }
+  }
+  button.onclick=()=>active?stop():start();
+  return {stop,switchInput(){if(active) start()}};
+}
+
 // The lobby owns a video-only stream. It never joins a match.
 export function deviceSetup(){
   const panel=$('setup'),preview=$('preview'),feed=$('preview-feed'),mirror=$('setup-mirror');
   let request=0,inventory=0;
+  const micTest=microphoneTest(refresh);
   function syncMirror(){
     const facing=feed.srcObject?.getVideoTracks()[0]?.getSettings().facingMode || preferences.facing;
     mirror.checked=preferences.mirror?preferences.mirror==='true':facing!=='environment';
@@ -258,10 +334,12 @@ export function deviceSetup(){
     input.onchange=()=>{
       $('alert').textContent='';
       if(input.value==='permission'){
+        if(kind==='audio') micTest.stop();
         save(kind,'');
         return open(kind);
       }
       save(kind,input.value);
+      if(kind==='audio') micTest.switchInput();
       if(kind==='video'){
         save('facing','');
         if(feed.srcObject || preview.hasAttribute('aria-busy')) open(kind);
@@ -274,12 +352,16 @@ export function deviceSetup(){
     syncMirror();
     refresh();
   }
+  function release(){
+    stop();
+    micTest.stop();
+  }
   function hide(){
     panel.hidden=true;
-    stop();
+    release();
   }
-  window.addEventListener('pagehide',stop);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) stop()});
+  window.addEventListener('pagehide',release);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) release()});
   media?.addEventListener('devicechange',refresh);
   show();
   return {show,hide};

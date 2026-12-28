@@ -85,6 +85,34 @@ with sync_playwright() as pw:
         setup=browser.new_page(viewport={'width':width,'height':height})
         devices(setup)
         setup.goto(url)
+        setup.evaluate("""()=>{
+          const md=navigator.mediaDevices, capture=md.getUserMedia.bind(md);
+          window.testTracks=[];
+          md.getUserMedia=async constraints=>{
+            const stream=await capture(constraints);
+            if(!constraints.video) testTracks.push(...stream.getAudioTracks());
+            return stream;
+          };
+        }""")
+        assert setup.get_attribute('#mic-level','aria-valuenow')=='0'
+        setup.evaluate("window.rejectOnce='NotAllowedError'")
+        setup.click('#test-mic')
+        setup.wait_for_selector('#alert:not(:empty)')
+        assert setup.get_attribute('#test-mic','aria-pressed')=='false'
+        setup.click('#test-mic')
+        setup.wait_for_function("()=>+document.querySelector('#mic-level').getAttribute('aria-valuenow')>0")
+        setup.select_option('#setup-audio','audio2')
+        setup.wait_for_function("""()=>testTracks.length===2 && testTracks[0].readyState==='ended' &&
+          testTracks[1].getSettings().deviceId==='audio2' && document.querySelector('#test-mic').textContent==='Stop test'""")
+        setup.click('#test-mic')
+        assert setup.evaluate("testTracks.every(t=>t.readyState==='ended')")
+        assert setup.get_attribute('#mic-level','aria-valuenow')=='0'
+        setup.evaluate("window.holdCapture=true")
+        setup.click('#test-mic')
+        setup.wait_for_function("()=>!!window.releaseCapture")
+        setup.click('#test-mic')
+        setup.evaluate("window.holdCapture=false;releaseCapture()")
+        setup.wait_for_function("()=>held.getAudioTracks()[0].readyState==='ended'")
         setup.select_option('#setup-video','video2')
         setup.select_option('#setup-audio','audio2')
         setup.check('#setup-mirror')
@@ -103,16 +131,20 @@ with sync_playwright() as pw:
         setup.click('#preview')
         setup.wait_for_function("()=>document.querySelector('#preview-feed').readyState>=2")
         setup.evaluate("window.previewStream=document.querySelector('#preview-feed').srcObject")
+        setup.click('#test-mic')
+        setup.wait_for_function("()=>document.querySelector('#test-mic').textContent==='Stop test'")
+        counts(setup,0,0)
         setup.click('#stop')
         waiting(setup)
         assert setup.is_hidden('#setup')
+        assert setup.get_attribute('#test-mic','aria-pressed')=='false'
         assert setup.evaluate('''previewStream.getVideoTracks()[0].readyState==='ended' &&
           ['video','audio'].every(k=>inputTrack(k).getSettings().deviceId===k+'2')''')
         setup.click('#stop')
         setup.wait_for_selector('#setup')
         counts(setup,0,0)
         setup.close()
-    print('Local preview, device preferences, joining and Stop passed')
+    print('Mic levels, source switching, cancellation, local preview, joining and Stop passed')
     lobby=browser.new_page()
     lobby.goto(url)
     counts(lobby,0,0)

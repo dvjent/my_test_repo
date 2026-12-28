@@ -345,7 +345,7 @@ body.in-call{--visible:100dvh}
 #language-picker .language-grid small{font-size:13px}
 @media(max-width:520px){#language-picker .language-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* The setup strip occupies the lower edge only before matching. */
-#stage{--dock:clamp(104px,17vh,176px)}
+#stage{--dock:clamp(128px,17vh,176px)}
 #stage:has(#setup:not([hidden])) #art{height:calc(100% - var(--dock));object-fit:contain}
 #setup{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:clamp(14px,3cqw,32px);height:var(--dock);padding:0 3% 2%;background:linear-gradient(transparent,#1b1a25)}
 #preview{position:relative;overflow:hidden;flex:none;width:min(28%,var(--dock) * 1.4);height:92%;border:1px solid #ffffff54;background:#15141e;color:white;flex-direction:column;padding:0;gap:7px;font-size:14px;transform:none}
@@ -359,8 +359,14 @@ body.in-call{--visible:100dvh}
 #sources label:has(select){display:grid;grid-template-columns:auto 1fr}
 #sources svg{width:18px;height:18px;stroke:#c2b3ff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #sources select{grid-column:1/-1;border:1px solid #ffffff40;background:#373642;color:white;color-scheme:dark;border-radius:10px;padding:0 9px;height:42px;font:16px Arial;width:100%;min-width:0;text-overflow:ellipsis}
-#sources label:last-child{grid-column:1/-1;font-size:13px;font-weight:400}
+#sources .mirror-choice{font-size:13px;font-weight:400}
 #setup-mirror{accent-color:#8368ff;width:17px;height:17px;margin:0}
+#mic-check{display:flex;align-items:center;gap:9px;min-width:0}
+#test-mic{background:#413b60;color:#e6e0ff;height:34px;padding:0 12px;font-size:13px;border-radius:9px;white-space:nowrap;transform:none}
+#test-mic:hover{background:#514873}
+#test-mic[aria-pressed=true]{background:#6147d8;color:white}
+#mic-level{flex:1;height:13px;border-radius:3px;background:#545262;mask-image:repeating-linear-gradient(to right,#000 0 calc(8.333% - 2px),transparent calc(8.333% - 2px) 8.333%)}
+#mic-level i{display:block;height:100%;background:linear-gradient(to right,#bffa85 73%,#ffd461 82%,#ff788c 98%);clip-path:inset(0 var(--empty,100%) 0 0)}
 @container(max-width:620px){
   #setup{gap:10px;padding:0 10px 9px}
   #preview{font-size:12px;width:30%}
@@ -369,13 +375,17 @@ body.in-call{--visible:100dvh}
   #sources label span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   #sources svg{flex:none;width:16px}
   #sources select{height:34px;padding:0 4px;font-size:16px}
-  #sources label:last-child{font-size:12px}
+  #sources .mirror-choice{position:absolute;left:10px;bottom:8px;width:calc(30% - 6px);justify-content:center;gap:4px;font-size:12px}
+  #sources .mirror-choice em{display:none}
+  #setup #preview{height:calc(100% - 24px);align-self:flex-start}
+  #sources #mic-check{margin-left:21px}
+  #sources #test-mic{font-size:12px;padding:0 7px}
   #preview.active span{font-size:11px;padding:4px}
 }
 @media(max-width:800px){
-  #stage{--dock:110px}
+  #stage{--dock:122px}
   body:not(.in-call) #video-panel:has(#setup:not([hidden])){min-height:292px}
-  body:not(.in-call) #stage:has(#setup:not([hidden])){min-height:176px}
+  body:not(.in-call) #stage:has(#setup:not([hidden])){min-height:182px}
   #stage:has(#setup:not([hidden])) #badge{top:6px;left:6px;padding:5px 7px;font-size:10px}
 }
 @media(max-width:800px) and (max-height:680px){
@@ -445,7 +455,11 @@ body.in-call{--visible:100dvh}
   <div id="sources">
     <label><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><span>Camera</span><select id="setup-video"><option value="">Default camera</option></select></label>
     <label><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg><span>Microphone</span><select id="setup-audio"><option value="">Default mic</option></select></label>
-    <label><input type="checkbox" id="setup-mirror" checked>Mirror my preview</label>
+    <label class="mirror-choice"><input type="checkbox" id="setup-mirror" checked>Mirror<em style="font-style:normal;margin-left:-3px">my preview</em></label>
+    <div id="mic-check">
+      <button type="button" id="test-mic" aria-pressed="false" aria-controls="mic-level" title="Test locally for 30 seconds without playback">Test mic</button>
+      <div id="mic-level" role="meter" aria-label="Microphone level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    </div>
   </div>
 </div>
 <div id="badge" role="status">Camera off</div>
