@@ -7,6 +7,8 @@ function signedIn(ok){
   $('recovery').hidden=$('update').hidden=true;
   if(!ok){
     topicVersion++;
+    $('topic-cap').value=$('topic-cap-status').textContent='';
+    capEdited=false;
     topicData={rules:[],active:[]};
     $('topic-list').replaceChildren();
     $('topic-result').textContent=$('topic-search').value=$('rule-text').value='';
@@ -73,7 +75,7 @@ function card(row){
   return item;
 }
 const filterKeys=['country','gender','language','topics'];
-let topicVersion=0,restrictedView=false,topicData={rules:[],active:[]};
+let capEdited=false,topicVersion=0,restrictedView=false,topicData={rules:[],active:[]};
 function renderTopics(){
   const {rules,active}=topicData;
   $('topics-live').textContent='Active ('+active.length+')';
@@ -87,7 +89,7 @@ function renderTopics(){
     if(!label.toLowerCase().includes(query)) return;
     const row=document.createElement('div'),name=element('b',label);
     name.dir='auto';
-    if(!restrictedView) name.append(element('small',count+' active'+(index<6?' · Top six':'')));
+    if(!restrictedView) name.append(element('small',count+' active'+(!topicData.cap || index<topicData.cap?' · Public':' · Outside limit')));
     const button=element('button',restrictedView?'Remove':'Restrict');
     if(!restrictedView) button.className='danger';
     button.onclick=()=>refreshTopics(restrictedView?'remove':'restrict',label);
@@ -98,19 +100,40 @@ function renderTopics(){
 }
 async function refreshTopics(action,label,fromInput=false){
   const id=++topicVersion;
-  const data=await request('topics',{action,label});
+  const data=await request('topics',action==='cap'?{action,cap:label}:{action,label});
   if(id!==topicVersion || $('dashboard').hidden) return;
   if(!data){
+    if(action==='cap'){
+      $('topic-cap-status').textContent='Could not save. Enter a nonnegative whole number.';
+      return;
+    }
     $('topic-result').textContent='Could not update topics. Check the word or phrase and try again.';
     return;
   }
   topicData=data;
-  if(action){
+  if(action==='cap'){
+    $('topic-cap-status').textContent=data.cap?'Limit saved. Showing up to '+data.cap+'.':'Limit saved. Showing all eligible topics.';
+    capEdited=false;
+  }
+  if(!capEdited) $('topic-cap').value=data.cap || '';
+  if(action && action!=='cap'){
     $('topic-result').textContent=(action==='remove'?'Removed restriction for “':'Restricted “')+label+'”.';
     if(fromInput && $('rule-text').value.trim()===label) $('rule-text').value='';
   }else $('topic-result').textContent='';
   renderTopics();
 }
+$('topic-cap').oninput=()=>{
+  capEdited=true;
+  $('topic-cap-status').textContent='';
+};
+$('topic-cap-form').onsubmit=async e=>{
+  e.preventDefault();
+  const input=$('topic-cap');
+  const button=e.target.querySelector('button');
+  input.disabled=button.disabled=true;
+  try{await refreshTopics('cap',Number(input.value))}
+  finally{input.disabled=button.disabled=false}
+};
 $('topic-rule').onsubmit=e=>{
   e.preventDefault();
   refreshTopics('restrict',$('rule-text').value.trim(),true);

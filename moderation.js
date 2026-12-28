@@ -218,6 +218,7 @@ initTranslation(db);
 export const connections=analytics(db);
 export const applyTranslationRelease=()=>activateSix(db);
 const defaults={country:true,gender:true,language:true,topics:true};
+export let trendCap=Number(db.prepare("SELECT value FROM settings WHERE name='trendCap'").get()?.value || 0);
 // Seed only on first use. An intentionally empty list survives restarts.
 const savedRules=db.prepare("SELECT value FROM settings WHERE name='trendRestrictions'").get();
 export const restrictions=new Set(savedRules?JSON.parse(savedRules.value):[
@@ -375,7 +376,11 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     return reply(200);
   }
   if(path==='topics'){
-    if(data.action!==undefined){
+    if(data.action==='cap'){
+      if(!Number.isSafeInteger(data.cap) || data.cap<0) return reply(422);
+      db.prepare("INSERT OR REPLACE INTO settings VALUES('trendCap',?)").run(String(data.cap));
+      trendCap=data.cap;
+    }else if(data.action!==undefined){
       const key=ruleKey(data.label);
       if(!key || !['restrict','remove'].includes(data.action)) return reply(422);
       const updated=new Set(restrictions);
@@ -385,7 +390,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
       restrictions.clear();
       for(const item of updated) restrictions.add(item);
     }
-    return reply(200,{rules:[...restrictions].sort(),active:trendOverview(!!data.action)});
+    return reply(200,{cap:trendCap,rules:[...restrictions].sort(),active:trendOverview(!!data.action)});
   }
   if(path==='affiliate-stats'){
     const {start,end}=data;

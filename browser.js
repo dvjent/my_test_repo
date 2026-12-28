@@ -994,8 +994,17 @@ async function begin(){
         next.disabled=false;
         resetChat(true);
         const common=languages.includes(m.language)?[languageName(m.language)]:[];
-        if(m.shared?.length) common.push(...m.shared);
-        if(common.length) $('shared').textContent='In common · '+common.join(' · ');
+        if(common.length || m.shared?.length){
+          const shared=$('shared');
+          shared.textContent='In common · '+common.join(' · ');
+          if(m.shared?.length){
+            const names=document.createElement('span');
+            names.className='shared-topics';
+            names.textContent=m.shared.join(' · ');
+            if(common.length) shared.append(' · ');
+            shared.append(names);
+          }
+        }
         const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream()};
         if(reading.value) rpc('reading',reading.value,call).catch(()=>{});
         call.timer=setTimeout(()=>{if(current===call) broken()},20000);

@@ -72,6 +72,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             visitor.press('#topic','Enter')
         visitor.click('#setup-done')
         expect(visitor.locator('#trend-list button')).to_have_text(['bird watching(1)','Sky Diving(1)','trail running(1)'])
+        assert 'Bird Watching' in visitor.locator('#trend-list button').first.inner_text()
         admin.click('#topic-refresh')
         admin.fill('#rule-text','TRAIL')
         admin.locator('#topic-list>div',has_text='bird watching').locator('button').click()
@@ -87,7 +88,31 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.locator('#topic-list button').click()
         expect(visitor.locator('#trend-list button')).to_have_count(2)
         assert admin.eval_on_selector('#topic-manager','s=>s.scrollWidth<=s.clientWidth')
+        sources=[]
+        for group in range(4):
+            source=browser.new_page()
+            keys=['outdoor adventure '+str(group*5+i) for i in range(5)]
+            keys[0]='music'
+            source.add_init_script("localStorage.setItem('hello.matchPreferences.v1',JSON.stringify({privateTopics:[],topics:"+json.dumps(keys)+"}))")
+            source.goto(url)
+            sources.append(source)
+        buttons=visitor.locator('#trend-list button')
+        expect(buttons).to_have_count(19)
+        expect(buttons.first).to_have_text('Music(4)')
+        for width,height in [(375,740),(1440,900)]:
+            visitor.set_viewport_size({'width':width,'height':height})
+            assert visitor.eval_on_selector('#trend-list','''list=>{
+              list.scrollTop=list.scrollHeight;
+              return list.scrollTop>0 && list.scrollWidth<=list.clientWidth &&
+                list.lastElementChild.getBoundingClientRect().bottom<=list.getBoundingClientRect().bottom+1;
+            }''')
+        admin.fill('#topic-cap','2')
+        admin.click('#topic-cap-form button')
+        expect(buttons).to_have_text(['Music(4)','bird watching(1)'])
+        expect(admin.locator('#topics-live')).to_have_text('Active (19)')
+        for source in sources: source.close()
         visitor.close()
+        print('Unlimited ranking, scrolling and live admin cap passed')
         print('Custom trends, restrictions, restoration and private matching preferences passed')
         admin.click('#new-offer')
         admin.fill('#offer-label','Try a new language')
@@ -241,6 +266,10 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         stop(proc)
         proc=start()
         login()
+        expect(admin.locator('#topic-cap')).to_have_value('2')
+        admin.fill('#topic-cap','')
+        admin.click('#topic-cap-form button')
+        expect(admin.locator('#topic-cap-status')).to_contain_text('Showing all')
         assert 'trail' in admin.evaluate("async()=> (await request('topics')).rules")
         expect(admin.locator('#offer-rows')).to_contain_text('Learn a language')
         assert admin.evaluate("async()=> (await request('affiliate-stats'))[0].clicks")==1

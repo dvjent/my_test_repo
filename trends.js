@@ -47,7 +47,7 @@ export function topicPresence(changed,restrictions=new Set()){
     }
     return true;
   }
-  function ranking(limit=6){
+  function ranking(limit=Infinity){
     const counts=new Map();
     for(const {keys} of browsers.values()){
       for(const key of keys){
