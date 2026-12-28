@@ -28,7 +28,7 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 #layouts button:focus-visible{outline:2px solid #24232e;outline-offset:1px}
 #layouts svg{width:26px;height:26px}
 #orb{position:absolute;inset:0;width:100%;height:100%;display:none;place-items:center;container-type:size;pointer-events:none;overflow:hidden}
-#stage.paired #orb:not([hidden]){display:grid}
+#stage:not(.paired) #local:not([hidden]) + #orb{display:grid;background:radial-gradient(ellipse at center,#252337,#17171f 75%)}
 #orb>div{position:relative;width:min(210px,88cqmin);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#7450fc57,#7553ef22 46%,transparent 71%)}
 #orb i,#orb b{position:absolute;border-radius:50%}
 #orb i{inset:12%;border:1px solid #b4a4ff;box-shadow:0 0 6px #866dff70,inset 0 0 6px #866dff50;opacity:.2}
@@ -44,14 +44,14 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 @keyframes orb-breathe{0%,100%{transform:scale(.88);opacity:.8}50%{transform:scale(1.12);opacity:1}}
 @keyframes orb-wave{0%,100%{transform:scale(.91)}50%{transform:scale(1.08);border-color:#e1dcff}}
 #local{transform:scaleX(-1)}
-#stage.paired #art{display:none}
+#stage:has(>#local:not([hidden])) #art{display:none}
 #stage.paired{background:#f8f8f3}
 #stage.paired video{background:#24232e}
-#stage.paired[data-layout=stacked] :is(video,#orb){height:calc(50% - 1px)}
-#stage.paired[data-layout=stacked] :is(#local,#orb){top:auto}
-#stage.paired[data-layout=split] :is(video,#orb){width:calc(50% - 1px)}
-#stage.paired[data-layout=split] :is(#local,#orb){left:auto}
-#stage.paired[data-layout=pip] :is(#local,#orb){width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
+#stage[data-layout=stacked] > :is(video,#orb){height:calc(50% - 1px)}
+#stage[data-layout=stacked] #local{top:auto}
+#stage[data-layout=split] > :is(video,#orb){width:calc(50% - 1px)}
+#stage[data-layout=split] #local{left:auto}
+#stage[data-layout=pip] #local{width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
 #controls{position:absolute;bottom:22px;left:0;right:0;justify-content:center}
 #controls button{background:#ffffffed;color:#181820;border-radius:50%;width:50px;height:50px;padding:0}
 #controls button.off{background:#e24155;color:white}
@@ -94,8 +94,8 @@ header{margin-bottom:0}
 #presence.live span:first-child:before{background:#289653;box-shadow:0 0 0 4px #28965316}
 #stage{container-type:inline-size}
 @container (max-width:410px){
-  #stage.paired[data-layout=pip] :is(#local,#orb){bottom:12px;left:12px;border-radius:12px}
-  #stage.paired[data-layout=pip] #controls{left:26%}
+  #stage[data-layout=pip] #local{bottom:12px;left:12px;border-radius:12px}
+  #stage[data-layout=pip] #controls{left:26%}
 }
 @media(max-width:450px){
   #presence{font-size:13px;gap:8px}
@@ -175,13 +175,12 @@ body.in-call{--visible:100dvh}
   #layouts svg{width:22px;height:22px}
   @media(min-width:1050px){#layouts button:after{content:attr(aria-label)}}
   #video-panel #stage{width:100%;flex:1;min-height:0;max-height:none;aspect-ratio:auto;border-radius:22px;background:#24232e}
-  #stage.paired video{object-fit:contain;background:transparent}
-  #stage.paired[data-layout=pip] :is(#local,#orb){width:21%}
-  #stage.paired[data-layout=pip] #local{background:#24232e;object-fit:cover}
-  #stage.paired:after{content:"You";position:absolute;bottom:14px;left:14px;z-index:2;
+  #stage > video{object-fit:contain;background:transparent}
+  #stage[data-layout=pip] #local{width:21%;background:#24232e;object-fit:cover}
+  #stage:has(>#local:not([hidden])):after{content:"You";position:absolute;bottom:14px;left:14px;z-index:2;
     background:#151420bf;padding:6px 10px;border-radius:20px;font-size:13px;pointer-events:none}
-  #stage.paired[data-layout=pip]:after{bottom:24px;left:24px}
-  #stage.paired[data-layout=split]:after{left:calc(50% + 14px)}
+  #stage:has(>#local:not([hidden]))[data-layout=pip]:after{bottom:24px;left:24px}
+  #stage:has(>#local:not([hidden]))[data-layout=split]:after{left:calc(50% + 14px)}
   #stage.paired canvas{display:block;width:100%;height:100%;position:absolute;inset:0;filter:blur(30px) brightness(.55);transform:scale(1.1)}
   #actions{flex:none}
   #actions #controls{position:static;margin-right:auto}
@@ -327,7 +326,7 @@ body.in-call{--visible:100dvh}
 #notice{max-width:94%;white-space:normal;text-align:center;width:max-content}
 #stage #controls{gap:6px}
 @container (max-width:350px){
-  #stage.paired[data-layout=pip] #controls{left:30%}
+  #stage[data-layout=pip] #controls{left:30%}
   #stage #controls{gap:4px}
   #stage #controls button{width:40px;height:40px}
 }
@@ -507,7 +506,7 @@ header strong svg,#presence{flex:none}
 </svg>
 <canvas id="backdrop" width="80" height="60" aria-hidden="true"></canvas>
 <video id="remote" autoplay playsinline hidden></video><video id="local" autoplay muted playsinline hidden></video>
-<div id="orb" hidden aria-hidden="true"><div><i></i><i></i><i></i><b></b></div></div>
+<div id="orb" aria-hidden="true"><div><i></i><i></i><i></i><b></b></div></div>
 <div id="setup" role="group" aria-label="Camera and microphone setup">
   <button id="preview" aria-label="Preview camera" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><video id="preview-feed" autoplay muted playsinline hidden></video><span>Preview</span></button>
   <button id="setup-gear" title="Camera and microphone settings" aria-label="Camera and microphone settings" aria-haspopup="dialog" aria-controls="setup-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19.48,8.90 19.86,10.04 22.34,10.18 22.34,13.82 19.86,13.96 19.48,15.10 18.94,16.17 20.60,18.02 18.02,20.60 16.17,18.94 15.10,19.48 13.96,19.86 13.82,22.34 10.18,22.34 10.04,19.86 8.90,19.48 7.83,18.94 5.98,20.60 3.40,18.02 5.06,16.17 4.52,15.10 4.14,13.96 1.66,13.82 1.66,10.18 4.14,10.04 4.52,8.90 5.06,7.83 3.40,5.98 5.98,3.40 7.83,5.06 8.90,4.52 10.04,4.14 10.18,1.66 13.82,1.66 13.96,4.14 15.10,4.52 16.17,5.06 18.02,3.40 20.60,5.98 18.94,7.83"/><circle cx="12" cy="12" r="3.5"/></svg></button>

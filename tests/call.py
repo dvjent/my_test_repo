@@ -22,6 +22,7 @@ with sync_playwright() as pw:
     def waiting(page):
         page.get_by_text('Searching…',exact=True).wait_for()
         assert page.eval_on_selector('#remote','v=>!v.srcObject')
+        assert page.is_visible('#local') and page.is_visible('#orb b')
         assert page.is_visible('#next') and page.is_disabled('#next')
         assert page.is_visible('#stop') and page.is_enabled('#stop')
         empty_chat(page)
@@ -199,9 +200,21 @@ with sync_playwright() as pw:
         initial[width]=[lobby.locator(sel).bounding_box() for sel in ['#stop','#next']]
     a=visit(url)
     waiting(a)
+    for width in [375,1100]:
+        a.set_viewport_size({'width':width,'height':740})
+        for layout in ['stacked','split','pip']:
+            a.click('#layouts [data-layout='+layout+']')
+            own=a.locator('#local').bounding_box()
+            core=a.locator('#orb b').bounding_box()
+            stage=a.locator('#stage').bounding_box()
+            for pos,size,mode in [('x','width','split'),('y','height','stacked')]:
+                extent=(stage[size]-2)/2 if layout==mode else stage[size]
+                assert abs(stage[pos]+extent/2-core[pos]-core[size]/2)<1
+                if mode==layout: assert own[pos]>=stage[pos]+extent
     counts(lobby,1,1)
     b=visit(url)
     connected(a)
+    assert a.is_hidden("#orb")
     connected(b)
     counts(lobby,2,0)
     counts(b,2,0)
@@ -287,15 +300,6 @@ with sync_playwright() as pw:
     }''')
     a.click('#layouts [data-layout=pip]')
     a.set_viewport_size({'width':1100,'height':730})
-    a.click('#cam')
-    a.wait_for_selector('#orb b')
-    for layout in ['stacked','split','pip']:
-        a.click('#layouts [data-layout='+layout+']')
-        own=a.locator('#local').bounding_box()
-        core=a.locator('#orb b').bounding_box()
-        for pos,size in [('x','width'),('y','height')]:
-            assert abs(own[pos]+own[size]/2-core[pos]-core[size]/2)<1
-    a.click('#cam')
     a.fill('#message','private draft')
     expect_typing(b)
     expect_typing(a,False)
