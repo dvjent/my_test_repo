@@ -81,7 +81,9 @@ Run `python3 tests/moderation.py` after npm run build with Chromium and Playwrig
 
 Open Filters beside Topics before starting or after Stop. Country defaults to automatic IP detection. Only in automatic mode does the partner receive a country code for the Connected flag. A manual country is used for matching only. Prefer not to say hides the flag and omits your country from matching. Gender is optional and self-reported. Both callers must meet each other’s gender preferences. A selected country limits matching for five seconds each time you enter the queue. Uncheck worldwide fallback to keep that limit until you stop. Preferences stay in memory. A match can still imply a selected attribute.
 
-In /admin, use Match filters to switch country, gender and topics on or off independently. All three default to on. SQLite stores these switches. Disabling a filter clears its values for connected users and retries the queue without ending current calls.
+Choose up to three conversation languages or leave the selection empty for any language. The queue prioritizes a shared language among eligible partners. Only one shared language is shown alongside common topics. By default, each person allows other languages after five seconds in the queue. Uncheck “Allow any language after 5 seconds” to require a shared language. Next restarts the timer. Selections survive Stop and reset on reload.
+
+In /admin, use Match filters to switch language, country, gender and topics on or off independently. All four default to on. SQLite stores these switches. Disabling a filter clears its values for connected users and retries the queue without ending current calls.
 
 ### Country lookup
 

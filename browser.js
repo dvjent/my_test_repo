@@ -1,5 +1,5 @@
 import {capture,deviceControls} from './devices.js';
-import {topicKey,topicLimit,countries,genders} from './topics.js';
+import {topicKey,topicLimit,countries,genders,languages,languageLimit} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
 const next=$('next');
@@ -91,13 +91,49 @@ for(const id of ['country','destination']){
 for(const id of ['gender','seeking']){
   for(const gender of genders) $(id).add(new Option(gender,gender));
 }
+const languageNames=new Intl.DisplayNames(['en'],{type:'language'});
+const languageName=code=>languageNames.of(code);
+const picked=new Set();
+const picker=$('language');
+for(const code of [...languages].sort((a,b)=>languageName(a).localeCompare(languageName(b),'en'))){
+  picker.add(new Option(languageName(code),code));
+}
+picker.add(new Option('Any language','',true,true),0);
+function showLanguages(){
+  const full=picked.size>=languageLimit;
+  picker.options[0].text=full?'Three languages selected':picked.size?'Add another language':'Any language';
+  picker.value='';
+  picker.disabled=full;
+  for(const option of picker.options) option.disabled=picked.has(option.value);
+  $('language-chips').replaceChildren();
+  for(const code of picked){
+    const chip=document.createElement('button');
+    chip.type='button';
+    chip.textContent=languageName(code)+' ×';
+    chip.setAttribute('aria-label','Remove '+languageName(code));
+    chip.onclick=()=>{
+      picked.delete(code);
+      showLanguages();
+      summarize();
+      picker.focus();
+    };
+    $('language-chips').append(chip);
+  }
+  $('language-fallback').hidden=!picked.size;
+}
+picker.onchange=()=>{
+  if(languages.includes(picker.value) && picked.size<languageLimit) picked.add(picker.value);
+  showLanguages();
+};
 function choices(){
-  return {...Object.fromEntries(fields.map(id=>[id,$(id).value])),worldwide:$('worldwide').checked};
+  return {...Object.fromEntries(fields.map(id=>[id,$(id).value])),worldwide:$('worldwide').checked,
+    languages:[...picked],anyLanguage:$('any-language').checked};
 }
 function summarize(){
   const {destination,worldwide,seeking} = choices();
   $('fallback').hidden=!destination;
   const selected=[];
+  if(picked.size) selected.push([...picked].map(languageName).join(', ')+($('any-language').checked?' → Any language':' only'));
   if(destination) selected.push(names.of(destination)+(worldwide?' → Worldwide':' only'));
   if(seeking) selected.push(seeking);
   if(!selected.length && ($('gender').value || (enabled.country && $('country').selectedIndex>0))) selected.push('Preferences set');
@@ -107,13 +143,15 @@ $('open-filters').onclick=()=>$('preferences').showModal();
 $('preferences').onchange=summarize;
 $('reset-filters').onclick=()=>{
   $('preferences').querySelector('form').reset();
+  picked.clear();
+  showLanguages();
   summarize();
 };
 let enabled={};
 function applyFilters(filters){
   if(!filters || Object.keys(filters).every(k=>filters[k]===enabled[k])) return;
   enabled=filters;
-  $('open-filters').hidden=!filters.country && !filters.gender;
+  $('open-filters').hidden=!filters.country && !filters.gender && !filters.language;
   if($('open-filters').hidden) $('preferences').close();
   for(const key of ['country','gender']){
     const group=$(key+'-fields');
@@ -121,6 +159,12 @@ function applyFilters(filters){
     if(group.hidden) for(const select of group.querySelectorAll('select')){
       if(select.id!=='country' || select.value!=='auto') select.value='';
     }
+  }
+  $('language-fields').hidden=!filters.language;
+  if(!filters.language){
+    picked.clear();
+    $('any-language').checked=true;
+    showLanguages();
   }
   $('flag-hint').hidden=!filters.country;
   if(!filters.country){
@@ -515,7 +559,9 @@ async function begin(){
         $('safety').hidden=false;
         next.disabled=false;
         resetChat(true);
-        if(m.shared?.length) $('shared').textContent='In common · '+m.shared.join(' · ');
+        const common=languages.includes(m.language)?[languageName(m.language)]:[];
+        if(m.shared?.length) common.push(...m.shared);
+        if(common.length) $('shared').textContent='In common · '+common.join(' · ');
         const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream()};
         call.timer=setTimeout(()=>{if(current===call) skip()},20000);
         if(m.mode==='p2p' && !consented){

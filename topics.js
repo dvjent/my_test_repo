@@ -7,6 +7,8 @@ export function topicKey(value){
 
 export const countries='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
 export const genders=['Man','Woman','Nonbinary','Other'];
+export const languageLimit=3;
+export const languages='af ak am ar as az be bg bn bo bs ca ceb co cs cy da de el en eo es et eu fa fi fil fr ga gd gl gu ha he hi hr ht hu hy id ig is it ja jv ka kk km kn ko ku ky la lo lt lv mg mi mk ml mn mr ms mt my ne nl no or pa pl ps pt ro ru sd si sk sl so sq sr su sv sw ta te th tr uk ur uz vi wo xh yo zh zu'.split(' ');
 export const fallbackSeconds=5;
 
 export function preferences(data,filters){
@@ -15,12 +17,21 @@ export function preferences(data,filters){
     country:pick(filters.country,countries,data.country),
     destination:pick(filters.country,countries,data.destination),
     worldwide:data.worldwide!==false,
+    languages:filters.language && Array.isArray(data.languages)
+      ? [...new Set(data.languages.filter(code=>languages.includes(code)))].slice(0,languageLimit):[],
+    anyLanguage:data.anyLanguage!==false,
     gender:pick(filters.gender,genders,data.gender),
     seeking:pick(filters.gender,genders,data.seeking)
   };
 }
 
-// Each person's country timer runs independently. Gender is always mutual.
+// Both users must permit a mismatch, each on their own queue timer.
+export function languageMatch(a,b){
+  const shared=a.languages.find(code=>b.languages.includes(code));
+  if(shared) return shared;
+  const open=p=>!p.languages.length || (p.anyLanguage && p.flexible);
+  return open(a) && open(b)?'':null;
+}
 export function accepts(a,b){
   return (!a.seeking || a.seeking===b.gender) &&
     (!a.destination || a.destination===b.country || (a.worldwide && a.flexible));

@@ -61,7 +61,7 @@ function card(row){
   item.append(info,actions);
   return item;
 }
-const filterKeys=['country','gender','topics'];
+const filterKeys=['country','gender','language','topics'];
 function displayFilters(filters){
   for(const key of filterKeys) $('allow-'+key).checked=filters[key];
 }

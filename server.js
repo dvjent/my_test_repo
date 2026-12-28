@@ -1,7 +1,7 @@
 import {monitorTurn,turnHealth} from './turn-health.js';
 import {turnConfigured,iceServers} from './turn.js';
 import {detectCountry} from './country.js';
-import {countries,topicKey,topicLimit,preferences,accepts,fallbackSeconds} from './topics.js';
+import {countries,topicKey,topicLimit,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
 import {admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
@@ -109,7 +109,7 @@ function enqueue(peer) {
   peer.flexible=false;
   if(tryMatch(peer)) return;
   peer.send({event:'waiting'});
-  if(peer.topics.length || (peer.destination && peer.worldwide)){
+  if(peer.topics.length || (peer.destination && peer.worldwide) || (peer.languages.length && peer.anyLanguage)){
     peer.fallback=setTimeout(()=>{
       if(!waiting.has(peer)) return;
       peer.flexible=true;
@@ -130,10 +130,13 @@ function tryMatch(peer){
   for(const p of waiting){
     if(p===peer || p.ws.readyState!==1 || p.last===peer.id || peer.last===p.id ||
         !accepts(peer,p) || !accepts(p,peer) || blocked(peer.user,p.user)) continue;
+    const language=languageMatch(peer,p);
+    if(language===null) continue;
     const shared=peer.topics.filter(t=>p.topics.includes(t)).sort();
     if(!shared.length && (p.topics.length || peer.topics.length) &&
        !peer.flexible && !p.flexible) continue;
     const score=shared.length+(topicLimit+1)*(
+      (language?3:0)+
       Number(!!peer.destination && peer.destination===p.country)+
       Number(!!p.destination && p.destination===peer.country));
     if(score<best) continue;
@@ -141,10 +144,10 @@ function tryMatch(peer){
       choices.length=0;
       best=score;
     }
-    choices.push({other:p,shared});
+    choices.push({other:p,shared,language});
   }
   if(!choices.length) return false;
-  const {other,shared}=choices[randomInt(choices.length)];
+  const {other,shared,language}=choices[randomInt(choices.length)];
   dequeue(peer);
   dequeue(other);
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
@@ -155,7 +158,7 @@ function tryMatch(peer){
     const partner=match.peers.find(p=>p!==member);
     member.target = {id:match.id,user:partner.user};
     member.signals=0;
-    member.send({event:'matched',match:match.id,flag:partner.flag,shared,mode:match.mode,
+    member.send({event:'matched',match:match.id,flag:partner.flag,shared,language,mode:match.mode,
       ...(p2p?{offerer:member===peer,iceServers:iceServers()}:{})});
   }
   return true;

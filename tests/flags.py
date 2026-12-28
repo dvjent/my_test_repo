@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     b.click('#stop')
     a.click('#open-filters')
     a.select_option('#country','')
-    a.click('#preferences button:last-child')
+    a.click('#preferences .row button:last-child')
     a.click('#stop')
     b.click('#stop')
     expect(b.locator('#badge')).to_have_text('Connected',timeout=15000)
