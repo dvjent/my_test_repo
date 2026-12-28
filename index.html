@@ -498,7 +498,7 @@ dialog #topics #topic-count{margin-right:auto}
 <section id="trending" hidden>
   <h2>Top trending topics</h2>
   <div id="trend-list" role="region" aria-label="Trending topics" tabindex="0"></div>
-  <small id="trend-limit" hidden>Five topics selected. Remove one to add another.</small>
+  <small id="trend-limit" hidden></small>
 </section>
 <div id="chat" hidden>
   <h2>Messages</h2>
@@ -599,6 +599,7 @@ dialog #topics #topic-count{margin-right:auto}
       <button type="submit">Add</button>
     </div>
   </div>
+  <small id="topic-overflow" hidden></small>
   <div id="topic-error" role="alert"></div>
   <small id="topic-help">Topics are saved on this device. New topics may appear publicly in trends. Avoid personal details.</small>
 <small class="hint"><span id="flag-hint">Hide your country flag in Filters. </span>Stop turns off your camera and mic.</small>

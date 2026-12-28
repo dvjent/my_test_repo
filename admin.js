@@ -8,7 +8,9 @@ function signedIn(ok){
   if(!ok){
     topicVersion++;
     $('topic-cap').value=$('topic-cap-status').textContent='';
-    capEdited=false;
+    capEdited=personalEdited=false;
+    $('personal-cap').value=$('personal-result').textContent=$('rule-file').value='';
+    resetImport();
     topicData={rules:[],active:[]};
     $('topic-list').replaceChildren();
     $('topic-result').textContent=$('topic-search').value=$('rule-text').value='';
@@ -75,7 +77,7 @@ function card(row){
   return item;
 }
 const filterKeys=['country','gender','language','topics'];
-let capEdited=false,topicVersion=0,restrictedView=false,topicData={rules:[],active:[]};
+let personalEdited=false,capEdited=false,topicVersion=0,restrictedView=false,topicData={rules:[],active:[]};
 function renderTopics(){
   const {rules,active}=topicData;
   $('topics-live').textContent='Active ('+active.length+')';
@@ -100,9 +102,19 @@ function renderTopics(){
 }
 async function refreshTopics(action,label,fromInput=false){
   const id=++topicVersion;
-  const data=await request('topics',action==='cap'?{action,cap:label}:{action,label});
+  const payload=action==='import'?{action,...label}:
+    ['cap','personal'].includes(action)?{action,cap:label}:{action,label};
+  const data=await request('topics',payload);
   if(id!==topicVersion || $('dashboard').hidden) return;
   if(!data){
+    if(action==='personal'){
+      $('personal-result').textContent='Could not save. Enter a nonnegative whole number.';
+      return;
+    }
+    if(action==='import'){
+      resetImport('Import failed. Refresh topics and preview again.');
+      return;
+    }
     if(action==='cap'){
       $('topic-cap-status').textContent='Could not save. Enter a nonnegative whole number.';
       return;
@@ -111,12 +123,19 @@ async function refreshTopics(action,label,fromInput=false){
     return;
   }
   topicData=data;
+  if(action==='personal'){
+    personalEdited=false;
+    $('personal-result').textContent=data.personalCap?'Personal limit saved. '+data.personalCap+' topics per person.':'Unlimited personal topics saved.';
+  }
+  if(!personalEdited) $('personal-cap').value=data.personalCap;
+  if(action==='import') resetImport('Saved '+label.add.length+' additions and '+label.remove.length+' removals.');
+  else if(action==='remove' || action==='restrict') resetImport();
   if(action==='cap'){
     $('topic-cap-status').textContent=data.cap?'Limit saved. Showing up to '+data.cap+'.':'Limit saved. Showing all eligible topics.';
     capEdited=false;
   }
   if(!capEdited) $('topic-cap').value=data.cap || '';
-  if(action && action!=='cap'){
+  if(action==='restrict' || action==='remove'){
     $('topic-result').textContent=(action==='remove'?'Removed restriction for “':'Restricted “')+label+'”.';
     if(fromInput && $('rule-text').value.trim()===label) $('rule-text').value='';
   }else $('topic-result').textContent='';
@@ -793,4 +812,54 @@ editor.onsubmit=async event=>{
   closeEditor();
   displayOffers(rows);
   $('offer-status').textContent='Button saved.';
+};
+
+$('personal-cap').oninput=()=>{
+  personalEdited=true;
+  $('personal-result').textContent='';
+};
+$('personal-cap-form').onsubmit=async e=>{
+  e.preventDefault();
+  const input=$('personal-cap'),button=e.target.querySelector('button');
+  input.disabled=button.disabled=true;
+  try{await refreshTopics('personal',Number(input.value))}
+  finally{input.disabled=button.disabled=false}
+};
+let pendingRules,previewId=0;
+function resetImport(message=''){
+  previewId++;
+  pendingRules=null;
+  $('apply-rules').hidden=true;
+  $('rule-preview').textContent='';
+  $('import-result').textContent=message;
+}
+$('rule-file').onchange=()=>resetImport();
+$('preview-rules').onclick=async()=>{
+  resetImport('Reading spreadsheet…');
+  const id=previewId;
+  try{
+    const {preview}=await import('/topic-import.bundle.js');
+    const result=await preview($('rule-file').files[0],topicData.rules);
+    if(id!==previewId) return;
+    const {add,remove}=result;
+    if(!add.length && !remove.length) return resetImport('No changes needed.');
+    pendingRules=result;
+    $('import-result').textContent=add.length+' to add, '+remove.length+' to remove. Review before applying.';
+    $('rule-preview').textContent=[...add.map(x=>'Add · '+x),...remove.map(x=>'Remove · '+x)].join('\n');
+    $('apply-rules').hidden=false;
+  }catch(error){if(id===previewId) resetImport(error.message)}
+};
+$('apply-rules').onclick=async()=>{
+  if(!pendingRules) return;
+  $('apply-rules').disabled=true;
+  try{await refreshTopics('import',pendingRules)}
+  finally{$('apply-rules').disabled=false}
+};
+$('export-rules').onclick=()=>{
+  const csv=['Phrase,Action',...topicData.rules.map(rule=>'"'+rule+'",Add')].join('\r\n');
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+  link.download='topic-restrictions.csv';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };

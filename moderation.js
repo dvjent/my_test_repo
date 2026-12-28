@@ -1,3 +1,4 @@
+import {defaultTopicLimit} from './topics.js';
 import {ruleKey} from './trends.js';
 import {analytics} from './analytics.js';
 import {countryDiagnostics} from './country.js';
@@ -218,6 +219,7 @@ initTranslation(db);
 export const connections=analytics(db);
 export const applyTranslationRelease=()=>activateSix(db);
 const defaults={country:true,gender:true,language:true,topics:true};
+export let personalCap=Number(db.prepare("SELECT value FROM settings WHERE name='personalTopicCap'").get()?.value ?? defaultTopicLimit);
 export let trendCap=Number(db.prepare("SELECT value FROM settings WHERE name='trendCap'").get()?.value || 0);
 // Seed only on first use. An intentionally empty list survives restarts.
 const savedRules=db.prepare("SELECT value FROM settings WHERE name='trendRestrictions'").get();
@@ -324,7 +326,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     req.setEncoding("utf8");
     for await(const chunk of req){
       body+=chunk;
-      if(body.length>(path==='affiliate'?128000:2048)) return reply(413);
+      if(body.length>(path==='affiliate'?128000:path==='topics'?1048576:2048)) return reply(413);
     }
     data=JSON.parse(body);
     if(!data || typeof data!=='object') return reply(400);
@@ -376,7 +378,22 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     return reply(200);
   }
   if(path==='topics'){
-    if(data.action==='cap'){
+    if(data.action==='import'){
+      const {add,remove}=data;
+      if(![add,remove].every(list=>Array.isArray(list) &&
+           list.every(key=>typeof key==='string' && key && key===ruleKey(key)))) return reply(422);
+      if(add.some(key=>restrictions.has(key)) || remove.some(key=>!restrictions.has(key))) return reply(409);
+      const next=new Set(restrictions);
+      for(const key of remove) next.delete(key);
+      for(const key of add) next.add(key);
+      saveRules.run(JSON.stringify([...next]));
+      restrictions.clear();
+      for(const key of next) restrictions.add(key);
+    }else if(data.action==='personal'){
+      if(!Number.isSafeInteger(data.cap) || data.cap<0) return reply(422);
+      db.prepare("INSERT OR REPLACE INTO settings VALUES('personalTopicCap',?)").run(String(data.cap));
+      personalCap=data.cap;
+    }else if(data.action==='cap'){
       if(!Number.isSafeInteger(data.cap) || data.cap<0) return reply(422);
       db.prepare("INSERT OR REPLACE INTO settings VALUES('trendCap',?)").run(String(data.cap));
       trendCap=data.cap;
@@ -390,7 +407,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
       restrictions.clear();
       for(const item of updated) restrictions.add(item);
     }
-    return reply(200,{cap:trendCap,rules:[...restrictions].sort(),active:trendOverview(!!data.action)});
+    return reply(200,{personalCap,cap:trendCap,rules:[...restrictions].sort(),active:trendOverview(data.action)});
   }
   if(path==='affiliate-stats'){
     const {start,end}=data;

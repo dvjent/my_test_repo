@@ -4,8 +4,8 @@ import {monitorTurn,turnHealth} from './turn-health.js';
 import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,detectCountry} from './country.js';
-import {countries,topicKey,topicLimit,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
+import {personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -33,6 +33,7 @@ const files = new Map([
   ['/privacy',['text/html',readFileSync('privacy.html')]],
   ['/admin',['text/html',readFileSync('admin.html')]],
   ['/admin/',['text/html',readFileSync('admin.html')]],
+  ['/topic-import.bundle.js',['text/javascript',readFileSync('topic-import.bundle.js')]],
   ['/admin.js',['text/javascript',readFileSync('admin.js')]],
   ['/', ['text/html',readFileSync('index.html')]],
   ['/client.js',['text/javascript',readFileSync('client.js')]],
@@ -46,9 +47,9 @@ let trendTimer;
 const trends=topicPresence(()=>{
   // Coalesce bursts of edits across tabs into one presence update.
   trendTimer??=setTimeout(()=>{trendTimer=null;broadcast()},100);
-},restrictions);
+},restrictions,()=>personalCap);
 function snapshot(){
-  return 'data: '+JSON.stringify({offerVersion,trending:filters.topics?trends.ranking(trendCap || Infinity):[],online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
+  return 'data: '+JSON.stringify({offerVersion,personalCap,trending:filters.topics?trends.ranking(trendCap || Infinity):[],online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
 }
 function broadcast(data=snapshot()){
   for(const res of subscribers){
@@ -72,6 +73,10 @@ const server = createServer((req,res) => {
       for(const peer of online) if(!readingLanguages().includes(peer.reading)) peer.reading='';
       broadcast();
     },()=>{offerVersion=randomUUID();broadcast()},changed=>{
+      if(changed==='personal'){
+        for(const p of online) p.topics=p.topics.slice(0,personalCap || Infinity);
+        for(const p of waiting) tryMatch(p);
+      }
       if(changed) broadcast();
       return filters.topics?trends.ranking():[];
     }).catch(()=>res.writeHead(500).end());
@@ -85,7 +90,7 @@ const server = createServer((req,res) => {
     let body='';
     req.setEncoding('utf8');
     req.on('error',()=>res.destroy());
-    const limit=req.url==='/topic-activity'?1280:512;
+    const limit=req.url==='/topic-activity'?1048576:512;
     req.on('data',chunk=>{if(body.length<=limit) body+=chunk});
     req.on('end',()=>{
       if(body.length>limit) return res.writeHead(413).end();
@@ -202,10 +207,11 @@ function tryMatch(peer){
         !accepts(peer,p) || !accepts(p,peer) || blocked(peer.user,p.user)) continue;
     const language=languageMatch(peer,p);
     if(language===null) continue;
-    const shared=peer.topics.filter(t=>p.topics.includes(t)).sort();
+    const theirs=new Set(p.topics);
+    const shared=peer.topics.filter(t=>theirs.has(t)).sort();
     if(!shared.length && (p.topics.length || peer.topics.length) &&
        !peer.flexible && !p.flexible) continue;
-    const score=shared.length+(topicLimit+1)*(
+    const score=shared.length+(peer.topics.length+1)*(
       (language?3:0)+
       Number(peer.destinations.includes(p.country))+
       Number(p.destinations.includes(peer.country)));
@@ -257,7 +263,7 @@ function separate(peer, skip) {
   enqueue(other);
 }
 
-const sockets = new WebSocketServer({server,path:'/random',maxPayload:65536,verifyClient:({origin,req})=>
+const sockets = new WebSocketServer({server,path:'/random',maxPayload:1048576,verifyClient:({origin,req})=>
   origin==='https://'+req.headers.host || origin==='http://'+req.headers.host});
 function requireState(ok){ if(!ok) throw Error('Invalid call state'); }
 sockets.on('connection', (ws,req) => {
@@ -293,8 +299,8 @@ sockets.on('connection', (ws,req) => {
       const showCountry=data.country==='auto' && filters.country;
       peer.lookupCountry=()=>showCountry && filters.country?detectCountry(req):'';
       Object.assign(peer,preferences({...data,country:''},filters));
-      requireState(Array.isArray(topics) && topics.length<=topicLimit);
-      peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))]:[];
+      requireState(Array.isArray(topics));
+      peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))].slice(0,personalCap || Infinity):[];
       peer.reading=readingLanguages().includes(data.reading)?data.reading:'';
       joined=true;
       clearTimeout(timeout);
@@ -304,9 +310,9 @@ sockets.on('connection', (ws,req) => {
       return router.rtpCapabilities;
     }
     if(op==='topics'){
-      requireState(joined && Array.isArray(d) && d.length<=topicLimit);
+      requireState(joined && Array.isArray(d));
       if(!filters.topics) return;
-      const updated=[...new Set(d.map(topicKey).filter(Boolean))];
+      const updated=[...new Set(d.map(topicKey).filter(Boolean))].slice(0,personalCap || Infinity);
       if(updated.join('\n')===peer.topics.join('\n')) return;
       peer.topics=updated;
       // A match may have arrived during the click. Keep its shared labels intact.

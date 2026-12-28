@@ -1,7 +1,7 @@
 import {sampleCall} from './sampling.js';
 import {multiPicker} from './country-picker.js';
 import {capture,deviceControls,deviceSetup} from './devices.js';
-import {publicTopics,topicKey,topicLimit,countries,genders,languages} from './topics.js';
+import {publicTopics,topicKey,defaultTopicLimit,countries,genders,languages} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
 const next=$('next');
@@ -186,13 +186,16 @@ $('open-filters').onclick=()=>{
   refreshCountry();
   $('preferences').showModal();
 };
+let topicLimit=defaultTopicLimit;
+const activeTopics=()=>[...topics].slice(0,topicLimit || Infinity);
+const full=()=>topicLimit>0 && topics.size>=topicLimit;
 const preferenceKey='hello.matchPreferences.v1';
 // Keep pre-existing private custom preferences out of public trends.
 const legacyPrivate=new Set();
 function readTopicPrivacy(saved){
   legacyPrivate.clear();
   const values=saved?.privateTopics ?? saved?.topics;
-  if(Array.isArray(values)) for(const key of values.slice(0,topicLimit).map(topicKey))
+  if(Array.isArray(values)) for(const key of values.map(topicKey))
     if(key && !publicTopics.has(key)) legacyPrivate.add(key);
 }
 function restorePreferences(){
@@ -208,7 +211,6 @@ function restorePreferences(){
       for(const value of saved.topics){
         const key=topicKey(value);
         if(key) topics.add(key);
-        if(topics.size===topicLimit) break;
       }
     }
     $('hide-country').checked=saved.hideCountry===true;
@@ -437,9 +439,10 @@ function syncTrends(){
   for(const button of buttons){
     const selected=topics.has(button.dataset.key);
     button.title=selected?'Already in your topics':'Add to your topics';
-    button.disabled=!selected && topics.size>=topicLimit;
+    button.disabled=!selected && full();
   }
-  $('trend-limit').hidden=topics.size<topicLimit;
+  $('trend-limit').hidden=!full();
+  $('trend-limit').textContent='Topic limit reached. Remove a topic before adding another.';
   if(searching) $('intro').textContent=[$('selected').textContent,topics.size?'Shared topics first.':''].filter(Boolean).join(' ');
 }
 function showTrends(items){
@@ -457,7 +460,7 @@ function showTrends(items){
     chip.type='button';
     chip.dataset.key=key;
     chip.onclick=()=>{
-      if(topics.has(key) || topics.size>=topicLimit) return;
+      if(topics.has(key) || full()) return;
       legacyPrivate.delete(key);
       topics.add(key);
       $('topic-error').textContent='';
@@ -489,7 +492,7 @@ async function sendActivity(){
   sending=true;
   lastSent=Date.now();
   try{
-    const keys=[...topics].filter(key=>!legacyPrivate.has(key));
+    const keys=activeTopics().filter(key=>!legacyPrivate.has(key));
     const response=await fetch('/topic-activity',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({keys,age}),signal:AbortSignal.timeout(10000)
@@ -518,9 +521,15 @@ presence.onmessage=({data})=>{
   offerVersion=snapshot.offerVersion;
   renderOffers();
   updateLanguages(translation);
-  const resumed=initialSnapshot || !enabled.topics;
+  const limitChanged=topicLimit!==snapshot.personalCap;
+  topicLimit=snapshot.personalCap ?? defaultTopicLimit;
+  const resumed=initialSnapshot || !enabled.topics || limitChanged;
   initialSnapshot=false;
   applyFilters(filters);
+  if(limitChanged){
+    drawTopics(false);
+    updateSearchTopics?.();
+  }
   if(resumed && filters.topics) sendActivity();
   showTrends(snapshot.trending||[]);
   $('online').textContent=online;
@@ -564,7 +573,9 @@ function drawTopics(notify=true){
     $('chips').append(chip);
   }
   syncTrends();
-  $('topic-count').textContent=topics.size+' / '+topicLimit;
+  $('topic-count').textContent=topics.size+' / '+(topicLimit || '∞');
+  $('topic-overflow').hidden=!topicLimit || topics.size<=topicLimit;
+  $('topic-overflow').textContent='Only the first '+topicLimit+' selected topics are active. The rest are saved.';
   topicInput.placeholder=topics.size?'Add another topic':'Try music, food or travel';
 }
 function addTopic(){
@@ -572,7 +583,7 @@ function addTopic(){
   const error=$('topic-error');
   error.textContent='';
   if(!topicInput.value.trim()) return true;
-  if(!key || (!topics.has(key) && topics.size>=topicLimit)){
+  if(!key || (!topics.has(key) && full())){
     error.textContent=!key?'Use letters or numbers and up to 32 characters.':'Remove a topic before adding another.';
     topicInput.focus();
     return false;
@@ -605,7 +616,7 @@ window.addEventListener('storage',e=>{
     const values=saved?.topics || [];
     if(!Array.isArray(values)) return;
     topics.clear();
-    for(const key of values.slice(0,topicLimit).map(topicKey)) if(key) topics.add(key);
+    for(const key of values.map(topicKey)) if(key) topics.add(key);
     drawTopics(false);
     updateSearchTopics?.();
   }catch{}
@@ -1032,8 +1043,8 @@ async function begin(){
       }else pending?.reply(m);
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-    updateSearchTopics=()=>rpc('topics',[...topics]).catch(()=>{});
-    capabilities=rpc('join',{topics:[...topics],reading:reading.value,...choices()});
+    updateSearchTopics=()=>rpc('topics',activeTopics()).catch(()=>{});
+    capabilities=rpc('join',{topics:activeTopics(),reading:reading.value,...choices()});
     await capabilities;
   }catch(error){
     if(!local){

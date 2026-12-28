@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild browser.js --bundle --minify --outfile=client.js",
+    "build": "esbuild browser.js --bundle --minify --outfile=client.js && esbuild topic-import.js --bundle --format=esm --minify --outfile=topic-import.bundle.js",
     "start": "node --env-file-if-exists=.env server.js"
   },
   "dependencies": {
@@ -16,6 +16,8 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "mediasoup-client": "3.29.2"
+    "mediasoup-client": "3.29.2",
+    "papaparse": "^5.7.2",
+    "read-excel-file": "^6.0.3"
   }
 }

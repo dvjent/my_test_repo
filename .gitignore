@@ -3,6 +3,7 @@
 
 node_modules/
 client.js
+topic-import.bundle.js
 moderation.sqlite*
 turn.secret
 !.env.example

@@ -90,7 +90,7 @@ header{min-height:84px;height:auto;padding:12px 0}
 .offer-totals strong{display:block;font-size:17px;margin-top:4px;color:#252339}
 @media(max-width:400px){.offer-totals div{padding:6px}.offer-totals strong{font-size:14px}}
 #topic-manager form{display:flex;gap:8px;max-width:none;margin:14px 0 6px;padding:0;border:none}
-#topic-manager #topic-cap-form{align-items:center}
+#topic-manager :is(#topic-cap-form,#personal-cap-form){align-items:center}
 #topic-manager input{min-width:0;flex:1;margin:0}
 #topic-manager form button{width:auto;margin:0;font-size:14px}
 #topic-manager .topic-tabs{display:flex;gap:6px;margin:16px 0 10px;flex-wrap:wrap}
@@ -102,7 +102,12 @@ header{min-height:84px;height:auto;padding:12px 0}
 #topic-list small{text-transform:none;font-weight:400;margin:0}
 #topic-list button{min-height:38px;padding:7px 12px}
 #topic-result{color:#5032ba}
-@media(max-width:480px){#topic-manager form{flex-direction:column}#topic-manager #topic-cap-form{align-items:stretch}}
+@media(max-width:480px){#topic-manager form{flex-direction:column}#topic-manager :is(#topic-cap-form,#personal-cap-form){align-items:stretch}}
+#rule-files{border-top:1px solid #eeedf3;padding-top:12px;margin-top:14px}
+#rule-files summary{cursor:pointer;font-weight:600}
+#rule-files input{max-width:100%;font-size:14px;padding:8px}
+#rule-files nav{margin-top:10px}
+#rule-preview{white-space:pre-wrap;max-height:180px;overflow:auto;overflow-wrap:anywhere;font:14px/1.5 system-ui}
 </style>
 <main>
 <header><b><span>Hello</span> / Moderation</b><div id="account" class="actions" hidden><button id="change">Change password</button><button id="logout">Sign out</button></div></header>
@@ -231,6 +236,22 @@ header{min-height:84px;height:auto;padding:12px 0}
   </form>
   <small id="topic-cap-help">Leave blank or enter 0 to show all eligible topics.</small>
   <small id="topic-cap-status" role="status"></small>
+  <form id="personal-cap-form">
+    <label for="personal-cap">Personal topic limit</label>
+    <input id="personal-cap" type="number" min="0" step="1" required inputmode="numeric" aria-describedby="personal-help">
+    <button>Save personal limit</button>
+  </form>
+  <small id="personal-help">Default 5. Enter 0 for unlimited topics per person. Lowering this limit keeps extra choices saved but inactive.</small>
+  <small id="personal-result" role="status"></small>
+  <details id="rule-files">
+    <summary>Import or export restrictions</summary>
+    <small>Choose an XLSX or CSV file. The first sheet needs Phrase and Action columns. Use Add, Remove or Skip. Unlisted rules stay unchanged.</small>
+    <input type="file" id="rule-file" accept=".xlsx,.csv" aria-label="Restriction spreadsheet">
+    <nav><button id="preview-rules">Preview changes</button><button id="export-rules">Export CSV</button></nav>
+    <small id="import-result" role="status"></small>
+    <div id="rule-preview"></div>
+    <button id="apply-rules" hidden>Apply changes</button>
+  </details>
   <form id="topic-rule">
     <input id="rule-text" aria-label="Word or phrase to restrict" placeholder="Word or phrase to restrict" maxlength="32" required>
     <button>Restrict</button>

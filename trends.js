@@ -1,4 +1,4 @@
-import {publicTopics,topicKey,topicLimit} from './topics.js';
+import {publicTopics,topicKey,defaultTopicLimit} from './topics.js';
 
 // Compare whole words, ignoring accents and treating punctuation as spaces.
 export function ruleKey(value){
@@ -12,7 +12,7 @@ function privateDetails(key){
 export const idleMs=300000;
 
 // The homepage stream owns the lifetime of a browser, independently of matching.
-export function topicPresence(changed,restrictions=new Set()){
+export function topicPresence(changed,restrictions=new Set(),limitForUser=()=>defaultTopicLimit){
   const browsers=new Map();
   function clear(entry){
     clearTimeout(entry.timer);
@@ -32,7 +32,7 @@ export function topicPresence(changed,restrictions=new Set()){
     };
   }
   function update(id,{keys,age}){
-    if(!Array.isArray(keys) || keys.length>topicLimit || !keys.every(k=>k && topicKey(k)===k) ||
+    if(!Array.isArray(keys) || !keys.every(k=>k && topicKey(k)===k) ||
        !Number.isFinite(age) || age<0 || age>=idleMs) return false;
     const entry=browsers.get(id);
     if(!entry) return false;
@@ -40,7 +40,7 @@ export function topicPresence(changed,restrictions=new Set()){
     entry.last=Math.max(entry.last,now-age);
     clearTimeout(entry.timer);
     entry.timer=setTimeout(()=>clear(entry),idleMs-(now-entry.last));
-    const next=[...new Set(keys)].filter(key=>!privateDetails(key)).sort();
+    const next=[...new Set(keys)].slice(0,limitForUser() || Infinity).filter(key=>!privateDetails(key)).sort();
     if(JSON.stringify(next)!==JSON.stringify(entry.keys)){
       entry.keys=next;
       changed();
@@ -50,14 +50,20 @@ export function topicPresence(changed,restrictions=new Set()){
   function ranking(limit=Infinity){
     const counts=new Map();
     for(const {keys} of browsers.values()){
-      for(const key of keys){
+      for(const key of keys.slice(0,limitForUser() || Infinity)){
         const label=publicTopics.get(key) || key;
         counts.set(label,(counts.get(label)||0)+1);
       }
     }
     return [...counts].filter(([label])=>{
-      const words=' '+ruleKey(label)+' ';
-      for(const rule of restrictions) if(words.includes(' '+rule+' ')) return false;
+      const words=ruleKey(label).split(' ');
+      for(let i=0;i<words.length;i++){
+        let phrase='';
+        for(let j=i;j<words.length;j++){
+          phrase+=(phrase?' ':'')+words[j];
+          if(restrictions.has(phrase)) return false;
+        }
+      }
       return true;
     }).sort(([a,n],[b,m])=>m-n || a.localeCompare(b)).slice(0,limit);
   }

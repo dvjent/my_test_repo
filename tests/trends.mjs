@@ -37,3 +37,18 @@ test('custom trends, whole phrases, contact filtering and live rule changes',()=
   assert.deepEqual(trends.ranking(),[['Music',1]]);
   close();
 });
+
+test('personal topic cap applies independently of the public display cap',()=>{
+  let cap=0;
+  const live=topicPresence(()=>{},new Set(),()=>cap);
+  const close=live.connect('browser');
+  const keys=Array.from({length:40},(_,i)=>'outdoor hobby '+i);
+  assert.equal(live.update('browser',{keys,age:0}),true);
+  assert.equal(live.ranking().length,40);
+  cap=8;
+  assert.equal(live.ranking().length,8);
+  assert.equal(live.ranking(3).length,3);
+  cap=0;
+  assert.equal(live.ranking().length,40);
+  close();
+});
