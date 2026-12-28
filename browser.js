@@ -1,3 +1,4 @@
+import {sampleCall} from './sampling.js';
 import {multiPicker} from './country-picker.js';
 import {capture,deviceControls,deviceSetup} from './devices.js';
 import {topicKey,topicLimit,countries,genders,languages} from './topics.js';
@@ -376,7 +377,7 @@ async function begin(){
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
   let local,releaseDevices,ws,current,pending,deviceReady,ended=false;
-  let device,capabilities,consented=false;
+  let device,capabilities;
 
   const input=$('message'), log=$('messages');
   let idleTimer, partnerTimer;
@@ -531,9 +532,10 @@ async function begin(){
     }
     $('badge').querySelector('img')?.remove();
     current=null;
+    old?.stopSampling?.();
     clearTimeout(old?.timer);
     old?.pc?.close();
-    $('route').textContent='WebRTC video chat';
+    $('route').textContent='P2P may reveal your IP';
     old?.send?.close();
     old?.recv?.close();
     $('remote').srcObject=null;
@@ -566,7 +568,18 @@ async function begin(){
     setStopped(true);
     toggle.onclick=begin;
   }
-  const failed=()=>finish('Connection lost. Start a new chat to try again.');
+  function report(call,data){
+    if(call && current===call && ws?.readyState===WebSocket.OPEN)
+      ws.send(JSON.stringify({op:'metrics',match:call.id,data}));
+  }
+  function failed(){
+    report(current,'failed');
+    finish('Connection lost. Start a new chat to try again.');
+  }
+  function broken(){
+    report(current,'failed');
+    skip();
+  }
   let queue=Promise.resolve();
   function rpc(op,data,match,matchId=match?.id){
     // One in-flight request per socket. Ignore stale replies across skips.
@@ -596,11 +609,11 @@ async function begin(){
     pc.onicecandidate=({candidate})=>{
       if(current!==call || !candidate) return;
       rpc('signal',{type:'candidate',...candidate.toJSON()},call).catch(()=>{
-        if(current===call) skip();
+        if(current===call) broken();
       });
     };
     pc.onconnectionstatechange=()=>{
-      if(current===call && pc.connectionState==='failed') skip();
+      if(current===call && pc.connectionState==='failed') broken();
     };
     pc.ontrack=({track})=>{
       if(current!==call) return;
@@ -639,7 +652,7 @@ async function begin(){
       const params=await rpc('transport',dir,call);
       const t=call[dir]=dir==='recv'?device.createRecvTransport(params):device.createSendTransport(params);
       t.on('connect',({dtlsParameters},ok,bad)=>rpc('connect',{direction:dir,dtlsParameters},call).then(ok,bad));
-      t.on('connectionstatechange',state=>{if(state==='failed' && current===call) skip()});
+      t.on('connectionstatechange',state=>{if(state==='failed' && current===call) broken()});
     }
     call.send.on('produce',({kind,rtpParameters},ok,bad)=>
       rpc('produce',{kind,rtpParameters},call).then(id=>ok({id}),bad));
@@ -664,6 +677,10 @@ async function begin(){
     video.onplaying=()=>{
       if(current!==call) return;
       clearTimeout(call.timer);
+      if(!call.stopSampling){
+        report(call,'playing');
+        call.stopSampling=sampleCall(call,data=>report(call,data));
+      }
       $('stage').classList.add('paired');
       $('badge').textContent='Connected';
       if(countries.includes(call.flag)){
@@ -713,11 +730,7 @@ async function begin(){
         if(common.length) $('shared').textContent='In common · '+common.join(' · ');
         const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream()};
         if(reading.value) rpc('reading',reading.value,call).catch(()=>{});
-        call.timer=setTimeout(()=>{if(current===call) skip()},20000);
-        if(m.mode==='p2p' && !consented){
-          consented=confirm('Direct video chat may reveal your public IP address to partners. Allow P2P with TURN fallback until you press Stop?');
-          if(!consented) return finish('Direct chat declined. Your camera and microphone are off.');
-        }
+        call.timer=setTimeout(()=>{if(current===call) broken()},20000);
         $('route').textContent=m.mode==='p2p'?'P2P with TURN fallback':'Via mediasoup';
         call.setup=m.mode==='p2p'?startPeer(call,m):setup(call);
         call.setup.catch(()=>{if(current===call) failed()});
@@ -725,7 +738,7 @@ async function begin(){
         const call=current;
         if(call?.id===m.match && call.pc){
           call.setup=call.setup.then(()=>receiveSignal(call,m.signal));
-          call.setup.catch(()=>{if(current===call) skip()});
+          call.setup.catch(()=>{if(current===call) broken()});
         }
       }else if(m.event==='typing'){
         if(current && m.match===current.id) showTyping(m.active);

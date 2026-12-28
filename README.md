@@ -106,7 +106,7 @@ Matching compares normalized, case-insensitive topic names and prioritizes prefe
 Open /admin and use **Video connection**. The initial value is Mediasoup. Apply changes only to future matches. Existing calls keep their current routing. SQLite stores the selection across deployments. The same signaling connection limit, matching rules, reporting and text chat apply to both modes.
 
 - Mediasoup forwards tracks through the server. Partners do not exchange ICE addresses. When TURN is configured, ICE can use the relay for either the send or receive connection to the same media server. Direct connections to mediasoup remain available.
-- P2P asks for consent before sharing connection details with a partner, once per Start session. Public IPs may be visible to strangers. The browser gathers direct and relay candidates and selects a usable route. TURN relays encrypted media when necessary.
+- The footer links to /privacy before Start. P2P negotiation starts automatically on matching. Public IPs may be visible to strangers. The browser gathers direct and relay candidates and selects a usable route. TURN relays encrypted media when necessary.
 
 ### Chattooi TURN
 
@@ -154,3 +154,9 @@ Each process defaults to two concurrent requests (adjustable from one to six) an
 Run node tests/translation-queue.mjs for isolated scheduling tests. Run npm run build followed by python3 tests/translation.py with Playwright and Chromium for browser tests against a loopback fixture.
 
 With an authorized test target, set LIBRETRANSLATE_URL and run node tests/translation-benchmark.mjs --run. This sends real requests through the translation module with an in-memory database. Each two-minute stage starts 15 seconds after the last. The 60/min stage uses unique numbered messages. At 90 and 120/min, half are unique, one quarter repeated greetings and one quarter explicitly same-language. Those proportions are synthetic. These stages measure effective app throughput, not raw provider capacity. Errors, two responses above two seconds or a growing queue stop the trial.
+
+## Connection analytics
+
+The admin dashboard shows cumulative per-match results and refreshes every 15 seconds. The server saves totals in SQLite when a match ends. Active matches are included in live counts and can be lost on restart. Both peers must report playback. A reported relay on either side takes precedence over direct samples. Missing route data stays unclassified. Setup failures and later drops require a browser failure report, so lost signaling can leave failures uncounted. Early exits are excluded from the direct success denominator.
+
+Browsers sample outbound RTP payload bytes at five-second intervals. The estimate counts direct P2P intervals as avoided single-relay egress. It excludes intervals spanning a route change from savings. It cannot measure packet overhead, multiple relay hops, unreported traffic or billing. Browser telemetry is approximate and untrusted. Run node tests/connections.mjs for local metrics tests.

@@ -1,3 +1,4 @@
+import {analytics} from './analytics.js';
 import {countryDiagnostics} from './country.js';
 import {activateSix,initTranslation,translationStatus,saveTranslation,testTranslation} from './translation.js';
 import {recoveryConfigured,isAdmin,requestReset,validLink,revokeLinks} from './recovery.js';
@@ -30,6 +31,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS bans(subject TEXT PRIMARY KEY, created TEXT NOT NULL);
 `);
 initTranslation(db);
+export const connections=analytics(db);
 export const applyTranslationRelease=()=>activateSix(db);
 const defaults={country:true,gender:true,language:true,topics:true};
 const stored=db.prepare("SELECT value FROM settings WHERE name='filters'").get();
@@ -165,6 +167,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='country-check'){
     return reply(200,countryDiagnostics(req,typeof data.ip==='string'?data.ip.trim():''));
   }
+  if(path==='connections') return reply(200,connections.snapshot());
   if(path==='translation-status') return reply(200,translationStatus());
   if(path==='translation-test'){
     await testTranslation();
@@ -192,7 +195,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{geo:countryDiagnostics(req),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{geo:countryDiagnostics(req),connections:connections.snapshot(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);

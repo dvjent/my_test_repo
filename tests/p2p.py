@@ -21,7 +21,7 @@ def chat(relay):
     for width in [375,1100]:
         p=browser.new_page(viewport={'width':width,'height':800})
         pages.append(p)
-        p.on('dialog',lambda d:d.accept())
+        p.add_init_script("window.confirm=()=>{throw Error('Unexpected popup')}")
         p.add_init_script("""window.RTCPeerConnection=class extends RTCPeerConnection {
           constructor(config){super({...config,%s});window.pc=this}
         }"""%("iceTransportPolicy:'relay'" if relay else "iceServers:[]"))
@@ -161,13 +161,22 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(admin.locator('#mode-status')).to_contain_text('P2P active',timeout=16000)
         admin.reload()
         expect(admin.locator('#mode')).to_have_value('p2p')
+        def connections():
+            return admin.evaluate("async()=>await request('connections')")
         chat(False)
+        assert connections()['p2p']['direct']==1,connections()
         chat(True)
+        assert connections()['p2p']['turn']==1,connections()
         firefox=pw.firefox.launch(firefox_user_prefs={'media.navigator.streams.fake':True,
             'media.navigator.permission.disabled':True,'media.peerconnection.ice.loopback':True})
         print('Chrome',browser.version,'Firefox',firefox.version,flush=True)
         mediasoup_call(firefox,False)
         mediasoup_call(firefox,True)
+        summary=connections()
+        assert summary['mediasoup']['turn']>=1 and summary['mediasoup']['bytes']>0,summary
+        admin.click('#refresh')
+        expect(admin.locator('#connection-stats')).to_contain_text('kbps')
+        print('Connection analytics passed',summary,flush=True)
         firefox.close()
         browser.close()
     finally:

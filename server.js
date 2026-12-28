@@ -4,7 +4,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,detectCountry} from './country.js';
 import {countries,topicKey,topicLimit,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -28,6 +28,7 @@ const router = await worker.createRouter({mediaCodecs:[
   {kind:'video',mimeType:'video/VP8',clockRate:90000}
 ]});
 const files = new Map([
+  ['/privacy',['text/html',readFileSync('privacy.html')]],
   ['/admin',['text/html',readFileSync('admin.html')]],
   ['/admin/',['text/html',readFileSync('admin.html')]],
   ['/admin.js',['text/javascript',readFileSync('admin.js')]],
@@ -162,6 +163,7 @@ function tryMatch(peer){
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
   const p2p=mediaMode()==='p2p' && turnConfigured();
   const match = {controller:new AbortController(),sequence:0,id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
+  match.metrics=connections.start(match.mode);
   for (const member of match.peers) {
     member.match = match;
     const partner=match.peers.find(p=>p!==member);
@@ -177,6 +179,7 @@ function separate(peer, skip) {
   dequeue(peer);
   const match = peer.match;
   if (!match) return;
+  match.metrics.finish();
   match.controller.abort();
   const other = match.peers.find(p=>p!==peer);
   for (const member of match.peers) {
@@ -346,9 +349,18 @@ sockets.on('connection', (ws,req) => {
   }
   ws.on('message',async raw=>{
     if(ws.readyState!==1) return;
+    let message;
+    try{message=JSON.parse(raw)}catch{return ws.close(1007)}
+    // One-way telemetry has no RPC reply and can arrive during negotiation.
+    if(message?.op==='metrics'){
+      const match=peer.match;
+      if(match && message.match===match.id && raw.length<=256)
+        match.metrics.report(match.peers.indexOf(peer),message.data);
+      return;
+    }
     if(busy) return ws.close(1008);
     busy=true;
-    try{send({result:await handle(JSON.parse(raw))});}
+    try{send({result:await handle(message)});}
     catch{send({error:'Call setup failed'});}
     finally{busy=false;}
   });

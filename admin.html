@@ -21,7 +21,7 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 [hidden]{display:none!important}
 #matching input{width:20px;min-height:20px;margin:0;accent-color:#6448e9}
 #matching label{display:flex;align-items:center;gap:6px}
-#geo,#relay,#matching,#routing,#translation{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
+#analytics,#geo,#relay,#matching,#routing,#translation{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
 #routing select{max-width:100%;font-size:16px}
 #routing button{color:white;background:#6448e9}
 #routing small{margin:10px 0 0}
@@ -46,9 +46,9 @@ header{min-height:84px;height:auto;padding:12px 0}
 #translation #translation-concurrency,#translation #translation-rpm{width:78px;padding:8px;font-size:16px}
 #translation-targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:12px;margin:16px 0}
 #translation small{line-height:1.45;margin-top:9px}
-#translation-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:14px 0 8px}
-#translation-stats div{background:#f6f5fa;padding:10px;border-radius:10px;font-size:12px;color:#57566b}
-#translation-stats strong{display:block;font-size:17px;margin-top:4px;color:#252339}
+:is(#connection-stats,#translation-stats){display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:14px 0 8px}
+:is(#connection-stats,#translation-stats) div{background:#f6f5fa;padding:10px;border-radius:10px;font-size:12px;color:#57566b}
+:is(#connection-stats,#translation-stats) strong{display:block;font-size:17px;margin-top:4px;color:#252339}
 #translation-health[data-warn=true]{color:#ac342a}
 #save-translation{color:white;background:#6448e9}
 #geo form{margin:12px 0 0;padding:0;max-width:none;border:0;display:flex;gap:8px;flex-wrap:wrap}
@@ -92,6 +92,16 @@ header{min-height:84px;height:auto;padding:12px 0}
   </nav>
   <small id="mode-status" role="status"></small>
   <small>Changes apply to new matches. Direct connections may reveal partners’ public IP addresses. Mediasoup keeps them private from each other.</small>
+</section>
+<section id="analytics">
+  <nav><b>Connection analytics</b><small id="connection-time"></small></nav>
+  <div id="connection-stats"></div>
+  <small id="connection-breakdown"></small>
+  <details><summary>How these estimates work</summary>
+    <small>Each match counts once. Both browsers must report playback to count as connected. Direct success is confirmed direct P2P calls divided by connected P2P calls plus P2P setup failures. Any observed relay takes priority. TURN usage covers connected calls in both modes.</small>
+    <small>Failures include reported setup errors and timeouts. Drops happen after playback. Early exits with no reported cause are separate. Browser reports can be incomplete.</small>
+    <small>Average bitrate combines outgoing audio and video per participant, weighted by sampled time. Savings estimate outbound traffic avoided on direct P2P intervals versus relaying all sampled media once. Short calls, network overhead and provider billing are excluded from the estimate.</small>
+  </details>
 </section>
 <section id="relay">
   <nav><b>TURN health</b><button id="test-turn">Test TURN</button></nav>

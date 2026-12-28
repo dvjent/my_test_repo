@@ -202,6 +202,7 @@ async function load(){
   const seq=++version;
   const result=await request('reports',{filter:$('filter').value,page});
   if(!result || seq!==version) return;
+  displayConnections(result.connections);
   signedIn(true);
   $('mail-status').textContent=result.recoveryConfigured?'Password recovery · SMTP configured':'Password recovery · SMTP setup required';
   displayFilters(result.filters);
@@ -365,5 +366,42 @@ setInterval(async()=>{
   }catch{
     $('translation-health').textContent='Live stats unavailable. Retrying in 15 seconds.';
     $('translation-health').dataset.warn=true;
+  }
+},15000);
+
+function displayConnections({since,active,p2p:p,mediasoup:s}){
+  const ratio=(a,b)=>b?(a*100/b).toFixed(1)+'%':'—';
+  const rate=(bytes,ms)=>ms?Math.round(bytes*8/ms).toLocaleString()+' kbps':'—';
+  const volume=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(2)+' MB':Math.round(n/1000)+' kB';
+  const bytes=p.bytes+s.bytes,ms=p.ms+s.ms;
+  const connected=p.connected+s.connected,turn=p.turn+s.turn,failed=p.failed+s.failed;
+  const eligible=p.connected+p.failed;
+  $('connection-time').textContent='Since '+new Date(since).toLocaleDateString()+' · '+active+' active · Updates every 15s';
+  const metrics=[
+    ['Direct P2P success',ratio(p.direct,eligible),p.direct+' of '+eligible+' P2P outcomes'],
+    ['TURN usage',ratio(turn,connected),turn+' of '+connected+' connected'],
+    ['Setup failures',String(failed),p.failed+' P2P · '+s.failed+' mediasoup'],
+    ['Dropped calls',String(p.dropped+s.dropped),'After connection'],
+    ['Avg. bitrate',rate(bytes,ms),'Per sender'],
+    ['Est. egress saved',ms?volume(p.saved):'—',ratio(p.saved,bytes)+' of sampled traffic']
+  ];
+  $('connection-stats').replaceChildren(...metrics.map(([label,value,detail])=>{
+    const tile=element('div',label);
+    tile.append(element('strong',value),element('small',detail));
+    return tile;
+  }));
+  $('connection-breakdown').textContent='TURN by mode · '+p.turn+' P2P / '+s.turn+' mediasoup · '+
+    (p.unknown+s.unknown)+' unclassified routes · '+(p.endedEarly+s.endedEarly)+' early exits · '+(p.attempts+s.attempts)+' matches';
+}
+setInterval(async()=>{
+  if(document.hidden || $('dashboard').hidden) return;
+  try{
+    const res=await fetch('/admin/api/connections',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if(res.status===401) return signedIn(false);
+    if(!res.ok) throw Error();
+    const data=await res.json();
+    if(!$('dashboard').hidden) displayConnections(data);
+  }catch{
+    $('connection-time').textContent='Refresh failed. Retrying in 15 seconds.';
   }
 },15000);
