@@ -20,7 +20,8 @@ with sync_playwright() as pw:
         return page
     url=os.getenv('APP_URL','http://localhost:3300')
     def waiting(page):
-        page.get_by_text('Searching…',exact=True).wait_for()
+        page.locator('#search-label').wait_for()
+        assert page.is_hidden('#badge')
         assert page.eval_on_selector('#remote','v=>!v.srcObject')
         assert page.is_visible('#local') and page.is_visible('#orb b')
         assert page.is_visible('#next') and page.is_disabled('#next')

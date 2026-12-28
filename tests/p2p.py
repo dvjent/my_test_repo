@@ -83,7 +83,7 @@ def chat(relay):
     expect(pages[1].locator('.bubble')).to_have_text('hello')
     pages[0].click('#next')
     for p in pages:
-        expect(p.locator('#badge')).to_have_text('Searching…')
+        expect(p.locator('#search-label')).to_be_visible()
         assert p.evaluate("pc.connectionState==='closed'")
     pages[1].close()
     restart(pages[0])
@@ -152,7 +152,7 @@ def mediasoup_call(firefox, relay, benchmark=False):
         expect(pages[1].locator('.bubble')).to_have_text('Firefox and Chrome')
         pages[1].click('#next')
         for p in pages:
-            expect(p.locator('#badge')).to_have_text('Searching…')
+            expect(p.locator('#search-label')).to_be_visible()
             assert p.evaluate("transports.every(pc=>pc.signalingState==='closed')")
     finally:
         for p in pages: p.close()

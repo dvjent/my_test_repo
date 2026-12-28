@@ -37,7 +37,6 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
   #orb-light{width:min(90cqw,calc(100cqh - 32px))}
 }
 @media(max-width:800px),(max-height:520px){
-  #stage:has(#search-label:not([hidden])) #badge{top:6px;left:6px;padding:5px 7px;font-size:10px}
   body:not(.in-call) #stage:not([data-layout=stacked]) #orb-content{padding-bottom:50px}
   body:not(.in-call) #stage:not([data-layout=stacked]) #orb-light{width:min(245px,90cqw,calc(100cqh - 98px))}
   body:not(.in-call) #stage[data-layout=pip]:has(#local:not([hidden])){min-height:210px}
@@ -76,6 +75,7 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 #controls button.off{background:#e24155;color:white}
 .off:after{content:"";position:absolute;width:26px;height:2px;background:white;transform:rotate(45deg);box-shadow:0 1px #e24155}
 #badge{position:absolute;top:20px;left:20px;font-size:13px;background:#15151da8;padding:9px 14px;border-radius:22px}
+#badge:empty{display:none}
 #badge:before{content:"";display:inline-block;width:8px;height:8px;background:#bdff7e;margin-right:9px;border-radius:50%}
 #alert{color:#a82c41;font-size:15px;margin:14px 0 0}#alert:empty{display:none}
 footer{margin-bottom:0;padding:24px 0;border-top:1px solid #deded6}
@@ -268,11 +268,16 @@ body.in-call{--visible:100dvh}
 }
 #title:empty,#intro:empty,#panel.searching .hint{display:none}
 .search-dots{letter-spacing:0}
-#trending{margin:0 0 16px}
+#trending{margin:16px 0}
+.searching #trending{margin-top:0}
 #trending h2{font-size:17px;letter-spacing:-.025em;margin:0 0 12px}
 #trend-list{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#trend-list span{display:flex;align-items:center;gap:5px;border:1px solid #dedde6;background:white;border-radius:30px;padding:8px 12px;font-size:14px}
-#trend-list span:before{content:"🔥";font-size:13px}
+#trend-list button{display:flex;align-items:center;gap:5px;border:1px solid #dedde6;background:white;border-radius:30px;padding:8px 12px;font-size:14px;color:#282535;height:auto;min-height:40px}
+#trend-list button[aria-pressed=true]{background:#eeeaff;border-color:#6448e9;color:#5038b7}
+#trend-list button[aria-pressed=true]:before{content:"✓"}
+#trend-list button:disabled{cursor:default;transform:none}
+#trend-limit{margin-top:8px;display:block}
+#trend-list button:before{content:"🔥";font-size:13px}
 #trend-list small{font-size:13px;color:#625e72}
 #panel.searching #intro{font-size:14px;margin:8px 0;display:block}
 #panel.searching #intro:empty{display:none}
@@ -476,7 +481,6 @@ header strong svg,#presence{flex:none}
 <section id="panel">
 <h1 id="title"></h1>
 <p id="intro">Meet someone new on video and text chat.</p>
-<section id="trending" hidden><h2>Top trending topics</h2><div id="trend-list"></div></section>
 <aside id="offers" hidden aria-label="Affiliate links">
   <div id="partner-heading"><small>Sponsored Ads</small><b>Live Chat Partners</b></div>
   <div id="offer-list"></div>
@@ -496,6 +500,11 @@ header strong svg,#presence{flex:none}
   <div id="topic-error" role="alert"></div>
   <small id="topic-help">Topics are saved on this device.</small>
 </form>
+<section id="trending" hidden>
+  <h2>Top trending topics</h2>
+  <div id="trend-list"></div>
+  <small id="trend-limit" hidden>Five topics selected. Remove one to add another.</small>
+</section>
 <div id="chat" hidden>
   <h2>Messages</h2>
   <div id="translation-bar" hidden><label>Read in
@@ -536,7 +545,7 @@ header strong svg,#presence{flex:none}
 <video id="remote" autoplay playsinline hidden></video><video id="local" autoplay muted playsinline hidden></video>
 <div id="orb"><div id="orb-content">
   <div id="orb-light" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
-  <div id="search-label" hidden>Searching for a partner<span class="search-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></div>
+  <div id="search-label" role="status" hidden>Searching for a partner<span class="search-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></div>
 </div></div>
 <div id="setup" role="group" aria-label="Camera and microphone setup">
   <button id="preview" aria-label="Preview camera" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><video id="preview-feed" autoplay muted playsinline hidden></video><span>Preview</span></button>

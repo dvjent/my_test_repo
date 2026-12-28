@@ -173,6 +173,11 @@ function enqueue(peer) {
   peer.flexible=false;
   if(tryMatch(peer)) return;
   peer.send({event:'waiting'});
+  scheduleFallback(peer);
+}
+
+function scheduleFallback(peer){
+  if(peer.fallback || peer.flexible) return;
   if(peer.topics.length || (peer.destinations.length && peer.worldwide) || (peer.languages.length && peer.anyLanguage)){
     peer.fallback=setTimeout(()=>{
       if(!waiting.has(peer)) return;
@@ -184,6 +189,7 @@ function enqueue(peer) {
 
 function dequeue(peer){
   clearTimeout(peer.fallback);
+  peer.fallback=null;
   waiting.delete(peer);
 }
 
@@ -299,6 +305,17 @@ sockets.on('connection', (ws,req) => {
       enqueue(peer);
       broadcast();
       return router.rtpCapabilities;
+    }
+    if(op==='topics'){
+      requireState(joined && Array.isArray(d) && d.length<=topicLimit);
+      if(!filters.topics) return;
+      const updated=[...new Set(d.map(topicKey).filter(Boolean))];
+      if(updated.join('\n')===peer.topics.join('\n')) return;
+      peer.topics=updated;
+      // A match may have arrived during the click. Keep its shared labels intact.
+      if(waiting.has(peer) && !tryMatch(peer)) scheduleFallback(peer);
+      broadcast();
+      return;
     }
     if(op==='safety'){
       // Resolve only this socket's own matches, even if a rematch raced the dialog.

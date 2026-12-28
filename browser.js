@@ -415,10 +415,36 @@ function offersVisible(visible){
   observeOffers();
 }
 
+let updateSearchTopics;
+function syncTrends(){
+  const searching=!$('search-label').hidden;
+  const buttons=$('trend-list').querySelectorAll('button');
+  $('trending').hidden=!enabled.topics || (!searching && ($('topics').hidden || !buttons.length));
+  for(const button of buttons){
+    const selected=topics.has(button.dataset.key);
+    button.setAttribute('aria-pressed',String(selected));
+    button.disabled=!selected && topics.size>=topicLimit;
+  }
+  $('trend-limit').hidden=topics.size<topicLimit;
+  if(searching) $('intro').textContent=[$('selected').textContent,topics.size?'Shared topics first.':''].filter(Boolean).join(' ');
+}
 function showTrends(items){
   const list=$('trend-list');
+  const focused=list.contains(document.activeElement) && document.activeElement.dataset.key;
   list.replaceChildren(...items.map(([label,count])=>{
-    const chip=document.createElement('span'),total=document.createElement('small');
+    const chip=document.createElement('button'),total=document.createElement('small');
+    const key=topicKey(label);
+    chip.type='button';
+    chip.dataset.key=key;
+    chip.onclick=()=>{
+      if(topics.has(key)) topics.delete(key);
+      else if(topics.size<topicLimit) topics.add(key);
+      else return;
+      $('topic-error').textContent='';
+      savePreferences();
+      drawTopics();
+      updateSearchTopics?.();
+    };
     total.textContent='('+count+')';
     chip.append(label,total);
     return chip;
@@ -428,7 +454,8 @@ function showTrends(items){
     empty.textContent='No trending topics yet.';
     list.append(empty);
   }
-  $('trending').hidden=!enabled.topics || $('search-label').hidden;
+  syncTrends();
+  if(focused) [...list.children].find(el=>el.dataset.key===focused)?.focus({preventScroll:true});
 }
 const presence=new EventSource('/presence');
 presence.onmessage=({data})=>{
@@ -470,6 +497,7 @@ function drawTopics(){
     };
     $('chips').append(chip);
   }
+  syncTrends();
   $('topic-count').textContent=topics.size+' / '+topicLimit;
   topicInput.placeholder=topics.size?'Add another topic':'Try music, food or travel';
 }
@@ -520,6 +548,7 @@ async function begin(){
   offersVisible(false);
   lobbyDevices.hide();
   $('topics').hidden=true;
+  syncTrends();
   toggle.disabled=true;
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
@@ -666,6 +695,7 @@ async function begin(){
     }
   };
   function clearMatch(){
+    updateSearchTopics=undefined;
     $('panel').classList.remove('searching');
     $('search-label').hidden=$('trending').hidden=true;
     $('shared').textContent='';
@@ -695,10 +725,11 @@ async function begin(){
   function search(){
     offersVisible(false);
     clearMatch();
-    status('',[$('selected').textContent,topics.size?'Shared topics first.':''].filter(Boolean).join(' '),'Searching…');
+    status('','','');
     $('panel').classList.add('searching');
     $('search-label').hidden=false;
-    $('trending').hidden=!enabled.topics;
+    updateSearchTopics=()=>rpc('topics',[...topics]).catch(()=>{});
+    syncTrends();
   }
   const onHide=()=>finish('You left the chat.',false);
   function finish(message,displayAds=true){
@@ -718,6 +749,7 @@ async function begin(){
     offersVisible(displayAds);
     status('Chat ended',message,'Camera off');
     $('topics').hidden=false;
+    syncTrends();
     lobbyDevices.show();
     setStopped(true);
     toggle.onclick=begin;
@@ -916,6 +948,7 @@ async function begin(){
     if(!local){
       lobbyDevices.show();
       $('topics').hidden=false;
+      syncTrends();
       toggle.disabled=false;
       $('badge').textContent='Camera off';
       $('alert').textContent=['OverconstrainedError','NotFoundError','NotReadableError'].includes(error.name)
