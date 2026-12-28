@@ -67,12 +67,15 @@ with sync_playwright() as pw:
         ids=page.locator('#setup-video option').evaluate_all('options=>options.map(o=>o.value)')
         page.click('#preview')
         page.wait_for_function("()=>document.querySelector('#preview-feed').readyState>=2")
+        page.click('#setup-gear')
+        assert page.is_visible('#setup-dialog')
         for i in [2,3,1,2]:
             page.select_option('#setup-video',ids[i])
             page.wait_for_function("""id=>{
                 const v=document.querySelector('#preview-feed');
                 return v.readyState>=2 && v.srcObject?.getVideoTracks()[0].getSettings().deviceId===id
             }""",arg=ids[i],timeout=10000)
+        page.click('#setup-done')
         page.click('#stop')
         waiting(page)
         assert page.eval_on_selector('#local','v=>v.srcObject.getVideoTracks()[0].getSettings().deviceId')==ids[2]
@@ -95,9 +98,12 @@ with sync_playwright() as pw:
           };
         }""")
         assert setup.get_attribute('#mic-level','aria-valuenow')=='0'
+        assert setup.is_hidden('#sources')
+        setup.click('#setup-gear')
+        assert setup.eval_on_selector('#setup-dialog','el=>el.scrollWidth<=el.clientWidth')
         setup.evaluate("window.rejectOnce='NotAllowedError'")
         setup.click('#test-mic')
-        setup.wait_for_selector('#alert:not(:empty)')
+        setup.wait_for_selector('#setup-status:not(:empty)')
         assert setup.get_attribute('#test-mic','aria-pressed')=='false'
         setup.click('#test-mic')
         setup.wait_for_function("()=>+document.querySelector('#mic-level').getAttribute('aria-valuenow')>0")
@@ -116,6 +122,7 @@ with sync_playwright() as pw:
         setup.select_option('#setup-video','video2')
         setup.select_option('#setup-audio','audio2')
         setup.check('#setup-mirror')
+        setup.click('#setup-done')
         setup.click('#preview')
         setup.wait_for_function("()=>document.querySelector('#preview-feed').readyState>=2")
         assert setup.evaluate('''()=>{
@@ -131,9 +138,13 @@ with sync_playwright() as pw:
         setup.click('#preview')
         setup.wait_for_function("()=>document.querySelector('#preview-feed').readyState>=2")
         setup.evaluate("window.previewStream=document.querySelector('#preview-feed').srcObject")
+        setup.click('#setup-gear')
         setup.click('#test-mic')
         setup.wait_for_function("()=>document.querySelector('#test-mic').textContent==='Stop test'")
         counts(setup,0,0)
+        setup.keyboard.press('Escape')
+        setup.wait_for_function("()=>document.querySelector('#test-mic').getAttribute('aria-pressed')==='false'")
+        assert setup.evaluate("previewStream.getVideoTracks()[0].readyState==='live'")
         setup.click('#stop')
         waiting(setup)
         assert setup.is_hidden('#setup')

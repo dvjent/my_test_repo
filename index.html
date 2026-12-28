@@ -286,15 +286,15 @@ body.in-call{--visible:100dvh}
 @media(max-width:400px){#topics label small{display:none}}
 #badge img{vertical-align:middle;width:20px;height:15px;margin-left:8px;border-radius:2px;box-shadow:0 0 0 1px #fff4}
 #local.unmirrored{transform:none}
-#devices{width:min(390px,94%);max-height:92dvh;border:0;border-radius:22px;padding:22px;color:#24232e}
-#devices::backdrop{background:#161427a8}
-#devices h2{font-size:22px;margin:0}
-#devices label{display:block;font-weight:bold;font-size:14px;margin-top:18px}
-#devices select{width:100%;font:16px Arial;color:inherit;border:1px solid #cbc9dc;background:white;border-radius:12px;padding:10px;margin-top:6px;height:46px}
-#devices #mirror{width:18px;height:18px;vertical-align:middle;accent-color:#6448e9;margin:0 6px 0 0}
-#devices small{display:block;margin-top:10px;line-height:1.4}
-#devices button{width:100%;background:#6448e9;margin-top:18px;height:44px}
-#device-status{color:#ad2441;font-size:14px;margin-top:10px}
+:is(#devices,#setup-dialog){width:min(390px,94%);max-height:92dvh;border:0;border-radius:22px;padding:22px;color:#24232e}
+:is(#devices,#setup-dialog)::backdrop{background:#161427a8}
+:is(#devices,#setup-dialog) h2{font-size:22px;margin:0}
+:is(#devices,#setup-dialog) label{display:block;font-weight:bold;font-size:14px;margin-top:18px}
+:is(#devices,#setup-dialog) select{width:100%;font:16px Arial;color:inherit;border:1px solid #cbc9dc;background:white;border-radius:12px;padding:10px;margin-top:6px;height:46px}
+:is(#devices,#setup-dialog) :is(#mirror,#setup-mirror){width:18px;height:18px;vertical-align:middle;accent-color:#6448e9;margin:0 6px 0 0}
+:is(#devices,#setup-dialog) small{display:block;margin-top:10px;line-height:1.4}
+:is(#devices-done,#setup-done){width:100%;background:#6448e9;margin-top:18px;height:44px}
+#device-status,#setup-status{color:#ad2441;font-size:14px;margin-top:10px}
 @media (pointer:fine) and (hover:hover){#actions #flip{display:none}}
 @media(min-width:801px) and (max-width:900px){
   #actions #controls:has(#flip:not([hidden])){gap:3px}
@@ -345,41 +345,27 @@ body.in-call{--visible:100dvh}
 #language-picker .language-grid small{font-size:13px}
 @media(max-width:520px){#language-picker .language-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* The setup strip occupies the lower edge only before matching. */
-#stage{--dock:clamp(128px,17vh,176px)}
+#stage{--dock:clamp(140px,22vh,224px)}
 #stage:has(#setup:not([hidden])) #art{height:calc(100% - var(--dock));object-fit:contain}
-#setup{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:clamp(14px,3cqw,32px);height:var(--dock);padding:0 3% 2%;background:linear-gradient(transparent,#1b1a25)}
-#preview{position:relative;overflow:hidden;flex:none;width:min(28%,var(--dock) * 1.4);height:92%;border:1px solid #ffffff54;background:#15141e;color:white;flex-direction:column;padding:0;gap:7px;font-size:14px;transform:none}
+#setup{position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;justify-content:space-between;height:var(--dock);padding:0 clamp(14px,2cqw,24px) 16px}
+#setup-gear{width:46px;height:46px;padding:0;background:#161520d9;border:1px solid #ffffff54;border-radius:50%}
+#setup-gear:hover{background:#463c74}
+#setup-gear svg{width:24px;height:24px;stroke-width:1.6}
+#preview{position:relative;overflow:hidden;flex:none;width:min(44%,var(--dock) * 1.5);max-height:100%;aspect-ratio:16/10;border:1px solid #ffffff54;background:#15141e;color:white;flex-direction:column;padding:0;gap:7px;font-size:14px;transform:none;height:auto}
 #preview:hover{border-color:#c3b5ff}
 #preview svg{color:#bcacff;width:27px;height:27px}
 #preview video{object-fit:cover}
 #preview video.mirror{transform:scaleX(-1)}
 #preview.active span{position:absolute;bottom:6px;background:#15141eca;padding:5px 8px;border-radius:10px;font-size:12px}
-#sources{display:grid;flex:1;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
-#sources label{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;min-width:0}
-#sources label:has(select){display:grid;grid-template-columns:auto 1fr}
-#sources svg{width:18px;height:18px;stroke:#c2b3ff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
-#sources select{grid-column:1/-1;border:1px solid #ffffff40;background:#373642;color:white;color-scheme:dark;border-radius:10px;padding:0 9px;height:42px;font:16px Arial;width:100%;min-width:0;text-overflow:ellipsis}
-#sources .mirror-choice{font-size:13px;font-weight:400}
-#setup-mirror{accent-color:#8368ff;width:17px;height:17px;margin:0}
-#mic-check{display:flex;align-items:center;gap:9px;min-width:0}
-#test-mic{background:#413b60;color:#e6e0ff;height:34px;padding:0 12px;font-size:13px;border-radius:9px;white-space:nowrap;transform:none}
-#test-mic:hover{background:#514873}
+#sources svg{width:18px;height:18px;stroke:#6448e9;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;margin-right:6px}
+#mic-check{display:flex;align-items:center;gap:12px;min-width:0;margin-top:12px}
+#test-mic{background:#eeeaff;color:#5032ba;height:42px;padding:0 14px;font-size:14px;border-radius:11px;white-space:nowrap;transform:none}
 #test-mic[aria-pressed=true]{background:#6147d8;color:white}
-#mic-level{flex:1;height:13px;border-radius:3px;background:#545262;mask-image:repeating-linear-gradient(to right,#000 0 calc(8.333% - 2px),transparent calc(8.333% - 2px) 8.333%)}
-#mic-level i{display:block;height:100%;background:linear-gradient(to right,#bffa85 73%,#ffd461 82%,#ff788c 98%);clip-path:inset(0 var(--empty,100%) 0 0)}
+#mic-level{flex:1;height:14px;border-radius:3px;background:#e7e5f0;mask-image:repeating-linear-gradient(to right,#000 0 calc(8.333% - 2px),transparent calc(8.333% - 2px) 8.333%)}
+#mic-level i{display:block;height:100%;background:linear-gradient(to right,#27855a 73%,#e69a16 82%,#cd3047 98%);clip-path:inset(0 var(--empty,100%) 0 0)}
 @container(max-width:620px){
-  #setup{gap:10px;padding:0 10px 9px}
-  #preview{font-size:12px;width:30%}
-  #sources{grid-template-columns:minmax(0,1fr);gap:5px}
-  #sources label:has(select){display:flex;gap:5px}
-  #sources label span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-  #sources svg{flex:none;width:16px}
-  #sources select{height:34px;padding:0 4px;font-size:16px}
-  #sources .mirror-choice{position:absolute;left:10px;bottom:8px;width:calc(30% - 6px);justify-content:center;gap:4px;font-size:12px}
-  #sources .mirror-choice em{display:none}
-  #setup #preview{height:calc(100% - 24px);align-self:flex-start}
-  #sources #mic-check{margin-left:21px}
-  #sources #test-mic{font-size:12px;padding:0 7px}
+  #setup{padding:0 10px 10px}
+  #preview{font-size:12px;width:min(52%,var(--dock) * 1.45)}
   #preview.active span{font-size:11px;padding:4px}
 }
 @media(max-width:800px){
@@ -490,15 +476,7 @@ header strong svg,#presence{flex:none}
 <video id="remote" autoplay playsinline hidden></video><video id="local" autoplay muted playsinline hidden></video>
 <div id="setup" role="group" aria-label="Camera and microphone setup">
   <button id="preview" aria-label="Preview camera" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><video id="preview-feed" autoplay muted playsinline hidden></video><span>Preview</span></button>
-  <div id="sources">
-    <label><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><span>Camera</span><select id="setup-video"><option value="">Default camera</option></select></label>
-    <label><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg><span>Microphone</span><select id="setup-audio"><option value="">Default mic</option></select></label>
-    <label class="mirror-choice"><input type="checkbox" id="setup-mirror" checked>Mirror<em style="font-style:normal;margin-left:-3px">my preview</em></label>
-    <div id="mic-check">
-      <button type="button" id="test-mic" aria-pressed="false" aria-controls="mic-level" title="Test locally for 30 seconds without playback">Test mic</button>
-      <div id="mic-level" role="meter" aria-label="Microphone level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
-    </div>
-  </div>
+  <button id="setup-gear" title="Camera and microphone settings" aria-label="Camera and microphone settings" aria-haspopup="dialog" aria-controls="setup-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19.48,8.90 19.86,10.04 22.34,10.18 22.34,13.82 19.86,13.96 19.48,15.10 18.94,16.17 20.60,18.02 18.02,20.60 16.17,18.94 15.10,19.48 13.96,19.86 13.82,22.34 10.18,22.34 10.04,19.86 8.90,19.48 7.83,18.94 5.98,20.60 3.40,18.02 5.06,16.17 4.52,15.10 4.14,13.96 1.66,13.82 1.66,10.18 4.14,10.04 4.52,8.90 5.06,7.83 3.40,5.98 5.98,3.40 7.83,5.06 8.90,4.52 10.04,4.14 10.18,1.66 13.82,1.66 13.96,4.14 15.10,4.52 16.17,5.06 18.02,3.40 20.60,5.98 18.94,7.83"/><circle cx="12" cy="12" r="3.5"/></svg></button>
 </div>
 <div id="badge" role="status">Camera off</div>
 <button id="safety" title="Report / Block" aria-label="Report / Block" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z M12 7v5m0 4v.1"/></svg></button>
@@ -507,7 +485,7 @@ header strong svg,#presence{flex:none}
 <button id="mic" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
 <button id="cam" aria-label="Turn camera off"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg></button>
 <button id="flip" hidden title="Flip camera" aria-label="Flip camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-2-3H9L6 6Z M8 12a4 4 0 0 1 7-2l1 1m0-3v3h-3m3 3a4 4 0 0 1-7 2l-1-1m0 3v-3h3"/></svg></button>
-<button id="open-devices" title="Camera and microphone" aria-label="Camera and microphone settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4m4 0h10M3 12h10m4 0h4M3 19h4m4 0h10"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="19" r="2"/></svg></button>
+<button id="open-devices" title="Camera and microphone" aria-label="Camera and microphone settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19.48,8.90 19.86,10.04 22.34,10.18 22.34,13.82 19.86,13.96 19.48,15.10 18.94,16.17 20.60,18.02 18.02,20.60 16.17,18.94 15.10,19.48 13.96,19.86 13.82,22.34 10.18,22.34 10.04,19.86 8.90,19.48 7.83,18.94 5.98,20.60 3.40,18.02 5.06,16.17 4.52,15.10 4.14,13.96 1.66,13.82 1.66,10.18 4.14,10.04 4.52,8.90 5.06,7.83 3.40,5.98 5.98,3.40 7.83,5.06 8.90,4.52 10.04,4.14 10.18,1.66 13.82,1.66 13.96,4.14 15.10,4.52 16.17,5.06 18.02,3.40 20.60,5.98 18.94,7.83"/><circle cx="12" cy="12" r="3.5"/></svg></button>
 </div>
 </div>
 <div class="row" id="actions" role="group" aria-label="Match controls">
@@ -516,6 +494,21 @@ header strong svg,#presence{flex:none}
 </div>
 </section>
 </main>
+<dialog id="setup-dialog" aria-labelledby="setup-title">
+  <h2 id="setup-title">Camera &amp; microphone</h2>
+  <div id="sources">
+    <label><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><span>Camera</span><select id="setup-video"><option value="">Default camera</option></select></label>
+    <label><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg><span>Microphone</span><select id="setup-audio"><option value="">Default mic</option></select></label>
+    <label class="mirror-choice"><input type="checkbox" id="setup-mirror" checked>Mirror my preview</label>
+    <div id="mic-check">
+      <button type="button" id="test-mic" aria-pressed="false" aria-controls="mic-level" title="Test locally for 30 seconds without playback">Test mic</button>
+      <div id="mic-level" role="meter" aria-label="Microphone level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    </div>
+  </div>
+  <small>Changes are saved on this device. The mic test stops when you close settings.</small>
+  <div id="setup-status" role="alert"></div>
+  <button id="setup-done">Done</button>
+</dialog>
 <dialog id="devices" aria-labelledby="devices-title">
   <h2 id="devices-title">Camera &amp; microphone</h2>
   <label>Camera<select id="video-input"></select></label>

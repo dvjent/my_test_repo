@@ -176,6 +176,10 @@ export function deviceControls(stream,getCall,finish,notify){
   };
 }
 
+function setupMessage(){
+  return $('setup-dialog').open ? $('setup-status') : $('alert');
+}
+
 // This local analyser has no playback connection. Each test owns its stream,
 // including while a permission prompt or a source switch is pending.
 function microphoneTest(refresh){
@@ -200,7 +204,7 @@ function microphoneTest(refresh){
   async function start(){
     stop();
     const test=active={};
-    $('alert').textContent='';
+    setupMessage().textContent='';
     button.textContent='Cancel';
     button.setAttribute('aria-pressed','true');
     try{
@@ -216,7 +220,7 @@ function microphoneTest(refresh){
       stream.getAudioTracks()[0].onended=()=>{
         if(active!==test) return;
         stop();
-        $('alert').textContent='Microphone disconnected. Select another mic to test.';
+        setupMessage().textContent='Microphone disconnected. Select another mic to test.';
       };
       test.timeout=setTimeout(stop,30000);
       refresh();
@@ -241,7 +245,7 @@ function microphoneTest(refresh){
     }catch{
       if(active!==test) return;
       stop();
-      $('alert').textContent='Could not test this microphone. Check permissions or choose another mic.';
+      setupMessage().textContent='Could not test this microphone. Check permissions or choose another mic.';
     }
   }
   button.onclick=()=>active?stop():start();
@@ -253,6 +257,15 @@ export function deviceSetup(){
   const panel=$('setup'),preview=$('preview'),feed=$('preview-feed'),mirror=$('setup-mirror');
   let request=0,inventory=0;
   const micTest=microphoneTest(refresh);
+  const dialog=$('setup-dialog');
+  $('setup-gear').onclick=()=>{
+    $('alert').textContent='';
+    $('setup-status').textContent='';
+    refresh();
+    dialog.showModal();
+  };
+  $('setup-done').onclick=()=>dialog.close();
+  dialog.onclose=micTest.stop;
   function syncMirror(){
     const facing=feed.srcObject?.getVideoTracks()[0]?.getSettings().facingMode || preferences.facing;
     mirror.checked=preferences.mirror?preferences.mirror==='true':facing!=='environment';
@@ -291,14 +304,14 @@ export function deviceSetup(){
     }
   }
   async function open(kind){
-    if(!media){$('alert').textContent='Camera and microphone access requires HTTPS.';return;}
+    if(!media){setupMessage().textContent='Camera and microphone access requires HTTPS.';return;}
     if(kind==='video'){
       stop();
       preview.setAttribute('aria-busy','true');
       preview.querySelector('span').textContent='Cancel';
     }
     const current=request;
-    $('alert').textContent='';
+    setupMessage().textContent='';
     try{
       const stream=await acquireInputs(kind==='video'?{video:videoConstraints()}:{audio:true});
       if(kind==='audio' || current!==request || panel.hidden || document.hidden){
@@ -314,7 +327,7 @@ export function deviceSetup(){
       $('badge').textContent='Preview only';
       syncMirror();
     }catch(error){
-      if(current===request) $('alert').textContent=kind==='audio'?'Check microphone permissions and try again.'
+      if(current===request) setupMessage().textContent=kind==='audio'?'Check microphone permissions and try again.'
         :error.name==='NotAllowedError'?'Allow camera access and try Preview again.'
         :'Could not open that camera. Choose another camera or Default camera, then retry Preview.';
     }finally{
@@ -332,7 +345,7 @@ export function deviceSetup(){
   for(const kind of ['video','audio']){
     const input=$('setup-'+kind);
     input.onchange=()=>{
-      $('alert').textContent='';
+      setupMessage().textContent='';
       if(input.value==='permission'){
         if(kind==='audio') micTest.stop();
         save(kind,'');
@@ -357,6 +370,7 @@ export function deviceSetup(){
     micTest.stop();
   }
   function hide(){
+    dialog.close();
     panel.hidden=true;
     release();
   }
