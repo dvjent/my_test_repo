@@ -11,12 +11,25 @@ function save(key,value){
 const size={width:{ideal:640},height:{ideal:480}};
 function videoConstraints(){
   const video={...size};
-  if(preferences.video) video.deviceId={ideal:preferences.video};
-  if(preferences.facing) video.facingMode={ideal:preferences.facing};
+  if(preferences.video) video.deviceId={exact:preferences.video};
+  else if(preferences.facing) video.facingMode={ideal:preferences.facing};
   return video;
 }
+// Explicit selections must never silently open a different source.
+async function acquireInputs(constraints){
+  const stream=await media.getUserMedia(constraints);
+  for(const track of stream.getTracks()){
+    const requested=constraints[track.kind]?.deviceId?.exact;
+    const actual=track.getSettings().deviceId;
+    if(requested && actual && actual!==requested){
+      stream.getTracks().forEach(t=>t.stop());
+      throw new DOMException('Selected device unavailable','OverconstrainedError');
+    }
+  }
+  return stream;
+}
 export function capture(){
-  return media.getUserMedia({video:videoConstraints(),audio:preferences.audio?{deviceId:{ideal:preferences.audio}}:true});
+  return acquireInputs({video:videoConstraints(),audio:preferences.audio?{deviceId:{exact:preferences.audio}}:true});
 }
 
 export function deviceControls(stream,getCall,finish,notify){
@@ -108,7 +121,7 @@ export function deviceControls(stream,getCall,finish,notify){
     const old=track(kind),previous=old.getSettings();
     async function acquire(constraints){
       if(closed) throw Error('Stopped');
-      const next=await media.getUserMedia({[kind]:kind==='video'?{...size,...constraints}:constraints});
+      const next=await acquireInputs({[kind]:kind==='video'?{...size,...constraints}:constraints});
       return next.getTracks()[0];
     }
     try{
@@ -194,7 +207,11 @@ export function deviceSetup(){
         input.add(new Option(d.label || (kind==='video'?'Camera ':'Microphone ')+(i+1),d.deviceId));
       }
       if(!choices.length) input.add(new Option('Allow '+name+' access…','permission'));
-      if(choices.some(d=>d.deviceId===preferences[kind])) input.value=preferences[kind];
+      const saved=preferences[kind];
+      if(saved && !choices.some(d=>d.deviceId===saved)){
+        input.add(new Option('Saved '+name+' (not listed)',saved));
+      }
+      input.value=saved || '';
     }
   }
   async function open(kind){
@@ -207,7 +224,7 @@ export function deviceSetup(){
     const current=request;
     $('alert').textContent='';
     try{
-      const stream=await media.getUserMedia(kind==='video'?{video:videoConstraints()}:{audio:true});
+      const stream=await acquireInputs(kind==='video'?{video:videoConstraints()}:{audio:true});
       if(kind==='audio' || current!==request || panel.hidden || document.hidden){
         stream.getTracks().forEach(t=>t.stop());
         return;
@@ -220,8 +237,10 @@ export function deviceSetup(){
       preview.querySelector('span').textContent='Stop preview';
       $('badge').textContent='Preview only';
       syncMirror();
-    }catch{
-      if(current===request) $('alert').textContent=kind==='video'?'Check camera access and try Preview again.':'Check microphone permissions and try again.';
+    }catch(error){
+      if(current===request) $('alert').textContent=kind==='audio'?'Check microphone permissions and try again.'
+        :error.name==='NotAllowedError'?'Allow camera access and try Preview again.'
+        :'Could not open that camera. Choose another camera or Default camera, then retry Preview.';
     }finally{
       if(current===request){
         if(kind==='video'){
@@ -237,7 +256,11 @@ export function deviceSetup(){
   for(const kind of ['video','audio']){
     const input=$('setup-'+kind);
     input.onchange=()=>{
-      if(input.value==='permission') return open(kind);
+      $('alert').textContent='';
+      if(input.value==='permission'){
+        save(kind,'');
+        return open(kind);
+      }
       save(kind,input.value);
       if(kind==='video'){
         save('facing','');

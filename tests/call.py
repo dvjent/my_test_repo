@@ -56,6 +56,31 @@ with sync_playwright() as pw:
         page.wait_for_function("""([online,queued])=>
           document.querySelector('#online').textContent===String(online) &&
           document.querySelector('#waiting').textContent===String(queued)""",arg=[online,queued])
+    # Exercise Chromium's actual device chooser. The logical input fixtures
+    # below emulate requested IDs and cannot detect ignored ideal constraints.
+    sources=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
+        args=['--use-fake-device-for-media-stream=device-count=3'])
+    for width in [1100,375]:
+        page=sources.new_page(viewport={'width':width,'height':740},permissions=['camera','microphone'])
+        page.goto(url)
+        page.wait_for_selector('#setup-video option:nth-child(4)',state='attached')
+        ids=page.locator('#setup-video option').evaluate_all('options=>options.map(o=>o.value)')
+        page.click('#preview')
+        page.wait_for_function("()=>document.querySelector('#preview-feed').readyState>=2")
+        for i in [2,3,1,2]:
+            page.select_option('#setup-video',ids[i])
+            page.wait_for_function("""id=>{
+                const v=document.querySelector('#preview-feed');
+                return v.readyState>=2 && v.srcObject?.getVideoTracks()[0].getSettings().deviceId===id
+            }""",arg=ids[i],timeout=10000)
+        page.click('#stop')
+        waiting(page)
+        assert page.eval_on_selector('#local','v=>v.srcObject.getVideoTracks()[0].getSettings().deviceId')==ids[2]
+        page.click('#stop')
+        counts(page,0,0)
+        page.close()
+    sources.close()
+    print('Verified three Chromium cameras in preview and selected camera at Start')
     for width,height in [(320,568),(1100,730)]:
         setup=browser.new_page(viewport={'width':width,'height':height})
         devices(setup)

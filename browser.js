@@ -675,13 +675,15 @@ async function begin(){
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
     capabilities=rpc('join',{topics:[...topics],...choices()});
     await capabilities;
-  }catch{
+  }catch(error){
     if(!local){
       lobbyDevices.show();
       $('topics').hidden=false;
       toggle.disabled=false;
       $('badge').textContent='Camera off';
-      $('alert').textContent='Check camera and microphone permissions and try again.';
+      $('alert').textContent=['OverconstrainedError','NotFoundError','NotReadableError'].includes(error.name)
+        ?'Selected camera or microphone unavailable. Choose another input or use the defaults and retry.'
+        :'Check camera and microphone permissions and try again.';
     }else failed();
   }
 }
