@@ -322,6 +322,8 @@ with sync_playwright() as pw:
             own=a.locator('#local').bounding_box()
             assert a.eval_on_selector_all('#remote' if layout=='pip' else 'video',"vs=>vs.every(v=>getComputedStyle(v).objectFit==='contain')")
             assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            if desktop and layout=='pip':
+                assert abs(own['height']-own['width']*0.75)<1,own
             if layout!='pip':
                 axis,size=('y','height') if layout=='stacked' else ('x','width')
                 assert abs(own[size]-remote[size])<1
