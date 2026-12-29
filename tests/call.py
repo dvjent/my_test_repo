@@ -230,6 +230,7 @@ with sync_playwright() as pw:
     duplicate=a.context.new_page()
     duplicate.set_viewport_size({'width':375,'height':800})
     enter_chat_site(duplicate,url)
+    assert duplicate.locator('#stop[title],#next[title]').count()==0
     duplicate.keyboard.press('Escape')
     assert duplicate.is_visible('#setup-gear')
     duplicate.click('#stop')
@@ -423,6 +424,8 @@ with sync_playwright() as pw:
     a.evaluate('window.original=document.querySelector("#remote").srcObject')
     a.hover('#stage')
     a.click('#mic')
+    assert a.get_attribute('#stop','title')=='Stop (Esc)'
+    assert a.get_attribute('#next','title')=='Next (Double Esc)'
     before=a.locator('#next').bounding_box()
     a.keyboard.press('Escape')
     a.keyboard.press('Escape')
@@ -500,6 +503,7 @@ with sync_playwright() as pw:
             assert start['width']>original[p][0]['width']
             assert abs(nxt['x']+nxt['width']-sum(original[p][1][k] for k in ('x','width')))<1
         else:
+            assert p.get_attribute('#stop','title')=='Start (Esc)'
             assert positions(p)==original[p], (positions(p),original[p])
         if p==c: p.get_by_role('button',name='Start',exact=True).click()
         else: p.keyboard.press('Escape')

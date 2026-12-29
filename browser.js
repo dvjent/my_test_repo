@@ -880,8 +880,21 @@ window.addEventListener('keydown',event=>{
     toggle.click();
   },300);
 });
+function updateShortcutHints(){
+  if(desktop.matches && mouseHover.matches){
+    toggle.title=toggle.classList.contains('restart')?'Start (Esc)':'Stop (Esc)';
+    next.title='Next (Double Esc)';
+  }else{
+    toggle.removeAttribute('title');
+    next.removeAttribute('title');
+  }
+}
+desktop.addEventListener('change',updateShortcutHints);
+mouseHover.addEventListener('change',updateShortcutHints);
+updateShortcutHints();
 function setStopped(stopped){
   toggle.classList.toggle('restart',stopped);
+  updateShortcutHints();
   toggle.querySelector('span').textContent=stopped?'Start':'Stop';
   toggle.disabled=false;
 }
