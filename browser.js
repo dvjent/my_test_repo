@@ -75,7 +75,7 @@ function setupEmojiPicker(){
       const mart=new Picker({
         data:nativeData,set:'native',locale:'en',dynamicWidth:true,autoFocus:true,
         theme:document.documentElement.classList.contains('dark')?'dark':'light',
-        previewPosition:'none',skinTonePosition:'search',emojiButtonSize:36,emojiSize:22,
+        previewPosition:'none',skinTonePosition:'search',emojiButtonSize:36,emojiSize:26,
         onEmojiSelect({native}){
           if(opened!==generation || !native || message.disabled) return;
           const start=message.selectionStart,end=message.selectionEnd;

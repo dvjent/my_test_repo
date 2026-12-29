@@ -384,11 +384,15 @@ with sync_playwright() as pw:
     expect_typing(b,False)
     message(a,b,'Hello 👋',True)
     message(b,a,'<img src=x onerror=alert(1)>')
-    message(a,b,'🥳',True)
+    message(a,b,'🥳🥲🫣😶‍🌫️',True)
+    assert b.evaluate("""async () => {
+        const faces=await document.fonts.load('16px "Chat Emoji"', '🥲🫣');
+        return faces.length===1 && faces[0].status==='loaded';
+    }""")
     for page in [a,b]:
         assert page.eval_on_selector('#messages',"""log=>{
             const last=log.lastElementChild;
-            return last.textContent==='🥳' && last.getBoundingClientRect().top>=
+            return last.textContent==='🥳🥲🫣😶‍🌫️' && last.getBoundingClientRect().top>=
                 last.previousElementSibling.getBoundingClientRect().bottom;
         }""")
     target=a.locator('#messages .bubble').last

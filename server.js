@@ -34,7 +34,11 @@ const emojiMart = [
   readFileSync('node_modules/emoji-mart/dist/module.js'),
   'export const nativeData = '+readFileSync(new URL(import.meta.resolve('@emoji-mart/data')))+';'
 ].join('\n');
+const emojiFontDir='node_modules/@fontsource/noto-color-emoji';
 const files = new Map([
+  ['/emoji-font-license.txt',['text/plain',readFileSync(emojiFontDir+'/LICENSE')]],
+  ...['','-svg'].map(suffix=>['/noto-emoji'+suffix+'.woff2',
+    ['font/woff2',readFileSync(emojiFontDir+'/files/noto-color-emoji-emoji-400-normal'+suffix+'.woff2')]]),
   ['/emoji-mart.js',['text/javascript',emojiMart]],
   ['/favicon.svg',['image/svg+xml',readFileSync('favicon.svg')]],
   ['/privacy',['text/html',readFileSync('privacy.html')]],
@@ -178,6 +182,10 @@ const server = createServer((req,res) => {
   if(req.url.split('?')[0]==='/'){
     const secure=env.ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https' ? '; Secure' : '';
     res.setHeader('Set-Cookie',`chat_id=${browserId(req)||randomUUID()}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure}`);
+  }
+  if(file[0]==='font/woff2'){
+    res.writeHead(200,{'Content-Type':file[0],'Cache-Control':'public, max-age=604800'});
+    return res.end(file[1]);
   }
   res.writeHead(200,{'Content-Type':file[0]+'; charset=utf-8','Cache-Control':'no-store',
     'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',

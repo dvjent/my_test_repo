@@ -106,7 +106,13 @@ header{margin-bottom:0}
 #chat{grid-column:1/-1;border-radius:20px;border:1px solid #dedde6;background:white;overflow:hidden}
 #messages{display:flex;flex-direction:column;overflow-anchor:none;overflow-y:auto;padding:16px;overscroll-behavior:contain}
 #messages:empty:before{content:"Send a message to your partner.";display:grid;place-items:center;height:100%;font-size:15px;color:#676572}
-.bubble{flex:none;width:fit-content;max-width:85%;line-height:1.4;background:#efeff4;padding:10px 14px;border-radius:16px 16px 16px 4px;overflow-wrap:anywhere;white-space:pre-wrap}
+/* Noto Color Emoji, SIL Open Font License 1.1 at /emoji-font-license.txt */
+@font-face{
+  font-family:'Chat Emoji';font-display:swap;
+  src:url('/noto-emoji.woff2') format('woff2') tech(color-COLRv1),
+      url('/noto-emoji-svg.woff2') format('woff2') tech(color-SVG)
+}
+.bubble{font-family:Arial,'Chat Emoji',sans-serif;flex:none;width:fit-content;max-width:85%;line-height:1.4;background:#efeff4;padding:10px 14px;border-radius:16px 16px 16px 4px;overflow-wrap:anywhere;white-space:pre-wrap}
 .bubble:first-child{margin-top:auto}
 .bubble+.bubble{margin-top:8px}
 .bubble:focus-visible{outline:2px solid var(--accent,#6448e9);outline-offset:2px}
