@@ -366,8 +366,8 @@ with sync_playwright() as pw:
     a.fill('#message','Hi there')
     a.eval_on_selector('#message','el=>el.setSelectionRange(2,2)')
     a.click('#emoji-toggle')
-    a.fill('#emoji-search','wave')
-    a.click('#emoji-list button')
+    a.fill('#emoji-picker input','wave')
+    a.click('#emoji-picker button[aria-label="👋"]')
     assert a.input_value('#message')=='Hi👋 there'
     assert a.is_hidden('#emoji-picker')
     a.fill('#message','private draft')

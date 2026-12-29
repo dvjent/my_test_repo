@@ -28,7 +28,14 @@ const router = await worker.createRouter({mediaCodecs:[
   {kind:'audio',mimeType:'audio/opus',clockRate:48000,channels:2},
   {kind:'video',mimeType:'video/VP8',clockRate:90000}
 ]});
+// Ship the native dataset with the picker so opening it never requires a CDN.
+const emojiMart = [
+  '/*',readFileSync('node_modules/emoji-mart/LICENSE'),readFileSync('node_modules/@emoji-mart/data/LICENSE'),'*/',
+  readFileSync('node_modules/emoji-mart/dist/module.js'),
+  'export const nativeData = '+readFileSync(new URL(import.meta.resolve('@emoji-mart/data')))+';'
+].join('\n');
 const files = new Map([
+  ['/emoji-mart.js',['text/javascript',emojiMart]],
   ['/favicon.svg',['image/svg+xml',readFileSync('favicon.svg')]],
   ['/privacy',['text/html',readFileSync('privacy.html')]],
   ['/admin',['text/html',readFileSync('admin.html')]],
