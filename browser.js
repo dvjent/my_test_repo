@@ -84,8 +84,7 @@ function setupEmojiPicker(){
             return;
           }
           message.setRangeText(native,start,end,'end');
-          close();
-          message.focus();
+          status.textContent='';
           message.dispatchEvent(new Event('input',{bubbles:true}));
         }
       });
@@ -106,7 +105,7 @@ function setupEmojiPicker(){
   function dismiss(event){
     if(!picker.hidden && !picker.contains(event.target) && !toggle.contains(event.target)) close();
   }
-  document.addEventListener('pointerdown',dismiss);
+  document.addEventListener('pointerdown',dismiss,true);
   document.addEventListener('focusin',dismiss);
   desktop.addEventListener('change',close);
   mouseHover.addEventListener('change',close);

@@ -369,6 +369,13 @@ with sync_playwright() as pw:
     a.fill('#emoji-picker input','wave')
     a.click('#emoji-picker button[aria-label="👋"]')
     assert a.input_value('#message')=='Hi👋 there'
+    picker=a.locator('#emoji-picker').bounding_box()
+    assert picker['y']+picker['height']<a.locator('#compose').bounding_box()['y']
+    a.fill('#emoji-picker input','joy')
+    a.locator('#emoji-picker button[aria-label="😂"]').first.click()
+    assert a.input_value('#message')=='Hi👋😂 there'
+    assert a.is_visible('#emoji-picker')
+    a.click('#message')
     assert a.is_hidden('#emoji-picker')
     a.fill('#message','private draft')
     expect_typing(b)
