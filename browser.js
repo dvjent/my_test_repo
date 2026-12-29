@@ -50,6 +50,88 @@ $('stage').addEventListener('click',event=>{
 });
 controls.addEventListener('pointerdown',revealControls);
 controls.addEventListener('click',revealControls);
+const closeEmojis=setupEmojiPicker();
+function setupEmojiPicker(){
+  const toggle=$('emoji-toggle'),picker=$('emoji-picker'),search=$('emoji-search');
+  const list=$('emoji-list'),message=$('message');
+  const emojis=[
+    '😀 grin happy','😂 laughing tears lol','😊 smile blush','😍 heart eyes love','😘 kiss','😎 cool sunglasses','👋 wave hello hi',
+    '❤️ red heart love','🔥 fire hot','👍 thumbs up yes','🤣 rolling laugh','😉 wink','🥰 hearts love','😅 sweat smile',
+    '😁 big grin','😆 laugh','😜 tongue wink','😇 angel halo','🤗 hug','🤔 thinking','😏 smirk',
+    '🙂 smile','🙃 upside down','😋 yum','🤩 star eyes','🥳 party','😳 blush','🥺 please',
+    '😭 crying','😢 sad','😬 grimace','😮 surprised','😱 scream','😴 sleep tired','🙄 eye roll',
+    '😡 angry','🤯 mind blown','🤫 quiet','🤭 giggle','🫠 melting','🤪 silly','🤓 nerd',
+    '👎 thumbs down no','👏 clap','🙌 celebrate','🙏 thanks pray','✌️ peace','👌 ok','🤝 handshake',
+    '💜 purple heart','💕 pink hearts','💔 broken heart','💋 lips kiss','💯 hundred','✨ sparkle','🎉 party',
+    '🌹 rose flower','🌈 rainbow','☀️ sun','🌙 moon','⭐ star','🐶 dog','🐱 cat',
+    '🍕 pizza','🍔 burger','☕ coffee','🎂 birthday cake','🎵 music','🎮 game','⚽ soccer football'
+  ];
+  function close(){
+    picker.hidden=true;
+    toggle.setAttribute('aria-expanded','false');
+    search.value='';
+  }
+  function render(){
+    list.replaceChildren();
+    const query=search.value.trim().toLowerCase();
+    for(const entry of emojis){
+      if(!entry.includes(query)) continue;
+      const [emoji,...words]=entry.split(' ');
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=emoji;
+      button.title=words.join(' ');
+      button.setAttribute('aria-label',button.title);
+      button.onclick=()=>{
+        const start=message.selectionStart,end=message.selectionEnd;
+        if(message.value.length-(end-start)+emoji.length>message.maxLength){
+          list.replaceChildren();
+          hint('Message too long. Remove some text to add this emoji.');
+          return;
+        }
+        message.setRangeText(emoji,start,end,'end');
+        close();
+        message.focus();
+        message.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      list.append(button);
+    }
+    if(!list.childElementCount) hint('No matching emojis');
+    list.scrollTop=0;
+  }
+  function hint(text){
+    const note=document.createElement('small');
+    note.setAttribute('role','status');
+    note.textContent=text;
+    list.append(note);
+  }
+  toggle.onclick=()=>{
+    if(!picker.hidden) return close();
+    picker.hidden=false;
+    toggle.setAttribute('aria-expanded','true');
+    render();
+    search.focus();
+  };
+  search.oninput=render;
+  picker.onkeydown=event=>{
+    if(event.key==='Escape'){
+      event.preventDefault();
+      close();
+      message.focus();
+    }else if(event.target===search && event.key==='Enter' && !event.isComposing){
+      event.preventDefault();
+      list.querySelector('button')?.click();
+    }
+  };
+  function dismiss(event){
+    if(!picker.hidden && !picker.contains(event.target) && !toggle.contains(event.target)) close();
+  }
+  document.addEventListener('pointerdown',dismiss);
+  document.addEventListener('focusin',dismiss);
+  desktop.addEventListener('change',close);
+  mouseHover.addEventListener('change',close);
+  return close;
+}
 const backdrop=$('backdrop');
 let paintTimer;
 function updateBackdrop(){
@@ -693,6 +775,7 @@ async function begin(){
     rpc('typing',active,call).catch(()=>{});
   }
   function resetChat(visible){
+    closeEmojis();
     clearTimeout(idleTimer);
     showTyping(false);
     $('panel').classList.toggle('chatting',visible);

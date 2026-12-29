@@ -197,6 +197,24 @@ header{margin-bottom:0}
 #messages{flex:1;min-height:0}
 #shared{max-height:64px;overflow:auto;flex-shrink:0}
 #compose{flex:none}
+#compose #emoji-toggle{display:none}
+@media(min-width:801px) and (min-height:521px) and (hover:hover) and (pointer:fine){
+  #chat{position:relative}
+  #compose #emoji-toggle{display:flex;background:transparent;color:var(--muted,#626078);transform:none}
+  #compose #emoji-toggle:is(:hover,[aria-expanded=true]){color:var(--accent,#6448e9);background:var(--tint,#eeeaff)}
+  #emoji-picker{
+    position:absolute;bottom:68px;right:10px;z-index:2;width:min(320px,100% - 20px);
+    max-height:calc(100% - 80px);display:flex;flex-direction:column;gap:8px;padding:12px;
+    background:var(--panel,white);border:1px solid var(--line,#dedde6);border-radius:18px;
+    box-shadow:0 8px 32px #19133326
+  }
+  #emoji-search{flex:none;font:14px Arial;color:inherit;background:var(--raised,#f7f7fb);border:1px solid var(--line,#dedde6);padding:10px;border-radius:10px}
+  #emoji-search:focus{outline:2px solid var(--accent,#6448e9);outline-offset:-1px}
+  #emoji-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));max-height:200px;overflow-y:auto;overscroll-behavior:contain}
+  #emoji-list button{font-size:22px;padding:0;height:40px;background:transparent;color:inherit;border-radius:10px;transform:none}
+  #emoji-list button:is(:hover,:focus-visible){background:var(--tint,#eeeaff);outline-offset:-2px}
+  #emoji-list small{grid-column:1/-1;padding:8px;color:var(--muted,#626078)}
+}
 #message{font-size:16px}
 body.in-call{--visible:100dvh}
 .in-call #stage{width:100%;min-height:0;max-height:calc(var(--visible) - 250px)}
@@ -621,8 +639,13 @@ dialog #topics #topic-count{margin-right:auto}
   <div id="typing" role="status" aria-live="polite"></div>
   <form id="compose" autocomplete="off">
     <input id="message" aria-label="Message" placeholder="Type a message…" maxlength="500" enterkeyhint="send" disabled>
+    <button type="button" id="emoji-toggle" title="Add emoji" aria-label="Add emoji" aria-controls="emoji-picker" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9h.1M15 9h.1"/></svg></button>
     <button id="send" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M3 3l19 9-19 9 4-9-4-9zm4 9h15"/></svg></button>
   </form>
+  <div id="emoji-picker" role="dialog" aria-label="Emojis" hidden>
+    <input id="emoji-search" type="search" placeholder="Search emojis" aria-label="Search emojis" autocomplete="off">
+    <div id="emoji-list"></div>
+  </div>
 </div>
 
 <div id="alert" role="alert"></div>
