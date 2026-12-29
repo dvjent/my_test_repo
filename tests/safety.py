@@ -1,4 +1,4 @@
-"""Verify age declaration, incoming blur, reveal reset and immediate block."""
+"""Verify age declaration, incoming blur, automatic clearing and immediate block."""
 import os
 from playwright.sync_api import sync_playwright,expect
 from age import enter_chat_site
@@ -39,18 +39,11 @@ with sync_playwright() as pw:
         p.wait_for_selector('#stage.paired.shielded')
         assert p.eval_on_selector('#remote',"v=>getComputedStyle(v).filter.includes('blur') && v.disablePictureInPicture")
         assert p.eval_on_selector('#local',"v=>getComputedStyle(v).filter==='none'")
-        for layout in ['split','stacked','pip']:
-            p.click('#layouts [data-layout='+layout+']')
-            p.locator('#reveal').click(trial=True,timeout=2500)
-            assert p.eval_on_selector('#reveal',"""el=>{
-              const v=document.querySelector('#remote').getBoundingClientRect(),b=el.getBoundingClientRect();
-              return b.left>=v.left && b.right<=v.right && b.top>=v.top && b.bottom<=v.bottom;
-            }""")
-        if os.getenv('SAFETY_SCREENSHOTS'):
-            p.screenshot(path='/tmp/safety-'+str(p.viewport_size['width'])+'.png')
-    a.click('#reveal')
-    expect(a.locator('#remote')).to_have_css('filter','none')
-    expect(b.locator('#reveal')).to_be_visible()
+        assert p.eval_on_selector('#remote',"v=>getComputedStyle(v).animationDuration==='3s'")
+    for p in visitors:
+        expect(p.locator('#remote')).to_have_css('filter','none',timeout=5000)
+        assert p.eval_on_selector('#remote','v=>!v.disablePictureInPicture')
+        assert not p.locator('#reveal').count()
     a.click('#block-skip')
     expect(a.locator('#notice')).to_have_text('Partner blocked')
     for p in visitors:
@@ -63,5 +56,5 @@ with sync_playwright() as pw:
     enter_chat_site(c,url)
     c.click('#stop')
     a.wait_for_selector('#stage.paired.shielded')
-    expect(a.locator('#reveal')).to_be_visible()
-    print('Age gate, media permissions, reveal, block and rematch passed')
+    expect(a.locator('#remote')).to_have_css('filter','none',timeout=5000)
+    print('Age gate, media permissions, three-second blur, block and rematch passed')

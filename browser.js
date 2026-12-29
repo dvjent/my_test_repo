@@ -775,6 +775,8 @@ async function begin(){
     const call=current;
     if(!call || quickBlock.disabled) return;
     quickBlock.disabled=true;
+    clearTimeout(call.blurTimer);
+    call.blocking=true;
     shield(true);
     clearTimeout(noticeTimer);
     try{
@@ -783,6 +785,10 @@ async function begin(){
       if(!ended) $('notice').textContent='Partner blocked';
     }catch{
       if(!ended) $('notice').textContent='Block failed. Try Report / Block.';
+      if(current===call){
+        call.blocking=false;
+        if(call.stopSampling) clearBlur(call);
+      }
     }finally{
       quickBlock.disabled=false;
       if(!ended) noticeTimer=setTimeout(()=>$('notice').textContent='',3500);
@@ -808,13 +814,21 @@ async function begin(){
     }
   };
   function shield(value){
+    $('stage').classList.remove('clearing');
     $('stage').classList.toggle('shielded',value);
     $('remote').disablePictureInPicture=value;
     $('remote').disableRemotePlayback=value;
   }
+  function clearBlur(call){
+    // Start once at first playback. Buffering and ICE recovery keep the same match.
+    $('stage').classList.add('clearing');
+    call.blurTimer=setTimeout(()=>{
+      if(current===call && !call.blocking) shield(false);
+    },3000);
+  }
   function clearMatch(){
     quickBlock.hidden=true;
-    $('reveal').onclick=null;
+    clearTimeout(current?.blurTimer);
     if(document.pictureInPictureElement===$('remote')) document.exitPictureInPicture().catch(()=>{});
     $('panel').classList.remove('searching');
     $('search-label').hidden=$('trending').hidden=true;
@@ -1039,6 +1053,7 @@ async function begin(){
       if(current!==call) return;
       clearTimeout(call.timer);
       if(!call.stopSampling){
+        if(!call.blocking) clearBlur(call);
         report(call,'playing');
         call.stopSampling=sampleCall(call,data=>report(call,data),level=>showQuality(call,level));
       }
@@ -1095,11 +1110,6 @@ async function begin(){
         const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream(),
           offerer:m.offerer,lastOffer:-Infinity,bars:document.createElement('span')};
         shield(true);
-        $('reveal').onclick=()=>{
-          if(current!==call) return;
-          shield(false);
-          if($('remote').paused) $('remote').play().catch(()=>{});
-        };
         call.bars.className='quality';
         call.bars.setAttribute('role','img');
         for(let i=0;i<4;i++) call.bars.append(document.createElement('i'));

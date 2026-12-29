@@ -61,7 +61,7 @@ Use two unquoted lines, HELLO_SECRET and HELLO_SHA256, each followed by an equal
 
 The homepage waits for an 18+ declaration before loading the chat client, starting a preview or joining presence. A same-origin POST records the declaration in an HttpOnly session cookie bound to the existing browser cookie. The server checks it on the WebSocket handshake. A new browser session or server restart requires a fresh declaration. This is self-declaration only. It does not establish actual age or meet independent age verification requirements. No date of birth or identity document is collected.
 
-Each new match starts with incoming video blurred. Reveal video applies to that match on the viewer’s screen only. It does not stop media transmission, audio or the viewer’s outgoing camera. Block and skip applies the existing 24-hour block without filing a report. In Needs review, unreviewed suspected minor and harassment or threat reports are prioritized before other reports. All reports and Banned browsers remain chronological.
+Each new match starts with incoming video blurred. The blur clears automatically over the first three seconds of playback. It affects only the viewer’s screen and does not stop media transmission, audio or the viewer’s outgoing camera. Block and skip applies the existing 24-hour block without filing a report. In Needs review, unreviewed suspected minor and harassment or threat reports are prioritized before other reports. All reports and Banned browsers remain chronological.
 
 ## Reports and blocks
 
