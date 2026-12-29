@@ -1,20 +1,21 @@
 const $=id=>document.getElementById(id);
-function settingsTabs(prefix,onTopics){
-  const tabs=[$(prefix+'-devices-tab'),$(prefix+'-topics-tab')];
+function settingsTabs(prefix,onLeaveDevices){
+  const tabs=['devices','topics','chat'].map(name=>$(prefix+'-'+name+'-tab'));
   function select(index){
     tabs.forEach((tab,i)=>{
       tab.setAttribute('aria-selected',String(i===index));
       tab.tabIndex=i===index?0:-1;
       $(tab.getAttribute('aria-controls')).hidden=i!==index;
     });
-    if(index===1) onTopics?.();
+    if(index!==0) onLeaveDevices?.();
   }
   tabs.forEach((tab,i)=>{
     tab.onclick=()=>select(i);
     tab.onkeydown=e=>{
       if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
       e.preventDefault();
-      const target=e.key==='Home'?0:e.key==='End'?1:1-i;
+      const step=e.key==='ArrowLeft'?-1:1;
+      const target=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+step+tabs.length)%tabs.length;
       select(target);
       tabs[target].focus();
     };
@@ -22,6 +23,7 @@ function settingsTabs(prefix,onTopics){
   return ()=>{
     $(prefix+'-topics').append($('topics'));
     tabs[0].closest('dialog').querySelector('.theme-switch').before($('translation-settings'));
+    $(prefix+'-chat').append($('chat-settings'));
     select(0);
   };
 }

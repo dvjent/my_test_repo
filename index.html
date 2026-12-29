@@ -585,7 +585,13 @@ header strong svg,#presence{flex:none}
 #setup-title{min-width:0;overflow-wrap:anywhere}
 @media(max-width:380px){#setup-title{font-size:18px}}
 .settings-tabs{display:flex;padding:4px;background:#f0eef8;border-radius:14px;margin-bottom:18px;gap:4px}
-.settings-tabs button{flex:1;height:40px;border-radius:11px;color:#524e67;background:transparent;font-size:15px}
+.settings-tabs button{flex:1;padding-inline:4px;height:40px;border-radius:11px;color:#524e67;background:transparent;font-size:15px}
+#chat-settings #confirm-stop{margin:0}
+#chat-settings #stop-hint{margin:0}
+#stop-hint span{display:none}
+@media(min-width:801px) and (min-height:521px) and (pointer:fine) and (hover:hover){
+  #confirm-stop[aria-checked=true]+#stop-hint span{display:inline}
+}
 .settings-tabs [aria-selected=true]{color:white;background:#6448e9}
 dialog #topics{margin:0}
 dialog #topics .row :is(label,small){margin:0}
@@ -594,9 +600,9 @@ dialog #topics #topic-count{margin-right:auto}
 #live-topics :is(#open-filters,.hint,#selected){display:none}
 #topics .hint{padding-top:12px;border-top:1px solid #ebe9f2}
 @media(max-width:420px){dialog #topics label small{display:none!important}}
-.theme-switch{width:100%;height:44px;padding:0 2px;justify-content:flex-start;background:transparent;color:inherit;font-size:14px;margin:12px 0 -10px;transform:none}
-.theme-switch:after{content:"";margin-left:auto;width:40px;height:24px;border-radius:20px;background:radial-gradient(circle at 12px 50%,white 8px,transparent 9px),#797783}
-.theme-switch[aria-checked=true]:after{background:radial-gradient(circle at 28px 50%,white 8px,transparent 9px),#8062ff}
+:is(.theme-switch,#confirm-stop){width:100%;height:44px;padding:0 2px;justify-content:flex-start;background:transparent;color:inherit;font-size:14px;margin:12px 0 -10px;transform:none}
+:is(.theme-switch,#confirm-stop):after{content:"";margin-left:auto;width:40px;height:24px;border-radius:20px;background:radial-gradient(circle at 12px 50%,white 8px,transparent 9px),#797783}
+:is(.theme-switch,#confirm-stop)[aria-checked=true]:after{background:radial-gradient(circle at 28px 50%,white 8px,transparent 9px),#8062ff}
 :root.dark{color-scheme:dark;--page:#121219;--panel:#1d1d29;--raised:#292938;--line:#414154;--text:#f6f5ff;--muted:#bdbbd0;--tint:#383056;--accent:#c5b5ff}
 .dark body,.dark #stage.paired{background:var(--page);color:var(--text)}
 .dark :is(header,footer,#presence span+span,#chat h2,#compose,#topics .hint,#translation-bar,#offer-list a+a,#country-list,#language-list){border-color:var(--line)}
@@ -720,6 +726,7 @@ dialog #topics #topic-count{margin-right:auto}
   <div role="tablist" class="settings-tabs" aria-label="Settings">
     <button type="button" role="tab" id="setup-devices-tab" aria-controls="setup-inputs" aria-selected="true">Devices</button>
     <button type="button" role="tab" id="setup-topics-tab" aria-controls="setup-topics" aria-selected="false" tabindex="-1">Topics</button>
+    <button type="button" role="tab" id="setup-chat-tab" aria-controls="setup-chat" aria-selected="false" tabindex="-1">Chat</button>
   </div>
   <div role="tabpanel" id="setup-inputs" aria-labelledby="setup-devices-tab">
   <div class="row">
@@ -758,6 +765,12 @@ dialog #topics #topic-count{margin-right:auto}
   <small id="topic-help">Topics are saved on this device. New topics may appear publicly in trends. Avoid personal details.</small>
 <small class="hint">Stop turns off your camera and mic.</small>
 </form></div>
+  <div role="tabpanel" id="setup-chat" aria-labelledby="setup-chat-tab" hidden>
+    <div id="chat-settings">
+      <button type="button" id="confirm-stop" role="switch" aria-checked="true" aria-describedby="stop-hint">Confirm before stopping</button>
+      <small id="stop-hint">Show “Really?” before ending a chat.<span> Esc confirms. A quick double Esc skips.</span></small>
+    </div>
+  </div>
   <section id="translation-settings" hidden>
     <div><strong>Translation</strong><span>Translate messages to</span></div>
     <label for="reading">Language<select id="reading"></select></label>
@@ -769,6 +782,7 @@ dialog #topics #topic-count{margin-right:auto}
   <div role="tablist" class="settings-tabs" aria-label="Settings">
     <button type="button" role="tab" id="live-devices-tab" aria-controls="live-inputs" aria-selected="true">Devices</button>
     <button type="button" role="tab" id="live-topics-tab" aria-controls="live-topics" aria-selected="false" tabindex="-1">Topics</button>
+    <button type="button" role="tab" id="live-chat-tab" aria-controls="live-chat" aria-selected="false" tabindex="-1">Chat</button>
   </div>
   <div role="tabpanel" id="live-inputs" aria-labelledby="live-devices-tab">
   <h2 id="devices-title">Camera &amp; microphone</h2>
@@ -778,6 +792,7 @@ dialog #topics #topic-count{margin-right:auto}
   <small>Changes apply immediately. Mirroring only affects your view.</small>
   <div role="status" id="device-status"></div>
   </div>
+  <div role="tabpanel" id="live-chat" aria-labelledby="live-chat-tab" hidden></div>
   <div role="tabpanel" id="live-topics" aria-labelledby="live-topics-tab" hidden></div>
   <button type="button" role="switch" aria-checked="false" class="theme-switch"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M21 13A9 9 0 0 1 11 3 9 9 0 1 0 21 13Z"/></svg>Dark mode</button>
   <button id="devices-done">Done</button>

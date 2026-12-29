@@ -54,7 +54,10 @@ with sync_playwright() as pw:
     b.click('#stop')
     expect(b.locator('#badge')).to_have_text('Connected',timeout=15000)
     expect(b.locator('#badge img')).to_have_attribute('src','/flags/US.svg')
-    for page in (a,b): page.click('#stop')
+    a.click('#stop')
+    a.click('#stop')
+    expect(b.locator('#search-label')).to_be_visible()
+    b.click('#stop')
     a.set_extra_http_headers({'X-Real-IP':'80.12.0.1'})
     b.set_extra_http_headers({'X-Real-IP':'80.128.0.1'})
     for page,country in [(a,'France'),(b,'Germany')]:

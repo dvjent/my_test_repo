@@ -854,21 +854,42 @@ window.addEventListener('storage',e=>{
   }catch{}
 });
 const toggle=$('stop');
+const confirmStop=$('confirm-stop');
+let askBeforeStop=true, confirmingStop=false;
+try{askBeforeStop=localStorage.getItem('hello.confirmStop')!=='false';}catch{}
+confirmStop.setAttribute('aria-checked',String(askBeforeStop));
+confirmStop.onclick=()=>{
+  cancelEscape();
+  askBeforeStop=!askBeforeStop;
+  confirmStop.setAttribute('aria-checked',String(askBeforeStop));
+  try{localStorage.setItem('hello.confirmStop',String(askBeforeStop));}catch{}
+  updateShortcutHints();
+};
+function showConfirmation(active){
+  confirmingStop=active;
+  toggle.querySelector('span').textContent=active?'Really?':'Stop';
+  updateShortcutHints();
+}
+document.addEventListener('pointerdown',event=>{
+  if(escapeTimer!==undefined || !toggle.contains(event.target)) cancelEscape();
+});
 let escapeTimer;
 function cancelEscape(){
   clearTimeout(escapeTimer);
   escapeTimer=undefined;
+  if(confirmingStop) showConfirmation(false);
 }
 desktop.addEventListener('change',cancelEscape);
 mouseHover.addEventListener('change',cancelEscape);
 window.addEventListener('keydown',event=>{
+  if(event.key!=='Escape' && !(event.target===toggle && ['Enter',' '].includes(event.key))) cancelEscape();
   if(event.key!=='Escape' || event.repeat || event.isComposing || event.defaultPrevented ||
      event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
      !desktop.matches || !mouseHover.matches || toggle.disabled ||
      document.fullscreenElement || document.querySelector('dialog[open],main[inert]')) return;
   event.preventDefault();
   if(!$('emoji-picker').hidden) return closeEmojis();
-  if(toggle.classList.contains('restart') || next.disabled) return toggle.click();
+  if(toggle.classList.contains('restart') || next.disabled || confirmingStop) return toggle.click();
   if(escapeTimer!==undefined){
     cancelEscape();
     next.click();
@@ -882,8 +903,8 @@ window.addEventListener('keydown',event=>{
 });
 function updateShortcutHints(){
   if(desktop.matches && mouseHover.matches){
-    toggle.title=toggle.classList.contains('restart')?'Start (Esc)':'Stop (Esc)';
-    next.title='Next (Double Esc)';
+    toggle.title=toggle.classList.contains('restart')?'Start (Esc)':confirmingStop?'Confirm stop (Esc)':'Stop (Esc)';
+    next.title=confirmingStop?'Next':'Next (Double Esc)';
   }else{
     toggle.removeAttribute('title');
     next.removeAttribute('title');
@@ -1369,7 +1390,10 @@ async function begin(){
     hideControls();
     controls.classList.remove('idle');
     setStopped(false);
-    toggle.onclick=()=>finish('You stopped matching. Press Start to match again.');
+    toggle.onclick=()=>{
+      if(current && askBeforeStop && !confirmingStop) return showConfirmation(true);
+      finish('You stopped matching. Press Start to match again.');
+    };
     window.addEventListener('pagehide',onHide,{once:true});
     releaseDevices=deviceControls(local,()=>current,finish,message=>{
       clearTimeout(noticeTimer);

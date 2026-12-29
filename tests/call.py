@@ -92,6 +92,11 @@ with sync_playwright() as pw:
         devices(setup)
         enter_chat_site(setup,url)
         setup.click('#setup-gear')
+        setup.press('#setup-devices-tab','End')
+        assert setup.is_visible('#setup-chat') and setup.is_checked('#confirm-stop')
+        setup.click('#confirm-stop')
+        setup.press('#setup-chat-tab','ArrowRight')
+        assert setup.is_visible('#setup-inputs') and setup.is_hidden('#confirm-stop')
         switch=setup.get_by_role('switch',name='Dark mode')
         assert switch.get_attribute('aria-checked')=='false'
         switch.click()
@@ -100,6 +105,9 @@ with sync_playwright() as pw:
         assert setup.evaluate("getComputedStyle(document.documentElement).colorScheme==='dark'")
         setup.click('#setup-gear')
         assert switch.get_attribute('aria-checked')=='true'
+        setup.click('#setup-chat-tab')
+        assert not setup.is_checked('#confirm-stop')
+        setup.click('#confirm-stop')
         switch.click()
         setup.click('#setup-done')
         setup.evaluate("""()=>{
@@ -425,6 +433,11 @@ with sync_playwright() as pw:
     a.hover('#stage')
     a.click('#mic')
     assert a.get_attribute('#stop','title')=='Stop (Esc)'
+    a.keyboard.press('Escape')
+    a.get_by_role('button',name='Really?',exact=True).wait_for()
+    assert a.is_enabled('#next')
+    a.click('#message')
+    assert a.inner_text('#stop')=='Stop'
     assert a.get_attribute('#next','title')=='Next (Double Esc)'
     before=a.locator('#next').bounding_box()
     a.keyboard.press('Escape')
@@ -486,6 +499,8 @@ with sync_playwright() as pw:
     c.click('#mic')
     chosen.click('#stop')
     c.click('#stop')
+    assert c.inner_text('#stop')=='Really?'
+    c.click('#stop')
     waiting(other)
     counts(lobby,1,1)
     other.keyboard.press('Escape')
@@ -515,6 +530,8 @@ with sync_playwright() as pw:
         empty_chat(p)
     counts(lobby,2,0)
     assert not c.eval_on_selector('#local','v=>v.srcObject.getAudioTracks()[0].enabled')
+    other.keyboard.press('Escape')
+    other.get_by_role('button',name='Really?',exact=True).wait_for()
     other.keyboard.press('Escape')
     waiting(c)
     c.click('#stop')

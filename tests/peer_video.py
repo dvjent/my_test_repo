@@ -50,6 +50,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         print('Distinct local and partner frames verified')
         if not attempt:
             pages[0].click('#stop')
+            pages[0].get_by_role('button',name='Really?',exact=True).click()
             expect(pages[1].locator('#search-label')).to_be_visible()
             pages[0].click('#stop')
     for page in pages:
