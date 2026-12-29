@@ -5,7 +5,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,peerAddress,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {activity,deviceType,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {activity,deviceType,peerClient,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
@@ -180,7 +180,7 @@ const server = createServer((req,res) => {
 const waiting = new Set();
 function waitingPeers(){
   return Array.from(waiting,p=>({
-    id:p.id,ip:p.address,age:activity.searchAge(p),country:p.country,
+    id:p.id,ip:p.address,...p.client,age:activity.searchAge(p),country:p.country,
     gender:p.gender,seeking:p.seeking,destinations:p.destinations,worldwide:p.worldwide,
     languages:p.languages,anyLanguage:p.anyLanguage,topics:p.topics,flexible:p.flexible
   }));
@@ -191,7 +191,7 @@ function pairedPeers(){
     if(!match || match.peers[0].id!==id) continue;
     const {age,peers}=match.metrics.live();
     pairs.push({id:match.id,age,mode:match.mode,peers:match.peers.map((p,i)=>({
-      id:p.id,ip:p.address,...peers[i]
+      id:p.id,ip:p.address,...p.client,...peers[i]
     }))});
   }
   return pairs;
@@ -322,7 +322,9 @@ sockets.on('connection', (ws,req) => {
   let joined=false, alive=true, busy=false;
   const transports=new Map(), producers=new Map(), consumers=new Map();
   const send = msg => {if(ws.readyState===1) ws.send(JSON.stringify(msg))};
-  const peer={user,address:peerAddress(req),device:deviceType(req.headers),id:++serial,lastTyping:0,ws,send,transports,producers,consumers};
+  const device=deviceType(req.headers);
+  const peer={user,address:peerAddress(req),device,client:peerClient(req.headers,device),
+    id:++serial,lastTyping:0,ws,send,transports,producers,consumers};
   const timeout=setTimeout(()=>ws.terminate(),30000);
   ws.on('error',()=>ws.terminate());
   ws.on('pong',()=>alive=true);

@@ -149,6 +149,36 @@ export function deviceType(headers){
   if(/Windows NT|Macintosh|X11|CrOS/i.test(ua)) return 'Desktop';
   return 'Unknown';
 }
+// Keep only coarse labels in the live peer view. Match Chromium variants first.
+export function peerClient(headers,device=deviceType(headers)){
+  const ua=headers['user-agent']||'';
+  const brands=headers['sec-ch-ua']||'';
+  const browser=[
+    [/Edg(?:e|A|iOS)?\//i,'Edge'],
+    [/OPR\/|OPiOS\/|Opera/i,'Opera'],
+    [/SamsungBrowser\//i,'Samsung Internet'],
+    [/Silk\//i,'Amazon Silk'],
+    [/Firefox\/|FxiOS\//i,'Firefox'],
+    [/; wv\)/i,'Android WebView'],
+    [/Chromium\//i,'Chromium'],
+    [/Chrome\/|CriOS\//i,'Chrome'],
+    [/Version\/.*Safari\//i,'Safari']
+  ].find(([pattern])=>pattern.test(ua))?.[1]||'Unknown';
+  const os=[
+    [/iPad|Macintosh.*Mobile\//i,'iPadOS'],
+    [/iPhone|iPod/i,'iOS'],
+    [/Windows Phone/i,'Windows Phone'],
+    [/Android/i,'Android'],
+    [/CrOS/i,'ChromeOS'],
+    [/Windows NT/i,'Windows'],
+    [/Macintosh|Mac OS X/i,'macOS'],
+    [/Linux/i,'Linux']
+  ].find(([pattern])=>pattern.test(ua))?.[1]||'Unknown';
+  return {
+    device:os==='iPadOS'?'Tablet':device,
+    browser:/"Brave"/i.test(brands)?'Brave':browser,os
+  };
+}
 // Deduplicate a display if a click races its visibility notification.
 // Only aggregate counters are persisted.
 const displays=new Map(),rates=new Map();

@@ -49,7 +49,8 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
     admin=browser.new_page(viewport={'width':320,'height':740})
     admin.set_default_timeout(15000)
     admin.on('dialog',lambda d:d.accept())
-    a,b=browser.new_page(),browser.new_page()
+    a=browser.new_page(user_agent='Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36')
+    b=browser.new_page(user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0')
     proc=start()
     try:
         admin.goto(url+'/admin')
@@ -295,6 +296,10 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(queue.locator('section')).to_have_count(2,timeout=10000)
         for value in ['2001:db8::1','192.0.2.2','United Kingdom · only','English · only','German · only','Woman','Man','Searching']:
             expect(queue).to_contain_text(value)
+        def check_devices(cards):
+            for ip,label in [('2001:db8::1','Mobile · Chrome · Android'),('192.0.2.2','Desktop · Edge · Windows')]:
+                expect(cards.filter(has_text=ip).locator('.peer-device')).to_have_text(label)
+        check_devices(queue.locator('section'))
         waiting_ids={label.split()[-1] for label in queue.locator('b').all_text_contents()}
         assert len(waiting_ids)==2
         admin.click('#engagement summary >> nth=0')
@@ -319,6 +324,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(pairs).to_contain_text('2001:db8::1',timeout=12000)
         expect(pairs).to_contain_text('192.0.2.2')
         expect(queue).to_contain_text('No peers waiting.')
+        check_devices(pairs.locator('.peer-grid>div'))
         assert waiting_ids=={label.split()[-1] for label in pairs.locator('.peer-grid b').all_text_contents()}
         expect(pairs.locator('.peer-grid b')).to_have_count(2)
         assert len({s.split('ID ')[1] for s in pairs.locator('.peer-grid b').all_text_contents()})==2

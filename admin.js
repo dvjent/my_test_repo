@@ -632,6 +632,11 @@ function showActivityDay(){
 }
 $('activity-day').onchange=showActivityDay;
 let pairRequest;
+function peerDevice(peer){
+  const line=element('div',[peer.device,peer.browser,peer.os].map(value=>value||'Unknown').join(' · '));
+  line.className='peer-device';
+  return line;
+}
 function renderPairs(pairs){
   $('pair-stamp').textContent='Updated '+new Date().toLocaleTimeString();
   const unit=(n,suffix)=>n==null?'—':n+suffix;
@@ -645,7 +650,7 @@ function renderPairs(pairs){
       const side=document.createElement('div');
       const path=peer.route==='turn'?'TURN':peer.route==='direct'?(pair.mode==='p2p'?'Direct':'To server'):peer.state;
       side.append(element('b',(i?'Peer B':'Peer A')+' · ID '+peer.id),
-        element('span',' · '+path),
+        element('span',' · '+path),peerDevice(peer),
         element('code','IP '+(peer.ip||'Unavailable')),
         element('code','RTT '+unit(peer.rtt,' ms')+' · Loss '+unit(peer.loss,'%')),
         element('code','RX '+unit(peer.rx,' kbps')+' · TX '+unit(peer.tx,' kbps')));
@@ -679,7 +684,7 @@ function renderWaiting(waiting){
     field('Match countries',preference(peer.destinations,regions,peer.worldwide));
     field('Languages',preference(peer.languages,waitLanguages,peer.anyLanguage));
     field('Topics',peer.topics.length?peer.topics.join(', '):'Any');
-    card.append(header,element('code','IP '+(peer.ip||'Unavailable')),fields);
+    card.append(header,peerDevice(peer),element('code','IP '+(peer.ip||'Unavailable')),fields);
     return card;
   });
   $('waiting-list').replaceChildren(...(cards.length?cards:[element('small','No peers waiting.')]));
