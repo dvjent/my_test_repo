@@ -235,7 +235,8 @@ function messageReactions(log,send){
   function later(){clearTimeout(leave);leave=setTimeout(close,280);}
   listen(log,'pointerover',e=>{
     const bubble=e.target.closest('.bubble');
-    if(e.pointerType==='mouse' && bubble && $('emoji-picker').hidden && !bubble.contains(e.relatedTarget)) open(bubble);
+    if(menu.contains(document.activeElement) || !$('emoji-picker').hidden) return;
+    if(e.pointerType==='mouse' && bubble && !bubble.contains(e.relatedTarget)) open(bubble);
   });
   listen(log,'pointerout',e=>{
     if(e.pointerType==='mouse' && active?.contains(e.target) && !active.contains(e.relatedTarget)) later();

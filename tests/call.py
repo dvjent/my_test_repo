@@ -393,8 +393,10 @@ with sync_playwright() as pw:
     target.hover()
     a.locator('#reactions button').first.click()
     b.locator('#messages .bubble').last.locator('.reaction-strip').filter(has_text='❤️').wait_for()
+    target.locator('.reaction-strip .own').wait_for()
+    a.hover('#stage')
     target.press('Enter')
-    a.locator('#reactions button').first.press('Enter')
+    a.locator('#reactions button[aria-pressed=true]').press('Enter')
     b.locator('#messages .reaction-strip').wait_for(state='detached')
     for page in [a,b]:
         page.fill('#message','unsent draft')
