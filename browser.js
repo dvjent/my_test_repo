@@ -22,6 +22,34 @@ for(const button of layouts){
 }
 
 const desktop=matchMedia('(min-width:801px) and (min-height:521px)');
+const controls=$('controls');
+const mouseHover=matchMedia('(pointer:fine) and (hover:hover)');
+let controlsTimer;
+function hideControls(){
+  clearTimeout(controlsTimer);
+  controls.classList.remove('revealed');
+}
+function revealControls(){
+  if(controls.hidden || (desktop.matches && mouseHover.matches && !controls.classList.contains('touch'))) return;
+  clearTimeout(controlsTimer);
+  controls.classList.add('revealed');
+  controlsTimer=setTimeout(hideControls,3000);
+}
+// A hybrid tablet can keep :hover active after a tap. Restore hover on real mouse input.
+$('video-panel').addEventListener('pointerdown',event=>{
+  controls.classList.toggle('touch',event.pointerType==='touch');
+});
+$('video-panel').addEventListener('pointermove',event=>{
+  if(event.pointerType==='mouse' && controls.classList.contains('touch')){
+    controls.classList.remove('touch');
+    hideControls();
+  }
+});
+$('stage').addEventListener('click',event=>{
+  if(!event.target.closest('button')) revealControls();
+});
+controls.addEventListener('pointerdown',revealControls);
+controls.addEventListener('click',revealControls);
 const backdrop=$('backdrop');
 let paintTimer;
 function updateBackdrop(){
@@ -878,7 +906,8 @@ async function begin(){
     ws?.close();
     releaseDevices?.();
     local?.getTracks().forEach(t=>t.stop());
-    $('local').hidden=$('controls').hidden=true;
+    hideControls();
+    $('local').hidden=controls.hidden=true;
     offersVisible(displayAds);
     status('Chat ended',message,'Camera off');
     lobbyDevices.show();
@@ -1068,7 +1097,7 @@ async function begin(){
     local=await capture();
     $('local').srcObject=local;
     $('local').hidden=false;
-    $('controls').hidden=false;
+    controls.hidden=false;
     setStopped(false);
     toggle.onclick=()=>finish('You stopped matching. Press Start to match again.');
     window.addEventListener('pagehide',onHide,{once:true});

@@ -88,7 +88,7 @@ with sync_playwright() as pw:
     sources.close()
     print('Verified three Chromium cameras in preview and selected camera at Start')
     for width,height in [(320,568),(1100,730)]:
-        setup=browser.new_page(viewport={'width':width,'height':height})
+        setup=browser.new_page(viewport={'width':width,'height':height},has_touch=True)
         devices(setup)
         enter_chat_site(setup,url)
         setup.click('#setup-gear')
@@ -176,6 +176,17 @@ with sync_playwright() as pw:
         assert setup.evaluate("previewStream.getVideoTracks()[0].readyState==='live'")
         setup.click('#stop')
         waiting(setup)
+        def controls_visible(visible):
+            setup.wait_for_function("value=>getComputedStyle(document.querySelector('#controls')).opacity===value",
+                                    arg='1' if visible else '0',timeout=4500)
+        controls_visible(False)
+        setup.tap('#stage')
+        controls_visible(True)
+        setup.wait_for_timeout(1700)
+        setup.tap('#mic')
+        setup.wait_for_timeout(1500)
+        assert setup.eval_on_selector('#controls',"el=>getComputedStyle(el).opacity==='1'")
+        controls_visible(False)
         assert setup.is_hidden('#setup')
         assert setup.get_attribute('#test-mic','aria-pressed')=='false'
         assert setup.evaluate('''previewStream.getVideoTracks()[0].readyState==='ended' &&
@@ -284,9 +295,10 @@ with sync_playwright() as pw:
             a.mouse.move(0,0)
             a.wait_for_function("()=>getComputedStyle(document.querySelector('#controls')).opacity==='0'")
         else:
-            assert mic['x']==stage['x']
-            assert abs(mic['y']+mic['height']/2-stop['y']-stop['height']/2)<1
-            assert gear['x']+gear['width']<stop['x']
+            assert 0<stage['x']+stage['width']-gear['x']-gear['width']<=16
+            assert 0<stage['y']+stage['height']-gear['y']-gear['height']<=16
+            a.click('#stage')
+            a.wait_for_function("()=>getComputedStyle(document.querySelector('#controls')).opacity==='1'")
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
     a.evaluate('window.streams=[document.querySelector("#remote").srcObject,document.querySelector("#local").srcObject]')
     assert a.locator('#layouts button').count()==3
@@ -413,6 +425,7 @@ with sync_playwright() as pw:
     original={p:positions(p) for p in [c,other]}
     for p in original:
         p.evaluate('window.sameDocument=true')
+    c.click('#stage')
     c.click('#mic')
     chosen.click('#stop')
     c.click('#stop')

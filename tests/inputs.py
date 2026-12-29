@@ -27,7 +27,7 @@ def devices(p):
 
 def switches(p,mobile):
     p.evaluate("window.before=['video','audio'].map(inputTrack)")
-    if not mobile: p.hover('#stage')
+    p.click('#stage')
     p.click('#mic')
     p.click('#cam')
     if mobile:
@@ -53,7 +53,7 @@ def switches(p,mobile):
     expect(p.locator('#device-status')).to_contain_text('Could not switch')
     expect(p.locator('#audio-input')).to_have_value('audio2')
     p.click('#devices-done')
-    if not mobile: p.hover('#stage')
+    p.click('#stage')
     p.click('#mic')
     p.click('#cam')
     assert p.evaluate("""before.every(t=>{
@@ -70,6 +70,7 @@ def restart(p):
     p.wait_for_function("""()=>document.querySelector('#local').srcObject &&
         ['audio','video'].every(k=>inputTrack(k).getSettings().deviceId===k+'2')""")
     assert p.is_checked('#mirror')
+    p.click('#stage')
     p.evaluate('window.holdCapture=true')
     p.click('#flip')
     p.wait_for_function('()=>!!window.releaseCapture')
