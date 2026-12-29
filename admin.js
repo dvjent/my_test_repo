@@ -41,6 +41,10 @@ function signedIn(ok){
   $('dashboard').hidden=$('account').hidden=!ok;
   $('recovery').hidden=$('update').hidden=true;
   if(!ok){
+    blockVersion++;
+    $('partner-blocks').open=false;
+    $('block-list').replaceChildren();
+    $('block-status').textContent='';
     topicVersion++;
     $('topic-cap').value=$('topic-cap-status').textContent='';
     capEdited=personalEdited=false;
@@ -689,6 +693,44 @@ function renderWaiting(waiting){
   });
   $('waiting-list').replaceChildren(...(cards.length?cards:[element('small','No peers waiting.')]));
 }
+let blockVersion=0;
+async function loadBlocks(message=''){
+  const version=++blockVersion;
+  const status=$('block-status'),list=$('block-list');
+  list.replaceChildren();
+  status.textContent='Loading blocks…';
+  const rows=await request('blocks');
+  if(version!==blockVersion || !authenticated) return;
+  if(!rows){status.textContent='Could not load blocks. Refresh to retry.';return;}
+  status.textContent=message;
+  if(!rows.length) list.append(element('small','No active partner blocks.'));
+  for(const {id,expires,browsers} of rows){
+    const card=document.createElement('article'),info=document.createElement('div');
+    const names=browsers.map(({label})=>label).join(' ↔ ');
+    info.append(element('b',names));
+    for(const {label,peers} of browsers){
+      const devices=peers.map(p=>'Peer ID '+p.id+' · '+[p.device,p.browser,p.os].join(' · '));
+      info.append(element('small',label+' · '+(devices.join(' / ')||'Offline')));
+    }
+    info.append(element('small','Blocked '+new Date(expires-86400000).toLocaleString()+
+      ' · Expires '+new Date(expires).toLocaleString()));
+    const button=element('button','Unblock pair');
+    button.onclick=async()=>{
+      if(!confirm('Unblock '+names+'? These browsers may match again immediately.')) return;
+      button.disabled=true;
+      const result=await request('unblock',{id,expires});
+      if(!authenticated || version!==blockVersion) return;
+      if(!result){status.textContent='Could not verify removal. Refresh blocks to check.';return;}
+      refreshPairs();
+      await loadBlocks(result.removed?'Pair unblocked.':'Block expired, changed or already removed.');
+    };
+    card.append(info,button);
+    list.append(card);
+  }
+}
+$('partner-blocks').ontoggle=()=>{if($('partner-blocks').open && authenticated) loadBlocks();};
+$('refresh-blocks').onclick=()=>loadBlocks();
+
 async function refreshPairs(){
   pairRequest?.abort();
   if(!authenticated || document.hidden){

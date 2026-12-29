@@ -101,7 +101,7 @@ const server = createServer((req,res) => {
       }
       if(changed) broadcast();
       return filters.topics?trends.ranking():[];
-    },pairedPeers,waitingPeers).catch(()=>res.writeHead(500).end());
+    },pairedPeers,waitingPeers,blockPeers,recheckPair).catch(()=>res.writeHead(500).end());
     return;
   }
   if(req.method==='POST' && ['/affiliate-event','/topic-activity'].includes(req.url)){
@@ -178,6 +178,15 @@ const server = createServer((req,res) => {
   res.end(file[1]);
 });
 const waiting = new Set();
+function blockPeers(user){
+  return Array.from(online).filter(p=>p.user===user).map(p=>({id:p.id,...p.client}));
+}
+function recheckPair(users){
+  // Leave active calls, previous-partner exclusions and all preferences intact.
+  for(const peer of waiting){
+    if(users.includes(peer.user) && tryMatch(peer)) broadcast();
+  }
+}
 function waitingPeers(){
   return Array.from(waiting,p=>({
     id:p.id,ip:p.address,...p.client,age:activity.searchAge(p),country:p.country,

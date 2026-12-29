@@ -354,7 +354,7 @@ const list=db.prepare(`SELECT r.id,r.time,r.reason,r.blocked,r.reviewed,
   WHERE (?='all' OR (?='open' AND reviewed=0) OR (?='banned' AND b.subject IS NOT NULL))
   ORDER BY CASE WHEN ?='open' AND r.reason IN ('underage','harassment') THEN 0 ELSE 1 END,
     r.id DESC LIMIT 26 OFFSET ?`);
-export async function admin(req,res,path,disconnect,filtersChanged,translationChanged,offersChanged,trendOverview,pairedPeers,waitingPeers){
+export async function admin(req,res,path,disconnect,filtersChanged,translationChanged,offersChanged,trendOverview,pairedPeers,waitingPeers,blockPeers,recheckPair){
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Content-Type','application/json');
   const reply=(code,data={})=>res.writeHead(code).end(JSON.stringify(data));
@@ -515,6 +515,21 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   }
   if(path==='country-check'){
     return reply(200,countryDiagnostics(req,typeof data.ip==='string'?data.ip.trim():''));
+  }
+  if(path==='blocks'){
+    const rows=db.prepare('SELECT rowid AS id,pair,expires FROM blocks WHERE expires>? ORDER BY expires DESC').all(Date.now());
+    return reply(200,rows.map(({id,pair,expires})=>({
+      id,expires,browsers:pair.split(':').map(user=>({label:user.slice(0,12),peers:blockPeers(user)}))
+    })));
+  }
+  if(path==='unblock'){
+    const {id,expires}=data;
+    if(!Number.isSafeInteger(id) || !Number.isSafeInteger(expires)) return reply(400);
+    // A new block can replace the one the moderator was looking at.
+    const removed=db.prepare('DELETE FROM blocks WHERE rowid=? AND expires=? AND expires>? RETURNING pair')
+      .get(id,expires,Date.now());
+    if(removed) recheckPair(removed.pair.split(':'));
+    return reply(200,{removed:!!removed});
   }
   if(path==='paired-peers'){
     const pairs=pairedPeers();

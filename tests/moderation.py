@@ -44,6 +44,9 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                   time='2023-12-31T12:00:00.000Z',blocked=False)
     Path(directory,'legacy.jsonl').write_text(json.dumps(priority)+'\n'+json.dumps(dict(event='partner-report',reporter='a'*64,
         subject='b'*64,reason='spam',time='2024-01-01T00:00:00.000Z',blocked=True)))
+    with Path(directory,'legacy.jsonl').open('a') as legacy:
+        legacy.write('\n'+json.dumps(dict(event='partner-report',reporter='e'*64,subject='f'*64,
+            reason=None,time=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),blocked=True)))
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
         args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
     admin=browser.new_page(viewport={'width':320,'height':740})
@@ -61,6 +64,9 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.fill('#email','admin@omegle18.me')
         assert admin.evaluate("""async()=> (await fetch('/admin/api/country-check',{method:'POST',
            headers:{'Content-Type':'application/json'},body:'{}'})).status""")==401
+        for action in ['blocks','unblock']:
+            assert admin.evaluate('''async action=>(await fetch('/admin/api/'+action,{method:'POST',
+                headers:{'Content-Type':'application/json'},body:'{}'})).status''',action)==401
         admin.fill('#password','wrong')
         admin.click('#login button[type=submit]')
         admin.get_by_text('Incorrect email or password.').wait_for()
@@ -302,7 +308,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         check_devices(queue.locator('section'))
         waiting_ids={label.split()[-1] for label in queue.locator('b').all_text_contents()}
         assert len(waiting_ids)==2
-        admin.click('#engagement summary >> nth=0')
+        admin.get_by_text('Daily history and audience',exact=True).click()
         expect(admin.locator('#hourly-peak span')).to_have_count(24)
         assert admin.eval_on_selector('#engagement','e=>e.scrollWidth<=e.clientWidth')
         admin.uncheck('#allow-country')
@@ -377,7 +383,27 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(a.locator("#waiting")).to_have_text("2",timeout=15000)
         admin.select_option('#filter','all')
         admin.wait_for_selector('article:nth-child(2)')
-        print('Login, review, import, live disconnect, persistent ban, unban and persistent block passed')
+        admin.click('#partner-blocks summary')
+        blocks=admin.locator('#block-list')
+        expect(blocks).to_contain_text('Android')
+        expect(blocks).to_contain_text('Windows')
+        assert admin.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert admin.evaluate('''async()=>{
+            const [row]=await request('blocks');
+            return !(await request('unblock',{id:row.id,expires:row.expires+1})).removed;
+        }''')
+        expect(blocks.locator('article')).to_have_count(2)
+        blocks.locator('article').filter(has_text='Android').get_by_text('Unblock pair').click()
+        expect(blocks.locator('article')).to_have_count(1)
+        expect(blocks).to_contain_text('eeeeeeeeeeee')
+        expect(a.locator('#badge')).to_have_text('Connected',timeout=15000)
+        admin.click('#refresh')
+        expect(admin.locator('#rows')).to_contain_text('Harassment or threats')
+        a.click('#block-skip')
+        expect(a.locator('#waiting')).to_have_text('2')
+        admin.click('#refresh-blocks')
+        expect(blocks).to_contain_text('Android')
+        print('Reports, bans, persistent blocks, targeted unblock and standalone blocks passed')
     finally:
         stop(proc)
         browser.close()

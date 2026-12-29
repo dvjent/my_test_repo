@@ -129,6 +129,8 @@ header{min-height:84px;height:auto;padding:12px 0}
 #visitor-flow strong{color:#5236be}
 #engagement small{font-size:12px;margin:3px 0}
 #engagement summary{cursor:pointer;color:#5236be;font-weight:600;font-size:14px;padding:8px 0}
+#block-list article{padding:14px}
+#block-list article>div{min-width:0;overflow-wrap:anywhere}
 #engagement details{border-top:1px solid #e6e4ef}
 #engagement table{border-collapse:collapse;width:100%;font-size:13px}
 #engagement :is(th,td){padding:8px 4px;border-bottom:1px solid #eceaf3;text-align:right;overflow-wrap:anywhere}
@@ -225,6 +227,13 @@ header{min-height:84px;height:auto;padding:12px 0}
     <small>Longest wait first. Updates every 5 seconds.</small>
     <div id="waiting-list"></div>
   </section>
+  <details id="partner-blocks">
+    <summary>Active partner blocks</summary>
+    <nav><small>Blocks expire after 24 hours. Unblocking allows this pair to match again. Reports and bans stay in place.</small>
+      <button id="refresh-blocks">Refresh blocks</button></nav>
+    <small id="block-status" role="status"></small>
+    <div id="block-list"></div>
+  </details>
   <nav><b>Daily activity</b><select id="activity-day" aria-label="Activity day in UTC"></select></nav>
   <div id="visitor-flow"></div>
   <div id="engagement-stats"></div>
