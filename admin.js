@@ -8,7 +8,7 @@ function sendActivity(){
   clearTimeout(activityTimer);
   activityTimer=null;
   const age=Date.now()-lastInput;
-  if(!authenticated || age<0 || age>=7200000) return;
+  if(!authenticated || age<0) return;
   lastSent=Date.now();
   fetch('/admin/api/activity',{method:'POST',keepalive:true,
     headers:{'Content-Type':'application/json'},body:JSON.stringify({age})})
@@ -32,6 +32,8 @@ function signedIn(ok){
     clearTimeout(activityTimer);
     activityTimer=null;
     lastSent=0;
+    $('idle-result').textContent='';
+    timeoutEdited=false;
   }
   $('login').hidden=ok;
   $('dashboard').hidden=$('account').hidden=!ok;
@@ -69,7 +71,7 @@ async function request(action,data={}){
     }
     if(action==='affiliate' || action==='topics') return;
     $('status').textContent=({
-      400:'Choose a different password with 12–128 characters.',
+      400:action==='session-timeout'?'Enter a whole number from 1 to 1,440.':'Choose a different password with 12–128 characters.',
       410:'This link is invalid or expired. Request a new link.',
       422:'Incorrect current password.',
       429:'Too many attempts. Try again in a minute.',
@@ -339,6 +341,7 @@ async function load(){
   if(!result || seq!==version) return;
   displayConnections(result.connections);
   signedIn(true);
+  if(!timeoutEdited) $('idle-minutes').value=result.idleMinutes;
   request('affiliates').then(displayOffers);
   refreshTopics();
   $('mail-status').textContent=result.recoveryConfigured?'Password recovery · SMTP configured':'Password recovery · SMTP setup required';
@@ -359,6 +362,23 @@ $('login').onsubmit=async e=>{
   const password=$('password').value;
   $('password').value='';
   if(await request('login',{email:$('email').value,password})) load();
+};
+let timeoutEdited=false;
+$('idle-minutes').oninput=()=>{
+  timeoutEdited=true;
+  $('idle-result').textContent='';
+};
+$('session-timeout').onsubmit=async event=>{
+  event.preventDefault();
+  const field=$('idle-minutes');
+  const minutes=field.valueAsNumber;
+  $('save-timeout').disabled=field.disabled=true;
+  $('idle-result').textContent='';
+  const result=await request('session-timeout',{minutes});
+  $('save-timeout').disabled=field.disabled=false;
+  if(!result) return;
+  timeoutEdited=false;
+  $('idle-result').textContent='Saved. You’ll be signed out after '+result.minutes+' minute'+(result.minutes===1?'':'s')+' of inactivity.';
 };
 $('logout').onclick=async()=>{if(await request('logout')) signedIn(false);};
 $('filter').onchange=()=>{page=0;load();};

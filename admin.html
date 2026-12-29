@@ -23,6 +23,10 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 #matching input{width:20px;min-height:20px;margin:0;accent-color:#6448e9}
 #matching label{display:flex;align-items:center;gap:6px}
 #topic-manager,#analytics,#geo,#relay,#matching,#routing,#translation{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
+#session-timeout{max-width:none;margin:16px 0;padding:18px}
+#session-timeout label{font-size:16px;margin:0}
+#session-timeout input{width:105px;margin:0}
+#session-timeout button{width:auto;margin:0;font-size:14px}
 #routing select{max-width:100%;font-size:16px}
 #routing button{color:white;background:#6448e9}
 #routing small{margin:10px 0 0}
@@ -137,6 +141,17 @@ header{min-height:84px;height:auto;padding:12px 0}
 </form>
 <section id="dashboard" hidden>
 <small id="mail-status"></small>
+<form id="session-timeout">
+  <div class="actions">
+    <label for="idle-minutes">Admin inactivity timeout (minutes)</label>
+    <div class="actions">
+      <input id="idle-minutes" type="number" min="1" max="1440" required inputmode="numeric" aria-describedby="idle-help">
+      <button id="save-timeout">Save</button>
+    </div>
+  </div>
+  <small id="idle-help">Enter 1–1,440 minutes. The default is 120 minutes (2 hours). Activity resets the timer.</small>
+  <small id="idle-result" role="status"></small>
+</form>
 <section id="routing">
   <nav><label for="mode"><b>Video connection</b></label>
     <select id="mode"><option value="mediasoup">Mediasoup</option><option value="p2p">P2P + TURN fallback</option></select>

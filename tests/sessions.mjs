@@ -23,10 +23,10 @@ async function post(action,cookie,data={}){
   await admin(req,res,action);
   return res;
 }
-async function login(){
+async function login(seconds=7200){
   const res=await post('login',undefined,{email:'admin@omegle18.me',password});
   assert.equal(res.status,200);
-  assert.match(res.cookie,/HttpOnly; SameSite=Strict; Max-Age=7200; Secure/);
+  assert.ok(res.cookie.includes('HttpOnly; SameSite=Strict; Max-Age='+seconds+'; Secure'));
   return res.cookie.split(';')[0];
 }
 
@@ -46,6 +46,26 @@ test('only activity rolls the two-hour deadline and expired sessions cannot retu
   t.mock.timers.tick(1);
   assert.equal((await post('activity',cookie,{age:0})).status,401);
   assert.equal((await post('connections',cookie)).status,401);
+});
+
+test('dashboard timeout is authenticated, bounded and keeps elapsed idle time',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const save=(cookie,minutes)=>post('session-timeout',cookie,{minutes});
+  assert.equal((await save(undefined,30)).status,401);
+  const a=await login(), b=await login();
+  for(const bad of [null,0,-1,1.5,'90',1441]) assert.equal((await save(a,bad)).status,400);
+  t.mock.timers.tick(61000);
+  assert.match((await save(a,1)).cookie,/Max-Age=60;/);
+  assert.equal((await post('connections',b)).status,401);
+  const c=await login(60);
+  t.mock.timers.tick(59000);
+  assert.match((await post('activity',a,{age:0})).cookie,/Max-Age=60;/);
+  t.mock.timers.tick(1000);
+  assert.match((await save(a,1440)).cookie,/Max-Age=86400;/);
+  assert.equal((await post('connections',c)).status,401);
+  t.mock.timers.tick(3*3600000);
+  assert.equal((await post('connections',a)).status,200);
+  assert.equal((await save(a,120)).status,200);
 });
 
 test('logout revokes one session and password changes revoke all',async()=>{

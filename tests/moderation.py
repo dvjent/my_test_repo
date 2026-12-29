@@ -59,6 +59,10 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.click('#login button[type=submit]')
         admin.get_by_text('Incorrect email or password.').wait_for()
         login()
+        expect(admin.locator('#idle-minutes')).to_have_value('120')
+        admin.fill('#idle-minutes','180')
+        admin.click('#save-timeout')
+        expect(admin.locator('#idle-result')).to_contain_text('Saved')
         assert admin.evaluate("""async()=> (await fetch('/admin/api/affiliate',{method:'POST',
           headers:{'Content-Type':'application/json'},body:JSON.stringify({id:0,label:'No',url:'javascript:void(0)',enabled:true})})).status""")==422
         visitor=browser.new_page(viewport={'width':375,'height':740})
@@ -301,6 +305,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         stop(proc)
         proc=start()
         admin.reload()
+        expect(admin.locator('#idle-minutes')).to_have_value('180')
         admin.wait_for_selector('#dashboard')
         with admin.expect_response('**/admin/api/activity') as renewal:
             admin.mouse.move(20,20)

@@ -300,7 +300,9 @@ function compromised(value){
   return createHash('sha256').update(value.slice(0,16)).digest('hex')===
     '836ddaae6afe2ea62c89a79ab78ea7734a91343b243767dadc1549d71593ee44';
 }
-const idleMs=2*60*60*1000;
+const validMinutes=value=>Number.isInteger(value) && value>=1 && value<=1440;
+const savedMinutes=Number(db.prepare("SELECT value FROM settings WHERE name='adminIdleMinutes'").get()?.value);
+let idleMs=(validMinutes(savedMinutes)?savedMinutes:120)*60000;
 db.exec('CREATE TABLE IF NOT EXISTS admin_sessions (digest TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
 const pruneSessions=db.prepare('DELETE FROM admin_sessions WHERE expires<=?');
 pruneSessions.run(Date.now());
@@ -381,6 +383,32 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     return reply(200);
   }
   if(!validSession(token)) return reply(401);
+  if(path==='session-timeout'){
+    if(!validMinutes(data.minutes)) return reply(400);
+    const next=data.minutes*60000;
+    const now=Date.now();
+    const digest=sessionKey(token);
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      // Preserve elapsed inactivity in other sessions. Never revive expired ones.
+      pruneSessions.run(now);
+      const saved=db.prepare('UPDATE admin_sessions SET expires=? WHERE digest=?').run(now+next,digest);
+      if(!saved.changes){
+        db.exec('ROLLBACK');
+        return reply(401);
+      }
+      db.prepare('UPDATE admin_sessions SET expires=expires+? WHERE digest<>?').run(next-idleMs,digest);
+      pruneSessions.run(now);
+      db.prepare("INSERT OR REPLACE INTO settings VALUES('adminIdleMinutes',?)").run(String(data.minutes));
+      db.exec('COMMIT');
+    }catch{
+      db.exec('ROLLBACK');
+      return reply(500);
+    }
+    idleMs=next;
+    cookie(token,idleMs/1000);
+    return reply(200,{minutes:data.minutes});
+  }
   if(path==='activity'){
     const now=Date.now();
     const {age}=data;
@@ -482,7 +510,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{geo:countryDiagnostics(req),connections:connections.snapshot(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connections.snapshot(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);
