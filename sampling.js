@@ -1,3 +1,4 @@
+import {measure,adaptiveVideo} from './quality.js';
 // Keep candidate details in the browser. Only report selected paths and RTP deltas.
 export function summarize(stats){
   const rows=[...stats.values()];
@@ -11,12 +12,15 @@ export function summarize(stats){
   return {route,bytes};
 }
 
-export function sampleCall(call,report){
+export function sampleCall(call,report,show){
+  const adapt=adaptiveVideo();
+  let counters;
   let previous,timer,stopped=false;
   async function poll(){
     try{
       const transports=call.pc?[call.pc]:[call.send,call.recv];
-      const samples=await Promise.all(transports.map(t=>t.getStats().then(summarize)));
+      const reports=await Promise.all(transports.map(t=>t.getStats()));
+      const samples=reports.map(summarize);
       if(stopped) return;
       const route=samples.some(s=>s.route==='turn')?'turn':samples.every(s=>s.route==='direct')?'direct':'unknown';
       const now=performance.now(),bytes=samples[0].bytes;
@@ -25,7 +29,11 @@ export function sampleCall(call,report){
       const path=previous && previous.route!==route?'unknown':route;
       report({route,path,ms,bytes:delta});
       previous={now,bytes,route};
-    }catch{/* Missing stats must never interrupt a call. */}
+      const quality=measure(reports,counters);
+      counters=quality.counters;
+      show(quality.level);
+      await adapt(call.outputs.video,quality.send);
+    }catch{if(!stopped) show(0)}
     if(!stopped) timer=setTimeout(poll,5000);
   }
   poll();

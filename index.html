@@ -77,6 +77,15 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 .off:after{content:"";position:absolute;width:26px;height:2px;background:white;transform:rotate(45deg);box-shadow:0 1px #e24155}
 #badge{position:absolute;top:20px;left:20px;font-size:13px;background:#15151da8;padding:9px 14px;border-radius:22px}
 #badge:empty{display:none}
+#badge.recovering:before{background:#ffd16b}
+.quality{display:inline-flex;vertical-align:middle;align-items:flex-end;height:14px;gap:2px;margin-left:9px;color:#bdff7e}
+.quality i{width:3px;height:4px;border-radius:2px;background:currentColor}
+.quality i:nth-child(2){height:7px}
+.quality i:nth-child(3){height:10px}
+.quality i:nth-child(4){height:13px}
+.quality[data-level="1"]{color:#ff938f}
+.quality[data-level="2"]{color:#ffd16b}
+.quality[data-level="0"] i,.quality[data-level="1"] i:nth-child(n+2),.quality[data-level="2"] i:nth-child(n+3),.quality[data-level="3"] i:last-child{background:#ffffff52}
 #badge:before{content:"";display:inline-block;width:8px;height:8px;background:#bdff7e;margin-right:9px;border-radius:50%}
 #alert{color:#a82c41;font-size:15px;margin:14px 0 0}#alert:empty{display:none}
 footer{margin-bottom:0;padding:24px 0;border-top:1px solid #deded6}

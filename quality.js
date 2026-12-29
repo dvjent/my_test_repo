@@ -1,0 +1,111 @@
+// Measurements stay in the browser. Separate receive quality from send pressure:
+// packet loss on the incoming stream shouldn't throttle the local camera.
+function grade(loss,rtt,jitter){
+  if(loss>=.1 || rtt>=.8 || jitter>=.1) return 1;
+  if(loss>=.05 || rtt>=.45 || jitter>=.06) return 2;
+  if(loss>=.02 || rtt>=.25 || jitter>=.03) return 3;
+  return 4;
+}
+
+export function measure(reports,previous){
+  let level=4,send=4,measured=false;
+  const counters=new Map();
+  reports.forEach((stats,index)=>{
+    const rows=[...stats.values()];
+    const selected=rows.filter(r=>r.type==='transport' && r.selectedCandidatePairId).map(r=>r.selectedCandidatePairId);
+    for(const r of rows){
+      if(r.type==='candidate-pair' && (selected.length?selected.includes(r.id):r.nominated && r.state==='succeeded')){
+        if(Number.isFinite(r.currentRoundTripTime)){
+          measured=true;
+          const score=grade(0,r.currentRoundTripTime,0);
+          level=Math.min(level,score);
+          if(!index) send=Math.min(send,score);
+        }
+        const bps=r.availableOutgoingBitrate;
+        if(!index && bps>0){
+          measured=true;
+          const score=bps<300000?1:bps<600000?2:bps<1100000?3:4;
+          send=Math.min(send,score);
+          level=Math.min(level,score);
+        }
+      }else if(r.type==='inbound-rtp'){
+        const key=index+':'+r.id;
+        counters.set(key,{received:r.packetsReceived,lost:r.packetsLost});
+        const last=previous?.get(key);
+        const received=r.packetsReceived-last?.received;
+        const lost=Math.max(0,(r.packetsLost-last?.lost)||0);
+        if(received>=0 && received+lost>=10){
+          measured=true;
+          level=Math.min(level,grade(lost/(received+lost),0,r.jitter));
+        }
+      }else if(r.type==='remote-inbound-rtp' && (Number.isFinite(r.fractionLost)||Number.isFinite(r.roundTripTime))){
+        measured=true;
+        send=Math.min(send,grade(r.fractionLost,r.roundTripTime,r.jitter));
+        level=Math.min(level,send);
+      }
+    }
+  });
+  return {level:measured?level:0,send:measured?send:0,counters};
+}
+
+const limits=[0,180000,400000,800000,1500000];
+export function adaptiveVideo(){
+  let applied=0,healthy=0;
+  return async (output,target)=>{
+    if(!output || !target) return;
+    // Reduce immediately. Require two good samples before each upward step.
+    if(applied && target>applied){
+      if(++healthy<2) return;
+      target=applied+1;
+    }
+    healthy=0;
+    if(target===applied) return;
+    const maxBitrate=limits[target];
+    try{
+      if(output.setRtpEncodingParameters){
+        await output.setRtpEncodingParameters({maxBitrate});
+      }else{
+        const params=output.getParameters();
+        if(!params.encodings?.length) return;
+        for(const encoding of params.encodings) encoding.maxBitrate=maxBitrate;
+        await output.setParameters(params);
+      }
+      applied=target;
+    }catch{/* Keep native congestion control when sender parameters are unavailable. */}
+  };
+}
+
+// One bounded recovery window per interrupted link. Closing the match cancels
+// all outstanding work, including a retry waiting for the previous RPC.
+export function recovery(restart,show,exhausted){
+  const pending=new Map();
+  function clear(link){
+    const job=pending.get(link);
+    if(!job) return;
+    clearTimeout(job.timer);
+    clearTimeout(job.deadline);
+    pending.delete(link);
+  }
+  return {
+    state(link,state){
+      if(state==='connected' || state==='completed'){
+        if(!pending.has(link)) return;
+        clear(link);
+        if(!pending.size) show(false);
+        return;
+      }
+      if(!['failed','disconnected'].includes(state) || pending.has(link)) return;
+      const job={attempts:0};
+      pending.set(link,job);
+      if(pending.size===1) show(true);
+      async function attempt(){
+        if(pending.get(link)!==job) return;
+        try{await restart(link)}catch{/* Retry while the original match is active. */}
+        if(pending.get(link)===job && ++job.attempts<2) job.timer=setTimeout(attempt,6000);
+      }
+      job.timer=setTimeout(attempt,state==='failed'?0:2000);
+      job.deadline=setTimeout(exhausted,16000);
+    },
+    close(){for(const link of pending.keys()) clear(link)}
+  };
+}

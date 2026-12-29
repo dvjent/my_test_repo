@@ -26,6 +26,7 @@ jobs:
           docker run --rm -v "$PWD/tests/trends.mjs:/app/tests/trends.mjs:ro" "$IMAGE" node --test tests/trends.mjs
           docker run --rm -v "$PWD/tests/sessions.mjs:/app/tests/sessions.mjs:ro" "$IMAGE" node --test tests/sessions.mjs
           docker run --rm -v "$PWD/tests/engagement.mjs:/app/tests/engagement.mjs:ro" "$IMAGE" node --test tests/engagement.mjs
+          docker run --rm -v "$PWD/quality.js:/app/quality.js:ro" -v "$PWD/tests/quality.mjs:/app/tests/quality.mjs:ro" "$IMAGE" node --test tests/quality.mjs
           docker run --rm -v "$PWD/tests/turn.mjs:/app/tests/turn.mjs:ro" "$IMAGE" node tests/turn.mjs
           docker run -d --name smoke -p 127.0.0.1:3000:3000 "$IMAGE"
           curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/actual.html" http://127.0.0.1:3000/
@@ -54,6 +55,7 @@ jobs:
         run: |
           python3 -m pip install playwright
           export CHROME="$(command -v google-chrome)"
+          QUALITY_IMAGE="$IMAGE" python3 tests/quality.py
           python3 tests/call.py
           python3 tests/topics.py
           python3 tests/flags.py

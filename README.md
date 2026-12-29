@@ -155,6 +155,16 @@ Run node tests/translation-queue.mjs for isolated scheduling tests. Run npm run 
 
 With an authorized test target, set LIBRETRANSLATE_URL and run node tests/translation-benchmark.mjs --run. This sends real requests through the translation module with an in-memory database. Each two-minute stage starts 15 seconds after the last. The 60/min stage uses unique numbered messages. At 90 and 120/min, half are unique, one quarter repeated greetings and one quarter explicitly same-language. Those proportions are synthetic. These stages measure effective app throughput, not raw provider capacity. Errors, two responses above two seconds or a growing queue stop the trial.
 
+## Connection quality and recovery
+
+The Connected badge shows one to four signal bars based on available WebRTC statistics. Gray bars mean the browser has not provided a usable sample yet. Measurements run locally every five seconds. Packet loss, jitter, round-trip time and estimated send capacity are never added to the analytics payload.
+
+WebRTC maintains its own congestion control. Where supported, the app also caps outgoing video at 180, 400, 800 or 1,500 kbps depending on send conditions. A lower cap applies on the next sample. Raising it one step requires two consecutive better samples. Incoming packet loss affects the bars independently. Audio settings are unchanged.
+
+A disconnected media link gets two seconds to recover naturally. A failed link triggers an immediate ICE restart. The original P2P offerer negotiates for both sides. In mediasoup mode only the affected transport restarts. Each link gets up to two attempts in 16 seconds while signaling remains connected. Stop, Next and partner changes cancel retries. If recovery fails, normal failure handling resumes. Closing the signaling socket still ends the session.
+
+Run node --test tests/quality.mjs for isolated tests and python3 tests/quality.py after npm run build for Chromium tests with simulated state changes and real ICE renegotiation.
+
 ## Connection analytics
 
 The admin dashboard shows cumulative per-match results and refreshes every 15 seconds. The server saves totals in SQLite when a match ends. Active matches are included in live counts and can be lost on restart. Both peers must report playback. A reported relay on either side takes precedence over direct samples. Missing route data stays unclassified. Setup failures and later drops require a browser failure report, so lost signaling can leave failures uncounted. Early exits are excluded from the direct success denominator.

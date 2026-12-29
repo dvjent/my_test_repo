@@ -347,9 +347,21 @@ sockets.on('connection', (ws,req) => {
     if(!match || id!==match.id) return;
     const partner=match.peers.find(p=>p!==peer);
     if(match.mode==='p2p'){
-      requireState(['signal','typing','chat','next','reading'].includes(op));
+      requireState(['signal','typing','chat','next','reading','restart'].includes(op));
     }
     switch(op){
+      case 'restart': {
+        const key=match.mode==='p2p'?'peer':d;
+        if(match.mode==='p2p') requireState(peer===match.peers[1]);
+        else requireState(['send','recv'].includes(d) && transports.has(d));
+        const requests=match.restarts??=new Map();
+        const id=peer.id+':'+key;
+        const now=Date.now();
+        if(now-requests.get(id)<3000) throw Error('Restart already in progress');
+        requests.set(id,now);
+        if(match.mode==='p2p') return partner.send({event:'restart',match:match.id});
+        return transports.get(d).restartIce();
+      }
       case 'signal': {
         requireState(match.mode==='p2p' && ++peer.signals<=100);
         if(d.type==='candidate'){

@@ -1,3 +1,4 @@
+import {recovery} from './quality.js';
 import {sampleCall} from './sampling.js';
 import {multiPicker} from './country-picker.js';
 import {capture,deviceControls,deviceSetup} from './devices.js';
@@ -804,6 +805,8 @@ async function begin(){
     }
     $('badge').querySelector('img')?.remove();
     current=null;
+    old?.recovery.close();
+    $('badge').classList.remove('recovering');
     old?.stopSampling?.();
     clearTimeout(old?.timer);
     old?.pc?.close();
@@ -881,6 +884,56 @@ async function begin(){
     rpc('next',null,null,id).catch(failed);
   }
   next.onclick=skip;
+  function showQuality(call,level){
+    call.level=level;
+    if(current!==call || call.reconnecting || !call.stopSampling) return;
+    const bars=call.bars;
+    bars.dataset.level=level;
+    const label='Connection quality · '+['Measuring','Poor','Fair','Good','Excellent'][level];
+    bars.title=label;
+    bars.setAttribute('aria-label',label);
+    if(!bars.isConnected) $('badge').append(bars);
+  }
+  function connectionBadge(call,reconnecting){
+    if(current!==call) return;
+    call.reconnecting=reconnecting;
+    const badge=$('badge');
+    badge.classList.toggle('recovering',reconnecting);
+    if(reconnecting){
+      badge.textContent='Reconnecting…';
+      return;
+    }
+    badge.textContent=call.stopSampling?'Connected':'Connecting…';
+    if(!call.stopSampling) return;
+    if(countries.includes(call.flag)){
+      const flag=new Image();
+      flag.src='/flags/'+call.flag+'.svg';
+      flag.alt=flag.title='Partner’s approximate country · '+names.of(call.flag);
+      flag.onerror=()=>flag.remove();
+      badge.append(flag);
+    }
+    showQuality(call,call.level||0);
+  }
+  // Only the original offerer creates restart offers. Serialize with SDP and
+  // candidate handling, including simultaneous requests from both browsers.
+  function restartOffer(call){
+    call.setup=call.setup.then(async()=>{
+      if(current!==call || call.pc.signalingState!=='stable' ||
+         performance.now()-call.lastOffer<3000) return;
+      call.lastOffer=performance.now();
+      const offer=await call.pc.createOffer({iceRestart:true});
+      if(current!==call) return;
+      await call.pc.setLocalDescription(offer);
+      await rpc('signal',call.pc.localDescription,call);
+    }).catch(()=>{if(current===call) broken()});
+    return call.setup;
+  }
+  async function restartLink(call,link){
+    if(current!==call) return;
+    if(call.pc) return call.offerer?restartOffer(call):rpc('restart',null,call);
+    const iceParameters=await rpc('restart',link,call);
+    if(current===call) await call[link].restartIce({iceParameters});
+  }
   async function startPeer(call,match){
     const pc=call.pc=new RTCPeerConnection({iceServers:match.iceServers});
     call.candidates=[];
@@ -890,8 +943,11 @@ async function begin(){
         if(current===call) broken();
       });
     };
-    pc.onconnectionstatechange=()=>{
-      if(current===call && pc.connectionState==='failed') broken();
+    pc.onconnectionstatechange=pc.oniceconnectionstatechange=()=>{
+      if(current!==call) return;
+      const ice=pc.iceConnectionState;
+      const state=['disconnected','failed'].includes(ice)?ice:pc.connectionState||ice;
+      call.recovery.state('peer',state);
     };
     pc.ontrack=({track})=>{
       if(current!==call) return;
@@ -930,7 +986,7 @@ async function begin(){
       const params=await rpc('transport',dir,call);
       const t=call[dir]=dir==='recv'?device.createRecvTransport(params):device.createSendTransport(params);
       t.on('connect',({dtlsParameters},ok,bad)=>rpc('connect',{direction:dir,dtlsParameters},call).then(ok,bad));
-      t.on('connectionstatechange',state=>{if(state==='failed' && current===call) broken()});
+      t.on('connectionstatechange',state=>{if(current===call) call.recovery.state(dir,state)});
     }
     call.send.on('produce',({kind,rtpParameters},ok,bad)=>
       rpc('produce',{kind,rtpParameters},call).then(id=>ok({id}),bad));
@@ -957,17 +1013,10 @@ async function begin(){
       clearTimeout(call.timer);
       if(!call.stopSampling){
         report(call,'playing');
-        call.stopSampling=sampleCall(call,data=>report(call,data));
+        call.stopSampling=sampleCall(call,data=>report(call,data),level=>showQuality(call,level));
       }
       $('stage').classList.add('paired');
-      $('badge').textContent='Connected';
-      if(countries.includes(call.flag)){
-        const flag=new Image();
-        flag.src='/flags/'+call.flag+'.svg';
-        flag.alt=flag.title='Partner’s approximate country · '+names.of(call.flag);
-        flag.onerror=()=>flag.remove();
-        $('badge').append(flag);
-      }
+      connectionBadge(call,!!call.reconnecting);
     };
     video.hidden=false;
     video.play().catch(()=>{
@@ -1016,12 +1065,20 @@ async function begin(){
             shared.append(names);
           }
         }
-        const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream()};
+        const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream(),
+          offerer:m.offerer,lastOffer:-Infinity,bars:document.createElement('span')};
+        call.bars.className='quality';
+        call.bars.setAttribute('role','img');
+        for(let i=0;i<4;i++) call.bars.append(document.createElement('i'));
+        call.recovery=recovery(link=>restartLink(call,link),value=>connectionBadge(call,value),
+          ()=>{if(current===call) broken()});
         if(reading.value) rpc('reading',reading.value,call).catch(()=>{});
         call.timer=setTimeout(()=>{if(current===call) broken()},20000);
         $('route').textContent=m.mode==='p2p'?'P2P with TURN fallback':'Via mediasoup';
         call.setup=m.mode==='p2p'?startPeer(call,m):setup(call);
         call.setup.catch(()=>{if(current===call) failed()});
+      }else if(m.event==='restart'){
+        if(current?.id===m.match && current.offerer) restartOffer(current);
       }else if(m.event==='signal'){
         const call=current;
         if(call?.id===m.match && call.pc){
