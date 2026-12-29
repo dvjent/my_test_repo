@@ -28,8 +28,8 @@ with sync_playwright() as pw:
         flag=page.locator('#badge img')
         expect(flag).to_have_attribute('src','/flags/'+code+'.svg')
         page.wait_for_function("document.querySelector('#badge img')?.naturalWidth>0")
-        assert page.is_visible('#chat > #badge img')
-        assert page.is_visible('#chat > #badge .quality')
+        assert page.is_visible('header > #badge img')
+        assert page.is_visible('header > #badge .quality')
     a.click('#next')
     for page in (a,b):
         expect(page.locator('#badge img')).to_have_count(0)

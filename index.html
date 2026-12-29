@@ -19,15 +19,15 @@ button{border-radius:14px;padding:0 18px;height:54px;font:inherit}
 button{cursor:pointer;justify-content:center;border:0;background:#24232a;color:white;font-weight:600;transition:transform .16s}
 button:hover{transform:translateY(-2px)}button:disabled{opacity:.6;cursor:wait}
 button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.hint{display:block;line-height:1.5;margin-top:16px}#controls button{position:relative}
+.hint{display:block;line-height:1.5;margin-top:16px}#controls > button{position:relative}
 #stage{position:relative;aspect-ratio:4/3;background:#24232e;border-radius:30px;overflow:hidden;color:white;isolation:isolate}
 #art,video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
-#layouts{display:flex;justify-content:center;gap:4px;width:fit-content;padding:4px;margin:0 auto 12px;background:#e9e8e6;border-radius:16px}
-#layouts button{width:54px;height:44px;padding:0;border-radius:12px;background:transparent;color:#26252d;transform:none}
+#layouts{display:flex;justify-content:center;gap:2px;width:fit-content;padding:3px;margin:0;background:#e9e8e6;border-radius:16px}
+#layouts button{padding:0;border-radius:12px;background:transparent;color:#26252d;transform:none}
 #layouts button:hover{background:#fff9}
 #layouts button[aria-pressed=true]{background:#6448e9;color:white}
 #layouts button:focus-visible{outline:2px solid #24232e;outline-offset:1px}
-#layouts svg{width:26px;height:26px}
+#layouts svg{width:22px;height:22px}
 #orb{position:absolute;inset:0;width:100%;height:100%;display:none;place-items:center;container-type:size;pointer-events:none;overflow:hidden}
 #stage:not(.paired) #local:not([hidden]) + #orb{display:grid;background:radial-gradient(ellipse at center,#252337,#17171f 75%)}
 #orb-content{display:grid;justify-items:center;align-content:center;width:100%;padding:0 6px}
@@ -72,8 +72,8 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 #stage[data-layout=split] #local{left:auto}
 #stage[data-layout=pip] #local{width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
 #controls{margin-right:auto}
-#controls button{background:#ffffffed;color:#181820;border-radius:50%;width:50px;height:50px;padding:0}
-#controls button.off{background:#e24155;color:white}
+#controls > button{background:#ffffffed;color:#181820;border-radius:50%;width:50px;height:50px;padding:0}
+#controls > button.off{background:#e24155;color:white}
 .off:after{content:"";position:absolute;width:26px;height:2px;background:white;transform:rotate(45deg);box-shadow:0 1px #e24155}
 #badge{position:absolute;top:20px;left:20px;font-size:13px;background:#15151da8;padding:9px 14px;border-radius:22px}
 #badge:empty{display:none}
@@ -198,8 +198,12 @@ header{margin-bottom:0}
 body.in-call{--visible:100dvh}
 .in-call #stage{width:100%;min-height:0;max-height:calc(var(--visible) - 250px)}
 #chat h2,#backdrop{display:none}
-#chat #badge{position:static;align-self:flex-start;flex:none;background:#242338;color:white;margin:6px 10px 0;padding:5px 10px}
-.dark #chat #badge{background:#111119}
+.in-call header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.in-call #presence{justify-self:end}
+header #badge{position:static;background:#242338;color:white;padding:9px 14px;display:flex;align-items:center;white-space:nowrap}
+#badge:has(.quality):before{margin:0}
+#badge .connected{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.dark header #badge{background:#111119}
 /* The desktop viewport sizes both columns. Only the feeds change layout. */
 @media(min-width:801px) and (min-height:521px){
   body{--gutter:clamp(14px,1.5vw,32px);height:100dvh;padding:0 var(--gutter)}
@@ -211,10 +215,6 @@ body.in-call{--visible:100dvh}
     grid-template-rows:minmax(0,1fr);gap:var(--gutter);align-items:stretch;
   }
   #video-panel{display:flex;flex-direction:column;min-height:0}
-  #layouts{position:absolute;top:15px;left:50%;transform:translateX(-50%);margin:0}
-  #layouts button{height:38px;width:auto;padding:0 12px;font-size:13px;gap:7px}
-  #layouts svg{width:22px;height:22px}
-  @media(min-width:1050px){#layouts button:after{content:attr(aria-label)}}
   #video-panel #stage{width:100%;flex:1;min-height:0;max-height:none;aspect-ratio:auto;border-radius:22px;background:#24232e}
   #stage > video{object-fit:contain;background:transparent}
   #stage[data-layout=pip] #local{width:21%;background:#24232e;object-fit:cover}
@@ -224,12 +224,11 @@ body.in-call{--visible:100dvh}
   #stage:has(>#local:not([hidden]))[data-layout=split]:after{left:calc(50% + 14px)}
   #stage.paired canvas{display:block;width:100%;height:100%;position:absolute;inset:0;filter:blur(30px) brightness(.55);transform:scale(1.1)}
   #actions{flex:none}
-  #controls button{width:48px;height:48px;border:1px solid #dedce6}
+  #controls > button{width:48px;height:48px;border:1px solid #dedce6}
   #actions #stop{width:170px}
   #actions #next{width:120px}
   #panel:not(.chatting){overflow:auto;padding:20px;background:white;border:1px solid #dedde6;border-radius:20px}
   #title{font-size:34px}
-  #chat #badge{margin:16px 20px 0;padding:9px 14px}
   #chat h2{display:block;margin:0;padding:12px 20px 16px;font-size:19px;letter-spacing:-.5px;border-bottom:1px solid #ecebf0}
   #messages{padding:20px;align-content:safe end}
   .bubble.mine{background:#ede8ff;color:#38227b}
@@ -244,15 +243,28 @@ body.in-call{--visible:100dvh}
     padding-bottom:env(safe-area-inset-bottom);
   }
   .in-call footer{display:none}
-  .in-call header{flex:none}
+  header,body:not(.in-call) header{padding:3px 0;border-bottom:0}
+  header strong.row{gap:5px;font-size:23px}
+  header strong svg{width:30px;height:30px}
+  .in-call header{flex:none;gap:4px}
+  header #badge{padding:6px 10px;font-size:12px}
+  @media(max-width:520px){
+    .in-call #presence{display:grid;gap:0;font-size:12px;line-height:1.25}
+    .in-call #presence span+span{border:0;padding-left:17px}
+  }
+  @media(max-width:370px){.in-call header strong.row{font-size:19px;gap:3px}}
+  #actions{--video-gap:5px}
+  .in-call #translation-bar{padding:3px 8px}
+  .in-call #translation-bar label{gap:1px}
+  .in-call #messages{padding:6px 8px}
+  .in-call #compose{padding:4px}
+  .in-call main{padding:2px 0 4px;gap:5px}
   .in-call main{flex:1;min-height:0;margin-bottom:0}
   .in-call #video-panel{display:flex;flex-direction:column;min-height:0;width:100%}
   .in-call #stage{max-height:none;flex:0 1 auto}
-  .in-call :is(#layouts,#actions){flex:none}
-  .in-call #shared{max-height:36px;padding:8px 12px;font-size:14px}
-  .in-call #messages{padding:10px}
+  .in-call #actions{flex:none}
+  .in-call #shared{max-height:36px;padding:4px 8px;font-size:14px}
   .in-call #typing:empty{display:none}
-  .in-call #compose{padding:6px}
   @container (max-width:800px){
     .in-call main{display:flex;flex-direction:column;align-items:stretch}
     .in-call #video-panel{order:-1;flex:0 1 auto;max-height:calc(100% - 208px)}
@@ -260,9 +272,10 @@ body.in-call{--visible:100dvh}
     .in-call #panel.chatting{flex:1;width:100%;margin:0 auto}
   }
   @container (max-height:620px){
-    .in-call header{display:none}
-    .in-call main{padding:6px 0;gap:6px}
-    .in-call #layouts{margin-bottom:4px}
+    .in-call header{padding:2px 0}
+    .in-call header strong svg{height:25px}
+    .in-call #greeting{height:28px}
+    .in-call main{padding:0 0 3px;gap:4px}
     .in-call #actions{--video-gap:4px}
     .in-call #video-panel{max-height:calc(100% - 176px)}
     .in-call #shared{display:none}
@@ -274,17 +287,14 @@ body.in-call{--visible:100dvh}
     .in-call #stage{flex:1}
   }
   @container (max-height:405px) and (max-width:599px){
-    .in-call #layouts{display:none}
     .in-call #stage{border-radius:16px}
   }
   @container (max-height:300px) and (max-width:599px){
     .in-call #video-panel{max-height:calc(100% - 105px)}
-    .in-call #badge,.in-call #typing{display:none}
+    .in-call #typing{display:none}
     .in-call #safety{top:2px;right:4px}
   }
-  @container (max-height:300px) and (min-width:600px){
-    .in-call #layouts{display:none}
-  }
+
 }
 #title:empty,#intro:empty,#panel.searching .hint{display:none}
 .search-dots{letter-spacing:0}
@@ -317,13 +327,13 @@ body.in-call{--visible:100dvh}
   body:not(.in-call) main{display:contents}
   body:not(.in-call) #video-panel{
     order:-1;display:flex;flex-direction:column;min-height:238px;
-    width:min(90%,530px);margin:14px auto 12px;
+    width:min(90%,530px);margin:2px auto 6px;
   }
   body:not(.in-call) main:has(#stage[data-layout=split]) #video-panel{width:min(96%,760px)}
   body:not(.in-call) #stage{width:100%;min-height:112px;flex:0 1 auto}
   body:not(.in-call) #stage[data-layout=split]{flex-basis:min(36vw + 120px,405px)}
   body:not(.in-call) #art{object-fit:contain}
-  body:not(.in-call) :is(#panel,#actions,#layouts){flex:none}
+  body:not(.in-call) :is(#panel,#actions){flex:none}
   body:not(.in-call) #panel{width:min(90%,530px);margin:0 auto 12px}
   #title{font-size:28px;letter-spacing:-.04em;margin-bottom:6px}
   #intro{margin:0;line-height:1.3;max-width:none}
@@ -333,11 +343,9 @@ body.in-call{--visible:100dvh}
   #topic-box{margin:6px 0}
 }
 @media(max-width:800px) and (max-height:680px){
-  body:not(.in-call) header{padding:7px 0}
   body:not(.in-call) #panel{margin-bottom:6px}
-  body:not(.in-call) #layouts{margin-bottom:6px}
   body:not(.in-call) #actions{--video-gap:6px}
-  body:not(.in-call) #video-panel{min-height:224px;margin:6px auto 8px}
+  body:not(.in-call) #video-panel{min-height:224px;margin:2px auto 6px}
 }
 #open-filters{height:38px;background:#eeeaff;color:#5036bb;font-size:14px;padding:0 12px;gap:6px;border-radius:11px}
 #open-filters svg{width:17px}
@@ -370,11 +378,20 @@ body.in-call{--visible:100dvh}
 #device-status,#setup-status{color:#ad2441;font-size:14px;margin-top:10px}
 /* Position the controls inside the video without moving Stop or Next. */
 #controls{
-  --inset:16px;position:absolute;right:var(--inset);
+  --inset:16px;position:absolute;z-index:3;right:var(--inset);
   bottom:calc(100% + var(--video-gap) + var(--inset));opacity:0;pointer-events:none
 }
+#actions{container-type:inline-size}
+#controls.idle{right:calc(var(--inset) + 60px)}
+#controls.idle > button{display:none}
+@container (max-width:480px){
+  /* Keep the layout selector clear of the preview on narrow screens. */
+  #controls.idle{right:10px;bottom:calc(100% + var(--video-gap) + 62px)}
+}
+#controls #layouts button{width:42px;height:40px;padding:0}
+#controls #layouts{box-shadow:0 2px 10px #0004}
 #controls.revealed,#controls:has(:focus-visible){opacity:1;pointer-events:auto}
-#controls button{box-shadow:0 2px 10px #0004}
+#controls > button{box-shadow:0 2px 10px #0004}
 @media(prefers-reduced-motion:no-preference){#controls{transition:opacity .15s}}
 @media (min-width:801px) and (min-height:521px) and (pointer:fine) and (hover:hover){
   #actions #flip{display:none}
@@ -384,19 +401,29 @@ body.in-call{--visible:100dvh}
 }
 @media(min-width:801px) and (min-height:521px) and (max-width:900px){
   #actions #controls:has(#flip:not([hidden])){gap:3px}
-  #actions #controls:has(#flip:not([hidden])) button{width:38px;height:38px}
+  #actions #controls:has(#flip:not([hidden])) > button{width:38px;height:38px}
 }
 #notice{max-width:94%;white-space:normal;text-align:center;width:max-content}
 @media(max-width:800px),(max-height:520px){
-  #actions{container-type:inline-size}
-  #actions:has(#controls:not([hidden])){gap:clamp(4px,1.5vw,10px)}
+  @container (max-width:480px){
+    #stage[data-layout=pip] + #actions #controls:not(.idle) #layouts{
+      position:absolute;right:0;bottom:100%;margin-bottom:4px
+    }
+  }
+  @container (max-width:380px){
+    #controls:not(.idle){--inset:6px;gap:3px}
+    #controls:not(.idle) > button,#controls:not(.idle) #layouts button{width:clamp(34px,12.45cqw,44px);height:40px}
+    #controls #layouts{padding:2px;gap:1px}
+    #controls svg{width:20px;height:20px}
+  }
+  #actions:has(#controls:not(.idle)){gap:clamp(4px,1.5vw,10px)}
   #controls{--inset:10px;gap:clamp(3px,1.2cqw,8px)}
-  #controls button{width:clamp(38px,12cqw,44px);height:clamp(38px,12cqw,44px);border:1px solid #dedce6}
-  #controls:not([hidden])~:is(#stop,#next){min-width:0;height:44px;padding:0 4px;gap:4px;font-size:clamp(14px,3.5cqw,16px)}
-  #controls:not([hidden])~#stop{width:min(30cqw,150px)}
-  #controls:not([hidden])~#next{width:min(23cqw,124px)}
+  #controls > button{width:clamp(38px,12cqw,44px);height:clamp(38px,12cqw,44px);border:1px solid #dedce6}
+  #controls:not(.idle)~:is(#stop,#next){min-width:0;height:44px;padding:0 4px;gap:4px;font-size:clamp(14px,3.5cqw,16px)}
+  #controls:not(.idle)~#stop{width:min(30cqw,150px)}
+  #controls:not(.idle)~#next{width:min(23cqw,124px)}
   @container (max-width:355px){
-    #controls:not([hidden])~button svg{display:none}
+    #controls:not(.idle)~button svg{display:none}
   }
   #stage[data-layout=pip] #search-label{font-size:clamp(13px,3.2cqw,17px)}
   @container (max-width:420px){
@@ -406,7 +433,7 @@ body.in-call{--visible:100dvh}
 }
 @media(min-width:801px) and (min-height:521px) and (max-width:940px){
   #actions #controls{gap:5px}
-  #actions #controls button{width:42px;height:42px}
+  #actions #controls > button{width:42px;height:42px}
 }
 .home-country{font:bold 14px Arial;margin-top:16px}
 #country{display:block;font:400 16px Arial;margin-top:6px;color:#504c69}
@@ -537,7 +564,7 @@ dialog #topics #topic-count{margin-right:auto}
 .dark :is(#layouts,.settings-tabs,#offers,#mic-level){background:var(--raised);border-color:var(--line)}
 .dark #layouts button:not([aria-pressed=true]),.dark .settings-tabs button:not([aria-selected=true]){color:var(--text)}
 .dark #layouts button:not([aria-pressed=true]):hover{background:var(--line)}
-.dark :is(#controls button:not(.off),#trend-list button,#topic-box,#partner-heading small,#country-search,#language-search),
+.dark :is(#controls > button:not(.off),#trend-list button,#topic-box,#partner-heading small,#country-search,#language-search),
 .dark :is(#preferences,#devices,#setup-dialog,#review) select{color:var(--text);background:var(--raised);border-color:var(--line)}
 .dark :is(#topic,#message){color:var(--text);background:transparent}
 .dark input::placeholder{color:var(--muted)}
@@ -599,11 +626,6 @@ dialog #topics #topic-count{margin-right:auto}
 <div id="alert" role="alert"></div>
 </section>
 <section id="video-panel">
-<div id="layouts" role="group" aria-label="Video layout">
-  <button data-layout="pip" aria-pressed="true" title="Picture-in-picture" aria-label="Picture-in-picture"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="5" y="12" width="7" height="5" rx=".6"/></svg></button>
-  <button data-layout="stacked" aria-pressed="false" title="Stacked" aria-label="Stacked"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 12h20"/></svg></button>
-  <button data-layout="split" aria-pressed="false" title="Side-by-side" aria-label="Side-by-side"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/></svg></button>
-</div>
 <div id="stage" data-layout="pip">
 <svg id="art" viewBox="0 0 600 450" aria-hidden="true">
 <g fill="none" stroke="#373642" stroke-width="1.5"><circle cx="300" cy="245" r="220"/><circle cx="300" cy="245" r="280"/><circle cx="300" cy="245" r="340"/></g>
@@ -632,7 +654,12 @@ dialog #topics #topic-count{margin-right:auto}
 <div id="notice" role="status"></div>
 </div>
 <div class="row" id="actions" role="group" aria-label="Match controls">
-<div class="row" id="controls" hidden>
+<div class="row idle" id="controls">
+<div id="layouts" role="group" aria-label="Video layout">
+  <button data-layout="pip" aria-pressed="true" title="Picture-in-picture" aria-label="Picture-in-picture"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="5" y="12" width="7" height="5" rx=".6"/></svg></button>
+  <button data-layout="stacked" aria-pressed="false" title="Stacked" aria-label="Stacked"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 12h20"/></svg></button>
+  <button data-layout="split" aria-pressed="false" title="Side-by-side" aria-label="Side-by-side"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/></svg></button>
+</div>
 <button id="mic" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
 <button id="cam" aria-label="Turn camera off"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg></button>
 <button id="flip" hidden title="Flip camera" aria-label="Flip camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-2-3H9L6 6Z M8 12a4 4 0 0 1 7-2l1 1m0-3v3h-3m3 3a4 4 0 0 1-7 2l-1-1m0 3v-3h3"/></svg></button>

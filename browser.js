@@ -30,7 +30,7 @@ function hideControls(){
   controls.classList.remove('revealed');
 }
 function revealControls(){
-  if(controls.hidden || (desktop.matches && mouseHover.matches && !controls.classList.contains('touch'))) return;
+  if(desktop.matches && mouseHover.matches && !controls.classList.contains('touch')) return;
   clearTimeout(controlsTimer);
   controls.classList.add('revealed');
   controlsTimer=setTimeout(hideControls,3000);
@@ -697,7 +697,7 @@ async function begin(){
     showTyping(false);
     $('panel').classList.toggle('chatting',visible);
     document.body.classList.toggle('in-call',visible);
-    if(visible) $('chat').prepend($('badge'));
+    if(visible) $('presence').before($('badge'));
     else $('block-skip').before($('badge'));
     if(visible) fitChat();
     $('chat').hidden=input.disabled=!visible;
@@ -907,7 +907,8 @@ async function begin(){
     releaseDevices?.();
     local?.getTracks().forEach(t=>t.stop());
     hideControls();
-    $('local').hidden=controls.hidden=true;
+    $('local').hidden=true;
+    controls.classList.add('idle');
     offersVisible(displayAds);
     status('Chat ended',message,'Camera off');
     lobbyDevices.show();
@@ -969,8 +970,11 @@ async function begin(){
       badge.textContent='Reconnecting…';
       return;
     }
-    badge.textContent=call.stopSampling?'Connected':'Connecting…';
-    if(!call.stopSampling) return;
+    if(!call.stopSampling){badge.textContent='Connecting…';return;}
+    const label=document.createElement('span');
+    label.className='connected';
+    label.textContent='Connected';
+    badge.replaceChildren(label);
     if(countries.includes(call.flag)){
       const flag=new Image();
       flag.src='/flags/'+call.flag+'.svg';
@@ -1097,7 +1101,8 @@ async function begin(){
     local=await capture();
     $('local').srcObject=local;
     $('local').hidden=false;
-    controls.hidden=false;
+    hideControls();
+    controls.classList.remove('idle');
     setStopped(false);
     toggle.onclick=()=>finish('You stopped matching. Press Start to match again.');
     window.addEventListener('pagehide',onHide,{once:true});

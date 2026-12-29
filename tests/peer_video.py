@@ -10,6 +10,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     def start(context):
         page=context.new_page()
         enter_chat_site(page,os.environ['APP_URL'])
+        page.click('#stage')
         page.click('#layouts [data-layout=stacked]')
         page.click('#stop')
         return page

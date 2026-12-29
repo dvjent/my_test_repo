@@ -208,6 +208,7 @@ with sync_playwright() as pw:
     for width,height in [(412,720),(360,630),(320,568),(375,380)]:
         lobby.set_viewport_size({'width':width,'height':height})
         for layout in ['split','stacked','pip']:
+            lobby.click('#stage')
             lobby.click('#layouts [data-layout='+layout+']')
             assert lobby.evaluate("""document.querySelector('.hint').getBoundingClientRect().bottom <=
                                      document.querySelector('footer').getBoundingClientRect().top""")
@@ -238,6 +239,7 @@ with sync_playwright() as pw:
     for width in [320,375,615,1100]:
         a.set_viewport_size({'width':width,'height':740})
         for layout in ['stacked','split','pip']:
+            a.click('#stage')
             a.click('#layouts [data-layout='+layout+']')
             own=a.locator('#local').bounding_box()
             core=a.locator('#orb b').bounding_box()
@@ -274,7 +276,9 @@ with sync_playwright() as pw:
         assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
         assert a.is_enabled('#next')
         badge=a.locator('#badge').bounding_box()
-        assert a.is_visible('#chat > #badge .quality')
+        assert a.is_visible('header > #badge .quality')
+        assert abs(badge['x']+badge['width']/2-width/2)<1
+        assert a.locator('#badge .connected').bounding_box()['width']<=1
         below=a.locator('#chat h2' if width>800 else '#messages').bounding_box()
         assert badge['y']+badge['height']<=below['y']
         a.click('#safety')
@@ -301,7 +305,7 @@ with sync_playwright() as pw:
             a.wait_for_function("()=>getComputedStyle(document.querySelector('#controls')).opacity==='1'")
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
     a.evaluate('window.streams=[document.querySelector("#remote").srcObject,document.querySelector("#local").srcObject]')
-    assert a.locator('#layouts button').count()==3
+    assert a.locator('#controls #layouts button').count()==3
     assert a.is_hidden('#title')
     for width,height in [(2048,1180),(1440,1000),(1366,768),(801,521),(375,812),(320,640),(844,390),(375,430),(667,375)]:
         a.set_viewport_size({'width':width,'height':height})
@@ -310,6 +314,7 @@ with sync_playwright() as pw:
         anchors=['#chat','#compose','#mic','#cam','#stop','#next','#stage']
         fixed=[a.locator(s).bounding_box() for s in anchors]
         for layout in ['stacked','split','pip'] if desktop else ['stacked','split']:
+            a.click('#stage')
             a.click('#layouts [data-layout='+layout+']')
             stage=a.locator('#stage').bounding_box()
             remote=a.locator('#remote').bounding_box()
@@ -354,6 +359,7 @@ with sync_playwright() as pw:
       delete visualViewport.height;
       visualViewport.dispatchEvent(new Event('resize'));
     }''')
+    a.click('#stage')
     a.click('#layouts [data-layout=pip]')
     a.set_viewport_size({'width':1100,'height':730})
     a.fill('#message','private draft')
@@ -437,7 +443,7 @@ with sync_playwright() as pw:
     for page in [a,b,c]:
         assert page.is_visible('#actions') and page.is_disabled('#next')
         assert page.locator('#stop').inner_text().strip()=='Start'
-        assert page.locator('#actions button:visible').count()==2
+        assert page.locator('#actions > button:visible').count()==2
         assert page.eval_on_selector('#local',"v=>v.srcObject.getTracks().every(t=>t.readyState==='ended')")
     print('Random matching, Next, previous partner exclusion, toggles and hang-up passed')
     for p in original:
