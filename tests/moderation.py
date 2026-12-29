@@ -291,6 +291,12 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(a.locator('#waiting')).to_have_text('2')
         admin.click('#refresh')
         expect(admin.locator('#live-counts strong').nth(1)).to_have_text('2')
+        queue=admin.locator('#waiting-list')
+        expect(queue.locator('section')).to_have_count(2,timeout=10000)
+        for value in ['2001:db8::1','192.0.2.2','United Kingdom · only','English · only','German · only','Woman','Man','Searching']:
+            expect(queue).to_contain_text(value)
+        waiting_ids={label.split()[-1] for label in queue.locator('b').all_text_contents()}
+        assert len(waiting_ids)==2
         admin.click('#engagement summary >> nth=0')
         expect(admin.locator('#hourly-peak span')).to_have_count(24)
         assert admin.eval_on_selector('#engagement','e=>e.scrollWidth<=e.clientWidth')
@@ -312,6 +318,8 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         pairs=admin.locator('#peer-list')
         expect(pairs).to_contain_text('2001:db8::1',timeout=12000)
         expect(pairs).to_contain_text('192.0.2.2')
+        expect(queue).to_contain_text('No peers waiting.')
+        assert waiting_ids=={label.split()[-1] for label in pairs.locator('.peer-grid b').all_text_contents()}
         expect(pairs.locator('.peer-grid b')).to_have_count(2)
         assert len({s.split('ID ')[1] for s in pairs.locator('.peer-grid b').all_text_contents()})==2
         admin.wait_for_function('''()=>document.querySelectorAll('#peer-list .peer-grid>div').length===2 &&

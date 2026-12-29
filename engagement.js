@@ -90,6 +90,9 @@ export function engagement(db){
       count(peer.user,2);
       searching.set(peer,Date.now());
     },
+    searchAge(peer){
+      return Math.max(0,Math.floor((Date.now()-searching.get(peer))/1000));
+    },
     abandon(peer){
       roll();
       if(!searching.delete(peer)) return;

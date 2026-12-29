@@ -101,7 +101,7 @@ const server = createServer((req,res) => {
       }
       if(changed) broadcast();
       return filters.topics?trends.ranking():[];
-    },pairedPeers).catch(()=>res.writeHead(500).end());
+    },pairedPeers,waitingPeers).catch(()=>res.writeHead(500).end());
     return;
   }
   if(req.method==='POST' && ['/affiliate-event','/topic-activity'].includes(req.url)){
@@ -178,6 +178,13 @@ const server = createServer((req,res) => {
   res.end(file[1]);
 });
 const waiting = new Set();
+function waitingPeers(){
+  return Array.from(waiting,p=>({
+    id:p.id,ip:p.address,age:activity.searchAge(p),country:p.country,
+    gender:p.gender,seeking:p.seeking,destinations:p.destinations,worldwide:p.worldwide,
+    languages:p.languages,anyLanguage:p.anyLanguage,topics:p.topics,flexible:p.flexible
+  }));
+}
 function pairedPeers(){
   const pairs=[];
   for(const {match,id} of online){

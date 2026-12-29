@@ -656,9 +656,39 @@ function renderPairs(pairs){
   });
   $('peer-list').replaceChildren(...(cards.length?cards:[element('small','No active pairs.')]));
 }
+const waitLanguages=new Intl.DisplayNames(['en'],{type:'language'});
+function renderWaiting(waiting){
+  $('waiting-stamp').textContent=$('pair-stamp').textContent;
+  const cards=waiting.map(peer=>{
+    const card=document.createElement('section');
+    const header=document.createElement('header');
+    const age=peer.age<60?peer.age+'s':Math.floor(peer.age/60)+'m '+peer.age%60+'s';
+    header.append(element('b','Peer ID '+peer.id),element('span','Searching '+age));
+    const fields=document.createElement('dl');
+    function field(label,value){
+      fields.append(element('dt',label),element('dd',value));
+    }
+    function preference(codes,names,fallback){
+      if(!codes.length) return 'Any';
+      const suffix=!fallback?'only':peer.flexible?'now open to all':'then any';
+      return codes.map(code=>names.of(code)).join(', ')+' · '+suffix;
+    }
+    field('Country',peer.country?regions.of(peer.country):'Hidden or unavailable');
+    field('Gender',peer.gender||'Unspecified');
+    field('Seeking',peer.seeking||'Anyone');
+    field('Match countries',preference(peer.destinations,regions,peer.worldwide));
+    field('Languages',preference(peer.languages,waitLanguages,peer.anyLanguage));
+    field('Topics',peer.topics.length?peer.topics.join(', '):'Any');
+    card.append(header,element('code','IP '+(peer.ip||'Unavailable')),fields);
+    return card;
+  });
+  $('waiting-list').replaceChildren(...(cards.length?cards:[element('small','No peers waiting.')]));
+}
 async function refreshPairs(){
   pairRequest?.abort();
   if(!authenticated || document.hidden){
+    $('waiting-list').replaceChildren();
+    $('waiting-stamp').textContent='';
     $('peer-list').replaceChildren();
     $('pair-stamp').textContent='';
     return;
@@ -667,14 +697,19 @@ async function refreshPairs(){
   const timeout=setTimeout(()=>controller.abort(),4500);
   try{
     const res=await fetch('/admin/api/paired-peers',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:'{}',signal:controller.signal});
+      body:JSON.stringify({includeWaiting:true}),signal:controller.signal});
     if(controller.signal.aborted) return;
     if(res.status===401) return signedIn(false);
     if(!res.ok) throw Error();
-    const pairs=await res.json();
-    if(!controller.signal.aborted) renderPairs(pairs);
+    const {pairs,waiting}=await res.json();
+    if(!controller.signal.aborted){
+      renderPairs(pairs);
+      renderWaiting(waiting);
+    }
   }catch{
     if(controller===pairRequest && authenticated && !document.hidden){
+      $('waiting-list').replaceChildren(element('small','Could not refresh queue. Retrying…'));
+      $('waiting-stamp').textContent='';
       $('peer-list').replaceChildren(element('small','Could not refresh pairs. Retrying…'));
       $('pair-stamp').textContent='';
     }

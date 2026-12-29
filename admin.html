@@ -146,12 +146,18 @@ header{min-height:84px;height:auto;padding:12px 0}
   #engagement table{font-size:12px}
   #engagement :is(th,td){padding:7px 2px}
 }
-#paired-peers{margin:20px 0;border-block:1px solid #e6e4ef;padding:15px 0}
-#paired-peers small{color:#626077}
-#paired-peers #pair-stamp{color:#176544}
-#peer-list{max-height:480px;overflow:auto}
-#peer-list section{background:#242238;color:#efedf9;border-radius:12px;padding:12px 14px;margin-top:10px;font-size:13px}
-#peer-list header{min-height:0;padding-top:0;height:auto;border-color:#47435c;color:#d6d0f8;padding-bottom:8px}
+:is(#paired-peers,#waiting-peers){margin:20px 0;border-block:1px solid #e6e4ef;padding:15px 0}
+:is(#paired-peers,#waiting-peers) small{color:#626077}
+#paired-peers #pair-stamp,#waiting-peers #waiting-stamp{color:#176544}
+:is(#peer-list,#waiting-list){max-height:480px;overflow:auto}
+:is(#peer-list,#waiting-list) section{background:#242238;color:#efedf9;border-radius:12px;padding:12px 14px;margin-top:10px;font-size:13px}
+:is(#peer-list,#waiting-list) header{min-height:0;padding-top:0;height:auto;border-color:#47435c;color:#d6d0f8;padding-bottom:8px}
+#waiting-peers{border-top:none;margin-top:-20px}
+#waiting-list header b{color:#c6f994}
+#waiting-list code{display:block;margin:9px 0 6px;overflow-wrap:anywhere}
+#waiting-list dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:0}
+#waiting-list dt{color:#c2bddb}
+#waiting-list dd{margin:0;overflow-wrap:anywhere}
 .peer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .peer-grid>div{padding:10px 12px 0 0;overflow-wrap:anywhere}
 .peer-grid>div+div{border-left:1px solid #47435c;padding-left:14px;padding-right:0}
@@ -210,6 +216,11 @@ header{min-height:84px;height:auto;padding:12px 0}
     <nav><b id="pair-title">Paired Peers</b><small id="pair-stamp"></small></nav>
     <small>Updates every 5 seconds. IP is the address seen by the chat server. RX and TX show incoming and outgoing media.</small>
     <div id="peer-list"></div>
+  </section>
+  <section id="waiting-peers" aria-labelledby="waiting-title">
+    <nav><b id="waiting-title">Waiting Peers</b><small id="waiting-stamp"></small></nav>
+    <small>Longest wait first. Updates every 5 seconds.</small>
+    <div id="waiting-list"></div>
   </section>
   <nav><b>Daily activity</b><select id="activity-day" aria-label="Activity day in UTC"></select></nav>
   <div id="visitor-flow"></div>
