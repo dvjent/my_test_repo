@@ -213,13 +213,15 @@ with sync_playwright() as pw:
         initial[width]=[lobby.locator(sel).bounding_box() for sel in ['#stop','#next']]
     a=visit(url)
     waiting(a)
-    for width in [375,1100]:
+    for width in [320,375,615,1100]:
         a.set_viewport_size({'width':width,'height':740})
         for layout in ['stacked','split','pip']:
             a.click('#layouts [data-layout='+layout+']')
             own=a.locator('#local').bounding_box()
             core=a.locator('#orb b').bounding_box()
             label=a.locator('#search-label').bounding_box()
+            if layout=='pip' and width<=800:
+                assert label['y']+label['height']<=own['y'] or label['x']>=own['x']+own['width']
             assert label['y']>core['y']+core['height']
             stage=a.locator('#stage').bounding_box()
             for pos,size,mode in [('x','width','split'),('y','height','stacked')]:
@@ -238,13 +240,13 @@ with sync_playwright() as pw:
     counts(b,2,0)
     for width in [1100,375,320]:
         a.set_viewport_size({'width':width,'height':740})
-        a.wait_for_selector('#actions #mic' if width>800 else '#stage #mic')
+        a.wait_for_selector('#actions #mic')
         stage=a.locator('#stage').bounding_box()
         local=a.locator('#local').bounding_box()
         mic=a.locator('#mic').bounding_box()
         stop=a.locator('#stop').bounding_box()
         nxt=a.locator('#next').bounding_box()
-        assert [stop,nxt]==initial[width], (width,stop,initial[width])
+        if width>800: assert [stop,nxt]==initial[width], (width,stop,initial[width])
         assert stop['y']==nxt['y'] and stop['x']+stop['width']<nxt['x']
         assert 0<nxt['y']-stage['y']-stage['height']<=16
         assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
@@ -257,10 +259,10 @@ with sync_playwright() as pw:
         a.click('#cancel')
         assert 0<local['x']-stage['x']<=17
         assert 0<stage['y']+stage['height']-local['y']-local['height']<=17
-        if width>800:
-            assert mic['y']==stop['y'] and mic['x']==stage['x']
-        else:
-            assert local['x']+local['width']<mic['x']
+        assert mic['x']==stage['x']
+        assert abs(mic['y']+mic['height']/2-stop['y']-stop['height']/2)<1
+        gear=a.locator('#open-devices').bounding_box()
+        assert gear['x']+gear['width']<stop['x']
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
     a.evaluate('window.streams=[document.querySelector("#remote").srcObject,document.querySelector("#local").srcObject]')
     assert a.locator('#layouts button').count()==3
@@ -268,7 +270,7 @@ with sync_playwright() as pw:
     for width,height in [(2048,1180),(1440,1000),(1366,768),(801,521),(375,812),(320,640),(844,390),(375,430),(667,375)]:
         a.set_viewport_size({'width':width,'height':height})
         desktop=width>800 and height>520
-        a.wait_for_selector('#actions #mic' if desktop else '#stage #mic')
+        a.wait_for_selector('#actions #mic')
         anchors=['#chat','#compose','#mic','#cam','#stop','#next','#stage']
         fixed=[a.locator(s).bounding_box() for s in anchors]
         for layout in ['stacked','split','pip'] if desktop else ['stacked','split']:
@@ -400,7 +402,12 @@ with sync_playwright() as pw:
         assert page.eval_on_selector('#local',"v=>v.srcObject.getTracks().every(t=>t.readyState==='ended')")
     print('Random matching, Next, previous partner exclusion, toggles and hang-up passed')
     for p in original:
-        assert positions(p)==original[p], (positions(p),original[p])
+        if p==c:
+            start,nxt=positions(p)
+            assert start['width']>original[p][0]['width']
+            assert abs(nxt['x']+nxt['width']-sum(original[p][1][k] for k in ('x','width')))<1
+        else:
+            assert positions(p)==original[p], (positions(p),original[p])
         p.get_by_role('button',name='Start',exact=True).click()
     for p in original:
         connected(p)

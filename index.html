@@ -71,7 +71,7 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 #stage[data-layout=split] > :is(video,#orb){width:calc(50% - 1px)}
 #stage[data-layout=split] #local{left:auto}
 #stage[data-layout=pip] #local{width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
-#controls{position:absolute;bottom:22px;left:0;right:0;justify-content:center}
+#controls{margin-right:auto}
 #controls button{background:#ffffffed;color:#181820;border-radius:50%;width:50px;height:50px;padding:0}
 #controls button.off{background:#e24155;color:white}
 .off:after{content:"";position:absolute;width:26px;height:2px;background:white;transform:rotate(45deg);box-shadow:0 1px #e24155}
@@ -89,7 +89,7 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 #badge:before{content:"";display:inline-block;width:8px;height:8px;background:#bdff7e;margin-right:9px;border-radius:50%}
 #alert{color:#a82c41;font-size:15px;margin:14px 0 0}#alert:empty{display:none}
 footer{margin-bottom:0;padding:24px 0;border-top:1px solid #deded6}
-@media(max-width:800px){main{grid-template-columns:1fr;gap:26px;max-width:530px;padding:28px 0}#video-panel{grid-row:1}header{padding:16px 0}p{margin:12px 0 22px;font-size:16px}#controls{bottom:12px}#controls button{height:43px;width:43px}footer{font-size:12px}}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:26px;max-width:530px;padding:28px 0}#video-panel{grid-row:1}header{padding:16px 0}p{margin:12px 0 22px;font-size:16px}footer{font-size:12px}}
 main>section{min-width:0}
 main{align-items:start;margin-top:0}
 #actions{justify-content:flex-end;margin-top:14px;gap:12px}
@@ -124,7 +124,6 @@ header{margin-bottom:0}
 #stage{container-type:inline-size}
 @container (max-width:410px){
   #stage[data-layout=pip] #local{bottom:12px;left:12px;border-radius:12px}
-  #stage[data-layout=pip] #controls{left:26%}
 }
 @media(max-width:450px){
   #presence{font-size:13px;gap:8px}
@@ -182,7 +181,6 @@ header{margin-bottom:0}
 #stage[data-layout=stacked]{aspect-ratio:8/9}
 #stage[data-layout=split]{width:100%;aspect-ratio:7/3;min-height:220px}
 #stage:not([data-layout=pip]) :is(video,#art){object-fit:contain}
-#stage:not([data-layout=pip]) #controls{bottom:10px}
 @media(min-width:801px){#video-panel{grid-area:1/1}}
 @media(max-width:800px){
   main:has(#stage[data-layout=split]){width:96%;max-width:760px}
@@ -224,7 +222,6 @@ body.in-call{--visible:100dvh}
   #stage:has(>#local:not([hidden]))[data-layout=split]:after{left:calc(50% + 14px)}
   #stage.paired canvas{display:block;width:100%;height:100%;position:absolute;inset:0;filter:blur(30px) brightness(.55);transform:scale(1.1)}
   #actions{flex:none}
-  #actions #controls{position:static;margin-right:auto}
   #controls button{width:48px;height:48px;border:1px solid #dedce6}
   #actions #stop{width:170px}
   #actions #next{width:120px}
@@ -276,12 +273,10 @@ body.in-call{--visible:100dvh}
   @container (max-height:405px) and (max-width:599px){
     .in-call #layouts{display:none}
     .in-call #stage{border-radius:16px}
-    .in-call #controls{bottom:5px}
   }
   @container (max-height:300px) and (max-width:599px){
     .in-call #video-panel{max-height:calc(100% - 105px)}
     .in-call #badge,.in-call #typing{display:none}
-    .in-call #stage #controls{left:0;bottom:2px}
     .in-call #safety{top:2px;right:4px}
   }
   @container (max-height:300px) and (min-width:600px){
@@ -370,19 +365,30 @@ body.in-call{--visible:100dvh}
 :is(#devices,#setup-dialog) small{display:block;margin-top:10px;line-height:1.4}
 :is(#devices-done,#setup-done){width:100%;background:#6448e9;margin-top:18px;height:44px}
 #device-status,#setup-status{color:#ad2441;font-size:14px;margin-top:10px}
-@media (pointer:fine) and (hover:hover){#actions #flip{display:none}}
-@media(min-width:801px) and (max-width:900px){
+@media (min-width:801px) and (min-height:521px) and (pointer:fine) and (hover:hover){#actions #flip{display:none}}
+@media(min-width:801px) and (min-height:521px) and (max-width:900px){
   #actions #controls:has(#flip:not([hidden])){gap:3px}
   #actions #controls:has(#flip:not([hidden])) button{width:38px;height:38px}
 }
 #notice{max-width:94%;white-space:normal;text-align:center;width:max-content}
-#stage #controls{gap:6px}
-@container (max-width:350px){
-  #stage[data-layout=pip] #controls{left:30%}
-  #stage #controls{gap:4px}
-  #stage #controls button{width:40px;height:40px}
+@media(max-width:800px),(max-height:520px){
+  #actions{container-type:inline-size}
+  #actions:has(#controls:not([hidden])){gap:clamp(4px,1.5vw,10px)}
+  #controls{flex:none;gap:clamp(3px,1.2cqw,8px)}
+  #controls button{width:clamp(38px,12cqw,44px);height:clamp(38px,12cqw,44px);border:1px solid #dedce6}
+  #controls:not([hidden])~:is(#stop,#next){min-width:0;height:44px;padding:0 4px;gap:4px;font-size:clamp(14px,3.5cqw,16px)}
+  #controls:not([hidden])~#stop{width:min(30cqw,150px)}
+  #controls:not([hidden])~#next{width:min(23cqw,124px)}
+  @container (max-width:355px){
+    #controls:not([hidden])~button svg{display:none}
+  }
+  #stage[data-layout=pip] #search-label{font-size:clamp(13px,3.2cqw,17px)}
+  @container (max-width:420px){
+    body:not(.in-call) #stage[data-layout=pip] #orb-content{padding-bottom:calc(26cqh + 22px)}
+    body:not(.in-call) #stage[data-layout=pip] #orb-light{width:min(245px,calc(74cqh - 50px))}
+  }
 }
-@media(min-width:801px) and (max-width:940px){
+@media(min-width:801px) and (min-height:521px) and (max-width:940px){
   #actions #controls{gap:5px}
   #actions #controls button{width:42px;height:42px}
 }
@@ -608,14 +614,14 @@ dialog #topics #topic-count{margin-right:auto}
 <button id="block-skip" type="button" title="Block and skip" aria-label="Block and skip" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></button>
 <button id="safety" title="Report / Block" aria-label="Report / Block" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z M12 7v5m0 4v.1"/></svg></button>
 <div id="notice" role="status"></div>
+</div>
+<div class="row" id="actions" role="group" aria-label="Match controls">
 <div class="row" id="controls" hidden>
 <button id="mic" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
 <button id="cam" aria-label="Turn camera off"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg></button>
 <button id="flip" hidden title="Flip camera" aria-label="Flip camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-2-3H9L6 6Z M8 12a4 4 0 0 1 7-2l1 1m0-3v3h-3m3 3a4 4 0 0 1-7 2l-1-1m0 3v-3h3"/></svg></button>
 <button id="open-devices" title="Devices and topics" aria-label="Devices and topics" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19.48,8.90 19.86,10.04 22.34,10.18 22.34,13.82 19.86,13.96 19.48,15.10 18.94,16.17 20.60,18.02 18.02,20.60 16.17,18.94 15.10,19.48 13.96,19.86 13.82,22.34 10.18,22.34 10.04,19.86 8.90,19.48 7.83,18.94 5.98,20.60 3.40,18.02 5.06,16.17 4.52,15.10 4.14,13.96 1.66,13.82 1.66,10.18 4.14,10.04 4.52,8.90 5.06,7.83 3.40,5.98 5.98,3.40 7.83,5.06 8.90,4.52 10.04,4.14 10.18,1.66 13.82,1.66 13.96,4.14 15.10,4.52 16.17,5.06 18.02,3.40 20.60,5.98 18.94,7.83"/><circle cx="12" cy="12" r="3.5"/></svg></button>
 </div>
-</div>
-<div class="row" id="actions" role="group" aria-label="Match controls">
   <button id="stop" class="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/><path d="M6 4L19 12L6 20Z" fill="currentColor"/></svg><span>Start video chat</span></button>
   <button id="next" disabled>Next <svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
 </div>

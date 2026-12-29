@@ -21,7 +21,6 @@ for(const button of layouts){
   };
 }
 
-// Keep the same controls and media elements when crossing the desktop breakpoint.
 const desktop=matchMedia('(min-width:801px) and (min-height:521px)');
 const backdrop=$('backdrop');
 let paintTimer;
@@ -50,13 +49,8 @@ function updateBackdrop(){
   paint();
   paintTimer=setInterval(paint,200);
 }
-function dockControls(){
-  if(desktop.matches) $('actions').prepend($('controls'));
-  else $('stage').append($('controls'));
-  updateBackdrop();
-}
-desktop.addEventListener('change',dockControls);
-dockControls();
+desktop.addEventListener('change',updateBackdrop);
+updateBackdrop();
 new MutationObserver(updateBackdrop).observe($('stage'),{attributes:true,attributeFilter:['class','data-layout']});
 
 // Some mobile keyboards shrink only the visual viewport.
