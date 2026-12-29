@@ -34,6 +34,7 @@ const files = new Map([
   ['/admin',['text/html',readFileSync('admin.html')]],
   ['/admin/',['text/html',readFileSync('admin.html')]],
   ['/topic-import.bundle.js',['text/javascript',readFileSync('topic-import.bundle.js')]],
+  ['/theme.js',['text/javascript',readFileSync('theme.js')]],
   ['/admin.js',['text/javascript',readFileSync('admin.js')]],
   ['/', ['text/html',readFileSync('index.html')]],
   ['/client.js',['text/javascript',readFileSync('client.js')]],

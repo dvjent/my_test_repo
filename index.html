@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Hello — Random video chat</title>
 <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg">
+<script src="/theme.js"></script>
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
 body{margin:0;background:#f8f8f3;color:#202023;font:16px Arial,sans-serif;min-height:100svh;display:flex;flex-direction:column}
@@ -481,6 +482,34 @@ dialog #topics #topic-count{margin-right:auto}
 #live-topics :is(#open-filters,.hint,#selected){display:none}
 #topics .hint{padding-top:12px;border-top:1px solid #ebe9f2}
 @media(max-width:420px){dialog #topics label small{display:none!important}}
+.theme-switch{width:100%;height:44px;padding:0 2px;justify-content:flex-start;background:transparent;color:inherit;font-size:14px;margin:12px 0 -10px;transform:none}
+.theme-switch:after{content:"";margin-left:auto;width:40px;height:24px;border-radius:20px;background:radial-gradient(circle at 12px 50%,white 8px,transparent 9px),#797783}
+.theme-switch[aria-checked=true]:after{background:radial-gradient(circle at 28px 50%,white 8px,transparent 9px),#8062ff}
+:root.dark{color-scheme:dark;--page:#121219;--panel:#1d1d29;--raised:#292938;--line:#414154;--text:#f6f5ff;--muted:#bdbbd0;--tint:#383056;--accent:#c5b5ff}
+.dark body,.dark #stage.paired{background:var(--page);color:var(--text)}
+.dark :is(header,footer,footer #route,#presence span+span,#chat h2,#compose,#topics .hint,#translation-bar,#offer-list a+a,#country-list,#language-list){border-color:var(--line)}
+.dark :is(small,p,footer,#presence,#country,#trend-list small,.translated small),.dark #messages:empty:before{color:var(--muted)}
+.dark :is(#presence b,#partner-heading,#offer-list a){color:var(--text)}
+.dark :is(#panel:not(.chatting),#chat,#review,#setup-dialog,#devices,#preferences,#country-picker,#language-picker){background:var(--panel);color:var(--text);border-color:var(--line)}
+.dark #preferences .row{background:var(--panel);box-shadow:0 22px var(--panel)}
+.dark :is(#layouts,.settings-tabs,#offers,#mic-level){background:var(--raised);border-color:var(--line)}
+.dark #layouts button:not([aria-pressed=true]),.dark .settings-tabs button:not([aria-selected=true]){color:var(--text)}
+.dark #layouts button:not([aria-pressed=true]):hover{background:var(--line)}
+.dark :is(#controls button:not(.off),#trend-list button,#topic-box,#partner-heading small,#country-search,#language-search),
+.dark :is(#preferences,#devices,#setup-dialog,#review) select{color:var(--text);background:var(--raised);border-color:var(--line)}
+.dark :is(#topic,#message){color:var(--text);background:transparent}
+.dark input::placeholder{color:var(--muted)}
+.dark :is(#topic-box #chips button,#open-filters,#shared,#reading,#writing,#preferences #reset-filters,#preferences .preference-chips button,#preferences #browse-countries,#preferences #browse-languages,#test-mic:not([aria-pressed=true]),#cancel,#compose button:disabled,#next:disabled){background:var(--tint);color:var(--accent)}
+.dark :is(#typing,#selected,footer a,#offer-list a:hover,#offer-list a:focus-visible){color:var(--accent)}
+.dark #sources svg{stroke:var(--accent)}
+.dark :is(#topic-error,#alert,#device-status,#setup-status,#review-error){color:#ff9fab}
+.dark .bubble{background:var(--raised)}
+.dark .bubble.mine{background:var(--tint);color:var(--text)}
+.dark .bubble .translated{color:var(--accent);border-color:#605778}
+.dark :is(#country-picker,#language-picker) button:not(#apply-countries,#apply-languages){background:var(--tint);color:var(--accent)}
+.dark :is(#country-picker,#language-picker) :is(.flag-grid,.language-grid) button[aria-pressed=false]{background:var(--raised);color:var(--text);border-color:var(--line)}
+.dark :is(#country-picker,#language-picker) :is(.flag-grid,.language-grid) button:hover{border-color:var(--accent)}
+.dark :is(#layouts button,#actions button,button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -604,6 +633,7 @@ dialog #topics #topic-count{margin-right:auto}
   <small id="topic-help">Topics are saved on this device. New topics may appear publicly in trends. Avoid personal details.</small>
 <small class="hint"><span id="flag-hint">Hide your country flag in Filters. </span>Stop turns off your camera and mic.</small>
 </form></div>
+  <button type="button" role="switch" aria-checked="false" class="theme-switch"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M21 13A9 9 0 0 1 11 3 9 9 0 1 0 21 13Z"/></svg>Dark mode</button>
   <button id="setup-done">Done</button>
 </dialog>
 <dialog id="devices" aria-label="Settings">
@@ -620,6 +650,7 @@ dialog #topics #topic-count{margin-right:auto}
   <div role="status" id="device-status"></div>
   </div>
   <div role="tabpanel" id="live-topics" aria-labelledby="live-topics-tab" hidden></div>
+  <button type="button" role="switch" aria-checked="false" class="theme-switch"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M21 13A9 9 0 0 1 11 3 9 9 0 1 0 21 13Z"/></svg>Dark mode</button>
   <button id="devices-done">Done</button>
 </dialog>
 <dialog id="review" aria-labelledby="review-title">

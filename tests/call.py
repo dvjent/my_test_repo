@@ -90,6 +90,17 @@ with sync_playwright() as pw:
         setup=browser.new_page(viewport={'width':width,'height':height})
         devices(setup)
         setup.goto(url)
+        setup.click('#setup-gear')
+        switch=setup.get_by_role('switch',name='Dark mode')
+        assert switch.get_attribute('aria-checked')=='false'
+        switch.click()
+        assert setup.evaluate("getComputedStyle(document.documentElement).colorScheme==='dark'")
+        setup.reload()
+        assert setup.evaluate("getComputedStyle(document.documentElement).colorScheme==='dark'")
+        setup.click('#setup-gear')
+        assert switch.get_attribute('aria-checked')=='true'
+        switch.click()
+        setup.click('#setup-done')
         setup.evaluate("""()=>{
           const md=navigator.mediaDevices, capture=md.getUserMedia.bind(md);
           window.testTracks=[];

@@ -34,6 +34,11 @@ def switches(p,mobile):
         p.click('#flip')
         p.wait_for_function("()=>inputTrack('video').getSettings().deviceId==='video2'")
     p.click('#open-devices')
+    switch=p.get_by_role('switch',name='Dark mode')
+    switch.click()
+    expect(switch).to_have_attribute('aria-checked','true')
+    switch.click()
+    expect(switch).to_have_attribute('aria-checked','false')
     assert p.eval_on_selector('#devices','d=>d.scrollWidth<=d.clientWidth')
     if not mobile:
         p.select_option('#video-input','video2')
