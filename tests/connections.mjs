@@ -31,6 +31,8 @@ function play(mode,route){
 }
 const direct=play('p2p','direct');
 assert.equal(metrics.snapshot().p2p.direct,1);
+assert.equal(direct.live(5100).peers[0].tx,800);
+assert.equal(direct.live(21000).peers[0].state,'Stats delayed');
 direct.finish();
 direct.finish();
 const changed=play('p2p','direct');

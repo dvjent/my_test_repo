@@ -108,12 +108,19 @@ function lookup(ip){
   return {family,country:'',reason:'No country record'};
 }
 // Only Nginx on loopback or the configured Docker gateway may supply X-Real-IP.
-function resolve(req){
+function clientAddress(req){
   const remote=req.socket.remoteAddress;
-  if(!isIP(remote)) return lookup('');
+  if(!isIP(remote)) return {};
   const address=ipaddr.process(remote);
   const trusted=address.range()==='loopback' || address.toString()===(process.env.PROXY_GATEWAY || '172.17.0.1');
-  return {...lookup(trusted?req.headers['x-real-ip']:remote),source:trusted?'Trusted proxy · X-Real-IP':'Direct connection'};
+  const value=trusted?req.headers['x-real-ip']:remote;
+  const ip=typeof value==='string' && isIP(value) && !value.includes('%')?ipaddr.process(value).toString():null;
+  return {ip,source:trusted?'Trusted proxy · X-Real-IP':'Direct connection'};
+}
+export const peerAddress=req=>clientAddress(req).ip;
+function resolve(req){
+  const {ip,source}=clientAddress(req);
+  return {...lookup(ip),source};
 }
 export const detectCountry=req=>resolve(req).country;
 export function countryDiagnostics(req,test){

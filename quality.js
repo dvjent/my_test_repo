@@ -1,4 +1,4 @@
-// Measurements stay in the browser. Separate receive quality from send pressure:
+// Separate receive quality from send pressure:
 // packet loss on the incoming stream shouldn't throttle the local camera.
 function grade(loss,rtt,jitter){
   if(loss>=.1 || rtt>=.8 || jitter>=.1) return 1;
@@ -9,6 +9,7 @@ function grade(loss,rtt,jitter){
 
 export function measure(reports,previous){
   let level=4,send=4,measured=false;
+  let rxBytes=0,packets=0,drops=0,rtt=null;
   const counters=new Map();
   reports.forEach((stats,index)=>{
     const rows=[...stats.values()];
@@ -17,6 +18,7 @@ export function measure(reports,previous){
       if(r.type==='candidate-pair' && (selected.length?selected.includes(r.id):r.nominated && r.state==='succeeded')){
         if(Number.isFinite(r.currentRoundTripTime)){
           measured=true;
+          rtt=Math.max(rtt??0,Math.round(1000*r.currentRoundTripTime));
           const score=grade(0,r.currentRoundTripTime,0);
           level=Math.min(level,score);
           if(!index) send=Math.min(send,score);
@@ -29,11 +31,16 @@ export function measure(reports,previous){
           level=Math.min(level,score);
         }
       }else if(r.type==='inbound-rtp'){
+        rxBytes+=r.bytesReceived||0;
         const key=index+':'+r.id;
         counters.set(key,{received:r.packetsReceived,lost:r.packetsLost});
         const last=previous?.get(key);
         const received=r.packetsReceived-last?.received;
         const lost=Math.max(0,(r.packetsLost-last?.lost)||0);
+        if(received>=0 && Number.isFinite(r.packetsLost) && Number.isFinite(last?.lost)){
+          packets+=received+lost;
+          drops+=lost;
+        }
         if(received>=0 && received+lost>=10){
           measured=true;
           level=Math.min(level,grade(lost/(received+lost),0,r.jitter));
@@ -45,7 +52,7 @@ export function measure(reports,previous){
       }
     }
   });
-  return {level:measured?level:0,send:measured?send:0,counters};
+  return {rxBytes,rtt,loss:packets?Math.round(1000*drops/packets)/10:null,level:measured?level:0,send:measured?send:0,counters};
 }
 
 const limits=[0,180000,400000,800000,1500000];

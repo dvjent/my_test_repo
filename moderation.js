@@ -324,7 +324,7 @@ const list=db.prepare(`SELECT r.id,r.time,r.reason,r.blocked,r.reviewed,
   WHERE (?='all' OR (?='open' AND reviewed=0) OR (?='banned' AND b.subject IS NOT NULL))
   ORDER BY CASE WHEN ?='open' AND r.reason IN ('underage','harassment') THEN 0 ELSE 1 END,
     r.id DESC LIMIT 26 OFFSET ?`);
-export async function admin(req,res,path,disconnect,filtersChanged,translationChanged,offersChanged,trendOverview){
+export async function admin(req,res,path,disconnect,filtersChanged,translationChanged,offersChanged,trendOverview,pairedPeers){
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Content-Type','application/json');
   const reply=(code,data={})=>res.writeHead(code).end(JSON.stringify(data));
@@ -486,6 +486,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='country-check'){
     return reply(200,countryDiagnostics(req,typeof data.ip==='string'?data.ip.trim():''));
   }
+  if(path==='paired-peers') return reply(200,pairedPeers());
   if(path==='connections') return reply(200,connectionSummary());
   if(path==='translation-status') return reply(200,translationStatus());
   if(path==='translation-test'){

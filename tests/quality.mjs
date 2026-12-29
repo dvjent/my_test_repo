@@ -11,8 +11,11 @@ test('selected route, interval packet loss and send pressure are independent',()
   ]);
   const first=measure([stats]);
   assert.equal(first.level,4);
-  Object.assign(stats.get('video'),{packetsReceived:1080,packetsLost:120});
+  Object.assign(stats.get('video'),{bytesReceived:10000,packetsReceived:1080,packetsLost:120});
   const second=measure([stats],first.counters);
+  assert.equal(second.rtt,90);
+  assert.equal(second.loss,20);
+  assert.equal(second.rxBytes,10000);
   assert.equal(second.level,1);
   assert.equal(second.send,4);
   stats.get('pair').availableOutgoingBitrate=450000;

@@ -146,6 +146,23 @@ header{min-height:84px;height:auto;padding:12px 0}
   #engagement table{font-size:12px}
   #engagement :is(th,td){padding:7px 2px}
 }
+#paired-peers{margin:20px 0;border-block:1px solid #e6e4ef;padding:15px 0}
+#paired-peers small{color:#626077}
+#paired-peers #pair-stamp{color:#176544}
+#peer-list{max-height:480px;overflow:auto}
+#peer-list section{background:#242238;color:#efedf9;border-radius:12px;padding:12px 14px;margin-top:10px;font-size:13px}
+#peer-list header{min-height:0;padding-top:0;height:auto;border-color:#47435c;color:#d6d0f8;padding-bottom:8px}
+.peer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.peer-grid>div{padding:10px 12px 0 0;overflow-wrap:anywhere}
+.peer-grid>div+div{border-left:1px solid #47435c;padding-left:14px;padding-right:0}
+.peer-grid b{color:#c6f994}
+.peer-grid code{display:block;font:12px/1.7 ui-monospace,monospace}
+@media(max-width:720px){
+  .peer-grid{grid-template-columns:1fr}
+  .peer-grid>div{padding-right:0}
+  .peer-grid code:first-of-type{font-size:11px}
+  .peer-grid>div+div{border:0;border-top:1px solid #47435c;margin-top:10px;padding-left:0}
+}
 </style>
 <main>
 <header><b><span>Hello</span> / Moderation</b><div id="account" class="actions" hidden><button id="change">Change password</button><button id="logout">Sign out</button></div></header>
@@ -189,6 +206,11 @@ header{min-height:84px;height:auto;padding:12px 0}
 <section id="engagement" aria-labelledby="engagement-title">
   <nav><b id="engagement-title">Live engagement</b><small id="live-stamp"></small></nav>
   <div id="live-counts"></div>
+  <section id="paired-peers" aria-labelledby="pair-title">
+    <nav><b id="pair-title">Paired Peers</b><small id="pair-stamp"></small></nav>
+    <small>Updates every 5 seconds. IP is the address seen by the chat server. RX and TX show incoming and outgoing media.</small>
+    <div id="peer-list"></div>
+  </section>
   <nav><b>Daily activity</b><select id="activity-day" aria-label="Activity day in UTC"></select></nav>
   <div id="visitor-flow"></div>
   <div id="engagement-stats"></div>

@@ -55,6 +55,8 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.goto(url+'/admin')
         assert admin.evaluate("""async()=> (await fetch('/admin/api/ban',{method:'POST',
            headers:{'Content-Type':'application/json'},body:'{"id":1}'})).status""")==401
+        assert admin.evaluate("""async()=> (await fetch('/admin/api/paired-peers',{method:'POST',
+          headers:{'Content-Type':'application/json'},body:'{}'})).status""")==401
         admin.fill('#email','admin@omegle18.me')
         assert admin.evaluate("""async()=> (await fetch('/admin/api/country-check',{method:'POST',
            headers:{'Content-Type':'application/json'},body:'{}'})).status""")==401
@@ -270,6 +272,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.wait_for_selector('#empty')
         a.set_viewport_size({'width':320,'height':568})
         for page,gender in [(a,'Woman'),(b,'Man')]:
+            page.set_extra_http_headers({'X-Real-IP':'2001:db8::1' if page==a else '192.0.2.2'})
             enter_chat_site(page,url)
             page.click('#setup-gear')
             page.click('#setup-topics-tab')
@@ -306,6 +309,14 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(a.locator('#next')).to_be_enabled()
         expect(a.locator('#open-filters')).to_be_hidden()
         expect(a.locator('#offers')).to_be_hidden()
+        pairs=admin.locator('#peer-list')
+        expect(pairs).to_contain_text('2001:db8::1',timeout=12000)
+        expect(pairs).to_contain_text('192.0.2.2')
+        expect(pairs.locator('.peer-grid b')).to_have_count(2)
+        assert len({s.split('ID ')[1] for s in pairs.locator('.peer-grid b').all_text_contents()})==2
+        admin.wait_for_function('''()=>document.querySelectorAll('#peer-list .peer-grid>div').length===2 &&
+            [...document.querySelectorAll('#peer-list .peer-grid>div')].every(e=>/RX [0-9]+ kbps · TX [0-9]+ kbps/.test(e.textContent))''',timeout=20000)
+        assert admin.eval_on_selector('#engagement','e=>e.scrollWidth<=e.clientWidth')
         a.click('#safety')
         a.select_option('#reason','harassment')
         a.click('#submit-review')
@@ -313,6 +324,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.click('#refresh')
         admin.get_by_text('Harassment or threats',exact=True).wait_for()
         assert admin.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        expect(pairs).to_contain_text('No active pairs.',timeout=10000)
         admin.click('text=Ban browser')
         b.get_by_text('This browser has been banned from matching.').wait_for(timeout=15000)
         stop(proc)

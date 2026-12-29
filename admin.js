@@ -27,7 +27,9 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden && activityTimer) sendActivity();
 });
 function signedIn(ok){
+  const changed=authenticated!==ok;
   authenticated=ok;
+  if(changed) refreshPairs();
   if(!ok){
     clearTimeout(activityTimer);
     activityTimer=null;
@@ -629,6 +631,58 @@ function showActivityDay(){
   if(!row.chats) $('audience').replaceChildren(element('small','No completed chats for this day.'));
 }
 $('activity-day').onchange=showActivityDay;
+let pairRequest;
+function renderPairs(pairs){
+  $('pair-stamp').textContent='Updated '+new Date().toLocaleTimeString();
+  const unit=(n,suffix)=>n==null?'—':n+suffix;
+  const cards=pairs.map(pair=>{
+    const card=document.createElement('section');
+    const header=element('header','#'+pair.id+' · '+(pair.mode==='p2p'?'P2P':'mediasoup'));
+    header.append(element('span','Age '+pair.age+'s'));
+    const grid=document.createElement('div');
+    grid.className='peer-grid';
+    pair.peers.forEach((peer,i)=>{
+      const side=document.createElement('div');
+      const path=peer.route==='turn'?'TURN':peer.route==='direct'?(pair.mode==='p2p'?'Direct':'To server'):peer.state;
+      side.append(element('b',(i?'Peer B':'Peer A')+' · ID '+peer.id),
+        element('span',' · '+path),
+        element('code','IP '+(peer.ip||'Unavailable')),
+        element('code','RTT '+unit(peer.rtt,' ms')+' · Loss '+unit(peer.loss,'%')),
+        element('code','RX '+unit(peer.rx,' kbps')+' · TX '+unit(peer.tx,' kbps')));
+      grid.append(side);
+    });
+    card.append(header,grid);
+    return card;
+  });
+  $('peer-list').replaceChildren(...(cards.length?cards:[element('small','No active pairs.')]));
+}
+async function refreshPairs(){
+  pairRequest?.abort();
+  if(!authenticated || document.hidden){
+    $('peer-list').replaceChildren();
+    $('pair-stamp').textContent='';
+    return;
+  }
+  const controller=pairRequest=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),4500);
+  try{
+    const res=await fetch('/admin/api/paired-peers',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:'{}',signal:controller.signal});
+    if(controller.signal.aborted) return;
+    if(res.status===401) return signedIn(false);
+    if(!res.ok) throw Error();
+    const pairs=await res.json();
+    if(!controller.signal.aborted) renderPairs(pairs);
+  }catch{
+    if(controller===pairRequest && authenticated && !document.hidden){
+      $('peer-list').replaceChildren(element('small','Could not refresh pairs. Retrying…'));
+      $('pair-stamp').textContent='';
+    }
+  }finally{clearTimeout(timeout)}
+}
+document.addEventListener('visibilitychange',refreshPairs);
+setInterval(refreshPairs,5000);
+
 function displayConnections({since,active,p2p:p,mediasoup:s,engagement}){
   if(engagement) displayEngagement(engagement);
   const ratio=(a,b)=>b?(a*100/b).toFixed(1)+'%':'—';
