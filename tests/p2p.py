@@ -109,7 +109,8 @@ def mediasoup_call(firefox, relay, benchmark=False):
             enter_chat_site(p,url)
             p.click('#stop')
         for p in pages:
-            expect(p.locator('#route')).to_have_text('Via mediasoup',timeout=10000)
+            # Mediasoup uses separate send and receive transports.
+            expect(p.locator('#route')).to_have_count(0)
             expect(p.locator('#badge')).to_have_text('Connected',timeout=23000)
             p.wait_for_function("""()=>transports.length===2 &&
                 transports.every(pc=>pc.connectionState==='connected') &&

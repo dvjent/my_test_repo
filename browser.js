@@ -652,8 +652,6 @@ function syncTrends(){
     button.title=selected?'Already in your topics':'Add to your topics';
     button.disabled=!selected && full();
   }
-  $('trend-limit').hidden=!full();
-  $('trend-limit').textContent='Topic limit reached. Remove a topic before adding another.';
   if(searching) $('intro').textContent=[$('selected').textContent,topics.size?'Shared topics first.':''].filter(Boolean).join(' ');
 }
 function showTrends(items){
@@ -1077,7 +1075,6 @@ async function begin(){
     old?.stopSampling?.();
     clearTimeout(old?.timer);
     old?.pc?.close();
-    $('route').textContent='';
     old?.send?.close();
     old?.recv?.close();
     $('remote').srcObject=null;
@@ -1352,7 +1349,6 @@ async function begin(){
           ()=>{if(current===call) broken()});
         if(reading.value) rpc('reading',reading.value,call).catch(()=>{});
         call.timer=setTimeout(()=>{if(current===call) broken()},20000);
-        $('route').textContent=m.mode==='p2p'?'P2P with TURN fallback':'Via mediasoup';
         call.setup=m.mode==='p2p'?startPeer(call,m):setup(call);
         call.setup.catch(()=>{if(current===call) failed()});
       }else if(m.event==='restart'){

@@ -47,7 +47,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
               }
               return isColor('local',red) && isColor('remote',!red);
             }""",arg=red,timeout=10000)
-        print('Distinct local and partner frames verified',pages[0].inner_text('#route'))
+        print('Distinct local and partner frames verified')
         if not attempt:
             pages[0].click('#stop')
             expect(pages[1].locator('#search-label')).to_be_visible()
