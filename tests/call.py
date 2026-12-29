@@ -272,10 +272,21 @@ with sync_playwright() as pw:
         a.click('#cancel')
         assert 0<local['x']-stage['x']<=17
         assert 0<stage['y']+stage['height']-local['y']-local['height']<=17
-        assert mic['x']==stage['x']
-        assert abs(mic['y']+mic['height']/2-stop['y']-stop['height']/2)<1
         gear=a.locator('#open-devices').bounding_box()
-        assert gear['x']+gear['width']<stop['x']
+        if width>800:
+            assert 0<stage['x']+stage['width']-gear['x']-gear['width']<=20
+            assert 0<stage['y']+stage['height']-gear['y']-gear['height']<=20
+            a.mouse.move(0,0)
+            a.wait_for_function("()=>getComputedStyle(document.querySelector('#controls')).opacity==='0'")
+            a.hover('#stage')
+            a.wait_for_function("()=>getComputedStyle(document.querySelector('#controls')).opacity==='1'")
+            a.hover('#open-devices')
+            a.mouse.move(0,0)
+            a.wait_for_function("()=>getComputedStyle(document.querySelector('#controls')).opacity==='0'")
+        else:
+            assert mic['x']==stage['x']
+            assert abs(mic['y']+mic['height']/2-stop['y']-stop['height']/2)<1
+            assert gear['x']+gear['width']<stop['x']
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
     a.evaluate('window.streams=[document.querySelector("#remote").srcObject,document.querySelector("#local").srcObject]')
     assert a.locator('#layouts button').count()==3
@@ -345,6 +356,7 @@ with sync_playwright() as pw:
     expect_typing(a)
     expect_typing(b)
     a.evaluate('window.original=document.querySelector("#remote").srcObject')
+    a.hover('#stage')
     a.click('#mic')
     before=a.locator('#next').bounding_box()
     a.click('#next')
@@ -389,6 +401,7 @@ with sync_playwright() as pw:
     print('Typing, idle expiry, send and Next reset passed',flush=True)
     print('Two-way text, escaping, draft cleanup and immediate rematch isolation passed', flush=True)
     assert not a.eval_on_selector('#local','v=>v.srcObject.getAudioTracks()[0].enabled')
+    a.hover('#stage')
     a.click('#mic')
     a.click('#cam')
     assert not a.eval_on_selector('#local','v=>v.srcObject.getVideoTracks()[0].enabled')

@@ -368,7 +368,17 @@ body.in-call{--visible:100dvh}
 :is(#devices,#setup-dialog) small{display:block;margin-top:10px;line-height:1.4}
 :is(#devices-done,#setup-done){width:100%;background:#6448e9;margin-top:18px;height:44px}
 #device-status,#setup-status{color:#ad2441;font-size:14px;margin-top:10px}
-@media (min-width:801px) and (min-height:521px) and (pointer:fine) and (hover:hover){#actions #flip{display:none}}
+@media (min-width:801px) and (min-height:521px) and (pointer:fine) and (hover:hover){
+  #actions{position:relative}
+  #actions #flip{display:none}
+  /* Anchor above the action row, clearing its 14px gap and the video edge. */
+  #controls{position:absolute;right:16px;bottom:calc(100% + 30px);opacity:0;pointer-events:none}
+  #stage:hover + #actions #controls,#controls:hover,#controls:has(:focus-visible){
+    opacity:1;pointer-events:auto
+  }
+  #controls button{box-shadow:0 2px 10px #0004}
+  @media(prefers-reduced-motion:no-preference){#controls{transition:opacity .15s}}
+}
 @media(min-width:801px) and (min-height:521px) and (max-width:900px){
   #actions #controls:has(#flip:not([hidden])){gap:3px}
   #actions #controls:has(#flip:not([hidden])) button{width:38px;height:38px}

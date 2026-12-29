@@ -27,6 +27,7 @@ def devices(p):
 
 def switches(p,mobile):
     p.evaluate("window.before=['video','audio'].map(inputTrack)")
+    if not mobile: p.hover('#stage')
     p.click('#mic')
     p.click('#cam')
     if mobile:
@@ -52,6 +53,7 @@ def switches(p,mobile):
     expect(p.locator('#device-status')).to_contain_text('Could not switch')
     expect(p.locator('#audio-input')).to_have_value('audio2')
     p.click('#devices-done')
+    if not mobile: p.hover('#stage')
     p.click('#mic')
     p.click('#cam')
     assert p.evaluate("""before.every(t=>{

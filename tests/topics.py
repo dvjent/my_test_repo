@@ -49,6 +49,7 @@ with sync_playwright() as pw:
         visitor.click('#stop')
         expect(visitor.locator('#search-label')).to_be_visible()
         expect(visitor.locator('#badge')).to_be_hidden()
+        visitor.hover('#stage')
         visitor.click('#open-devices')
         visitor.click('#live-topics-tab')
         visitor.fill('#topic','weather')
