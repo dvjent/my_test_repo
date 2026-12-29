@@ -1066,7 +1066,12 @@ async function begin(){
   }
   reason.onchange=block.onchange=updateAction;
   $('cancel').onclick=()=>review.close();
-  $('safety').onclick=()=>{
+  const safety=$('safety');
+  function setReportAvailable(available){
+    safety.hidden=safety.disabled=!available;
+  }
+  safety.onclick=()=>{
+    if(safety.disabled || !current) return;
     // Freeze the IDs in the options. Never retarget a form while it is open.
     who.replaceChildren();
     if(current) who.add(new Option('Current partner',current.id));
@@ -1135,6 +1140,7 @@ async function begin(){
   }
   function clearMatch(){
     cancelEscape();
+    setReportAvailable(false);
     quickBlock.hidden=true;
     clearTimeout(current?.blurTimer);
     if(document.pictureInPictureElement===$('remote')) document.exitPictureInPicture().catch(()=>{});
@@ -1183,7 +1189,6 @@ async function begin(){
     review.close();
     clearTimeout(noticeTimer);
     $('notice').textContent='';
-    $('safety').hidden=true;
     syncTranslation=undefined;
     reactions.destroy();
     window.removeEventListener('pagehide',onHide);
@@ -1250,6 +1255,7 @@ async function begin(){
   function connectionBadge(call,reconnecting){
     if(current!==call) return;
     call.reconnecting=reconnecting;
+    setReportAvailable(!reconnecting && !!call.stopSampling);
     const badge=$('badge');
     badge.classList.toggle('recovering',reconnecting);
     if(reconnecting){
@@ -1411,7 +1417,7 @@ async function begin(){
         offersVisible(false);
         clearMatch();
         status('Connecting…','We found a partner. Setting up video…','Connecting…');
-        quickBlock.hidden=$('safety').hidden=false;
+        quickBlock.hidden=false;
         next.disabled=false;
         resetChat(true);
         reactions.configure(m.reactions);

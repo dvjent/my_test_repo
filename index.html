@@ -614,6 +614,7 @@ dialog #topics #topic-count{margin-right:auto}
 .dark #layouts button:not([aria-pressed=true]),.dark .settings-tabs button:not([aria-selected=true]){color:var(--text)}
 .dark #layouts button:not([aria-pressed=true]):hover{background:var(--line)}
 .dark :is(#controls > button:not(.off),#trend-list button,#topic-box,#partner-heading small,#country-search,#language-search),
+.dark dialog:is(#setup-dialog,#devices)[open]{border:1px solid white}
 .dark :is(#preferences,#devices,#setup-dialog,#review) select{color:var(--text);background:var(--raised);border-color:var(--line)}
 .dark :is(#topic,#message){color:var(--text);background:transparent}
 .dark input::placeholder{color:var(--muted)}
@@ -702,7 +703,7 @@ dialog #topics #topic-count{margin-right:auto}
 </div>
 <div id="badge" role="status">Camera off</div>
 <button id="block-skip" type="button" title="Block and skip" aria-label="Block and skip" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></button>
-<button id="safety" title="Report / Block" aria-label="Report / Block" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z M12 7v5m0 4v.1"/></svg></button>
+<button id="safety" disabled title="Report / Block" aria-label="Report / Block" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z M12 7v5m0 4v.1"/></svg></button>
 <div id="notice" role="status"></div>
 </div>
 <div class="row" id="actions" role="group" aria-label="Match controls">
