@@ -1,4 +1,5 @@
 """Simulate the trusted local proxy for two callers without sending real IPs."""
+from age import enter_chat_site
 from playwright.sync_api import sync_playwright,expect
 import os
 
@@ -8,7 +9,7 @@ with sync_playwright() as pw:
         args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
     def join(ip,width,height):
         page=browser.new_page(viewport={'width':width,'height':height},extra_http_headers={'X-Real-IP':ip})
-        page.goto(url)
+        enter_chat_site(page,url)
         page.click('#setup-gear')
         page.click('#setup-topics-tab')
         page.click('#open-filters')

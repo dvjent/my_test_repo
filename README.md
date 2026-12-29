@@ -57,6 +57,12 @@ On the existing Ubuntu server run `bash deploy/enable-demo` from this revision, 
 
 Use two unquoted lines, HELLO_SECRET and HELLO_SHA256, each followed by an equals sign and its value. The latter is the expected lowercase SHA-256 of the former without a trailing newline. A matching nonempty value at startup makes /secret-status return {"valid":true}. The page then shows “secret retrieved”. Recreate the container after changes. Docker administrators and the deployed image can access these variables. Use a dedicated test value. Keeping the digest beside the secret tests configuration consistency only and does not authenticate against an external service.
 
+## Age declaration and partner visibility
+
+The homepage waits for an 18+ declaration before loading the chat client, starting a preview or joining presence. A same-origin POST records the declaration in an HttpOnly session cookie bound to the existing browser cookie. The server checks it on the WebSocket handshake. A new browser session or server restart requires a fresh declaration. This is self-declaration only. It does not establish actual age or meet independent age verification requirements. No date of birth or identity document is collected.
+
+Each new match starts with incoming video blurred. Reveal video applies to that match on the viewer’s screen only. It does not stop media transmission, audio or the viewer’s outgoing camera. Block and skip applies the existing 24-hour block without filing a report. In Needs review, unreviewed suspected minor and harassment or threat reports are prioritized before other reports. All reports and Banned browsers remain chronological.
+
 ## Reports and blocks
 
 Use Report / Block during a match or after Next. The previous match stays available until another match ends or the socket closes. A report alone leaves the call running. Blocking the current partner requeues both users. The server validates match ownership and logs at most one report per side per match. There is no automated ban.
@@ -189,7 +195,7 @@ Choose **Group by → Country** or **Device type** to rank the selected buttons 
 
 ### Camera settings preview
 
-The lobby starts a local video-only preview when visible and permitted. The gear dialog shares that feed and mirror setting. Stop ends a chat without restarting the camera. Opening settings after a chat starts a temporary preview. Manually stopped previews stay off until restarted or the page reloads. Closing settings releases a preview started in the dialog and leaves an existing lobby preview running.
+After the age declaration, the lobby starts a local video-only preview when visible and permitted. The gear dialog shares that feed and mirror setting. Stop ends a chat without restarting the camera. Opening settings after a chat starts a temporary preview. Manually stopped previews stay off until restarted or the page reloads. Closing settings releases a preview started in the dialog and leaves an existing lobby preview running.
 
 ### Live engagement
 

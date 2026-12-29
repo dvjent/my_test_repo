@@ -1,4 +1,5 @@
 """End-to-end translation with a loopback-only LibreTranslate fixture."""
+from age import enter_chat_site
 import os, json, secrets, hashlib, subprocess, threading, tempfile, time, urllib.request
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from playwright.sync_api import sync_playwright,expect
@@ -68,7 +69,7 @@ with tempfile.TemporaryDirectory() as directory,ThreadingHTTPServer(('127.0.0.1'
         expect(admin.locator('#translation-enabled')).not_to_be_checked()
         expect(admin.locator('#translation-targets input:checked')).to_have_count(10)
         for p in [a,b]:
-            p.goto(url)
+            enter_chat_site(p,url)
             p.click('#stop')
         expect(a.locator('#next')).to_be_enabled(timeout=15000)
         expect(a.locator('#translation-bar')).to_be_hidden()

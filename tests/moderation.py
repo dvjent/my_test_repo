@@ -1,4 +1,5 @@
 """Exercise the admin UI and restart with the same SQLite database."""
+from age import enter_chat_site
 import hashlib, os, secrets, subprocess, tempfile, time, urllib.request, json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -36,10 +37,12 @@ def login():
     admin.click('#login button[type=submit]')
     admin.wait_for_selector('#dashboard')
 def chat(page):
-    page.goto(url)
+    enter_chat_site(page,url)
     page.click('#stop')
 with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
-    Path(directory,'legacy.jsonl').write_text(json.dumps(dict(event='partner-report',reporter='a'*64,
+    priority=dict(event='partner-report',reporter='c'*64,subject='d'*64,reason='underage',
+                  time='2023-12-31T12:00:00.000Z',blocked=False)
+    Path(directory,'legacy.jsonl').write_text(json.dumps(priority)+'\n'+json.dumps(dict(event='partner-report',reporter='a'*64,
         subject='b'*64,reason='spam',time='2024-01-01T00:00:00.000Z',blocked=True)))
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
         args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
@@ -66,7 +69,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert admin.evaluate("""async()=> (await fetch('/admin/api/affiliate',{method:'POST',
           headers:{'Content-Type':'application/json'},body:JSON.stringify({id:0,label:'No',url:'javascript:void(0)',enabled:true})})).status""")==422
         visitor=browser.new_page(viewport={'width':375,'height':740})
-        visitor.goto(url)
+        enter_chat_site(visitor,url)
         assert visitor.evaluate("""async()=> (await fetch('/admin/api/topics',{method:'POST',
           headers:{'Content-Type':'application/json'},body:'{}'})).status""")==401
         visitor.click('#setup-gear')
@@ -98,7 +101,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             keys=['outdoor adventure '+str(group*5+i) for i in range(5)]
             keys[0]='music'
             source.add_init_script("localStorage.setItem('hello.matchPreferences.v1',JSON.stringify({privateTopics:[],topics:"+json.dumps(keys)+"}))")
-            source.goto(url)
+            enter_chat_site(source,url)
             sources.append(source)
         buttons=visitor.locator('#trend-list button')
         expect(buttons).to_have_count(19)
@@ -176,7 +179,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(admin.locator('#offer-rows')).to_contain_text('Published')
         visitor=browser.new_page(viewport={'width':320,'height':568},reduced_motion='reduce')
         visitor.set_extra_http_headers({'X-Real-IP':'80.128.0.1'})
-        visitor.goto(url)
+        enter_chat_site(visitor,url)
         expect(visitor.locator('#offers')).to_be_hidden()
         expect(visitor.locator('#greeting')).to_have_attribute('title','Play greetings')
         def search_without_ads(count):
@@ -258,11 +261,16 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         admin.click('#geo-refresh')
         expect(admin.locator('#geo-current')).to_contain_text('Germany (DE)')
         admin.get_by_text('Spam or scam').wait_for()
+        first=admin.locator('#rows article').first
+        expect(first.locator('b')).to_have_text('Suspected minor')
+        expect(first.locator('em')).to_have_text('Priority')
+        first.get_by_text('Mark reviewed').click()
+        expect(first.locator('b')).to_have_text('Spam or scam')
         admin.click('text=Mark reviewed')
         admin.wait_for_selector('#empty')
         a.set_viewport_size({'width':320,'height':568})
         for page,gender in [(a,'Woman'),(b,'Man')]:
-            page.goto(url)
+            enter_chat_site(page,url)
             page.click('#setup-gear')
             page.click('#setup-topics-tab')
             page.click('#open-filters')
@@ -303,7 +311,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         a.click('#submit-review')
         a.get_by_text('Report sent · Partner blocked',exact=True).wait_for()
         admin.click('#refresh')
-        admin.get_by_text('Harassment or threats').wait_for()
+        admin.get_by_text('Harassment or threats',exact=True).wait_for()
         assert admin.evaluate('document.documentElement.scrollWidth<=innerWidth')
         admin.click('text=Ban browser')
         b.get_by_text('This browser has been banned from matching.').wait_for(timeout=15000)
@@ -333,7 +341,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         expect(admin.locator('#allow-language')).not_to_be_checked()
         expect(admin.locator('#allow-topics')).to_be_checked()
         admin.select_option('#filter','banned')
-        admin.get_by_text('Harassment or threats').wait_for()
+        admin.get_by_text('Harassment or threats',exact=True).wait_for()
         chat(b)
         b.get_by_text('This browser has been banned from matching.').wait_for(timeout=15000)
         admin.click('text=Lift ban')

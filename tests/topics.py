@@ -1,4 +1,5 @@
 """Check topic editing, preference, fallback and privacy with three browsers."""
+from age import enter_chat_site
 import os
 from playwright.sync_api import sync_playwright,expect
 
@@ -7,7 +8,7 @@ with sync_playwright() as pw:
         args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
     def page(width,topics):
         p=browser.new_context(viewport={'width':width,'height':780}).new_page()
-        p.goto(os.getenv('APP_URL','http://localhost:3300'))
+        enter_chat_site(p,os.getenv('APP_URL','http://localhost:3300'))
         if topics:
             p.click('#setup-gear')
             p.click('#setup-topics-tab')
@@ -33,7 +34,7 @@ with sync_playwright() as pw:
         assert '🔥' in music.evaluate("el=>getComputedStyle(el,'::before').content")
         expect(host.locator('#trend-list button',has_text='Music')).to_have_text('Music(2)')
         tab=visitor.context.new_page()
-        tab.goto(visitor.url)
+        enter_chat_site(tab,visitor.url)
         expect(tab.locator('#trend-list button',has_text='Music')).to_have_text('Music(2)')
         visitor.click('#setup-gear')
         visitor.click('#setup-topics-tab')

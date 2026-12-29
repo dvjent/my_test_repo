@@ -37,7 +37,7 @@ function updateBackdrop(){
     const w=backdrop.width/(mode==='split'?2:1);
     const h=backdrop.height/(mode==='stacked'?2:1);
     ctx.clearRect(0,0,backdrop.width,backdrop.height);
-    if($('remote').readyState>=2) ctx.drawImage($('remote'),0,0,w,h);
+    if(!$('stage').classList.contains('shielded') && $('remote').readyState>=2) ctx.drawImage($('remote'),0,0,w,h);
     if(mode!=='pip' && $('local').readyState>=2){
       ctx.save();
       const mirror=!$('local').classList.contains('unmirrored');
@@ -770,6 +770,24 @@ async function begin(){
     updateAction();
     review.showModal();
   };
+  const quickBlock=$('block-skip');
+  quickBlock.onclick=async()=>{
+    const call=current;
+    if(!call || quickBlock.disabled) return;
+    quickBlock.disabled=true;
+    shield(true);
+    clearTimeout(noticeTimer);
+    try{
+      const result=await rpc('safety',{reason:null,block:true},null,call.id);
+      if(!result?.ok) throw Error();
+      if(!ended) $('notice').textContent='Partner blocked';
+    }catch{
+      if(!ended) $('notice').textContent='Block failed. Try Report / Block.';
+    }finally{
+      quickBlock.disabled=false;
+      if(!ended) noticeTimer=setTimeout(()=>$('notice').textContent='',3500);
+    }
+  };
   submit.onclick=async()=>{
     const id=Number(who.value);
     const data={reason:reason.value || null,block:block.checked};
@@ -789,7 +807,15 @@ async function begin(){
       updateAction();
     }
   };
+  function shield(value){
+    $('stage').classList.toggle('shielded',value);
+    $('remote').disablePictureInPicture=value;
+    $('remote').disableRemotePlayback=value;
+  }
   function clearMatch(){
+    quickBlock.hidden=true;
+    $('reveal').onclick=null;
+    if(document.pictureInPictureElement===$('remote')) document.exitPictureInPicture().catch(()=>{});
     $('panel').classList.remove('searching');
     $('search-label').hidden=$('trending').hidden=true;
     $('shared').textContent='';
@@ -816,6 +842,7 @@ async function begin(){
     $('remote').srcObject=null;
     $('remote').controls=false;
     $('remote').hidden=next.disabled=true;
+    shield(false);
     $('stage').classList.remove('paired');
   }
   function search(){
@@ -1050,7 +1077,7 @@ async function begin(){
         offersVisible(false);
         clearMatch();
         status('Connecting…','We found a partner. Setting up video…','Connecting…');
-        $('safety').hidden=false;
+        quickBlock.hidden=$('safety').hidden=false;
         next.disabled=false;
         resetChat(true);
         const common=languages.includes(m.language)?[languageName(m.language)]:[];
@@ -1067,6 +1094,12 @@ async function begin(){
         }
         const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream(),
           offerer:m.offerer,lastOffer:-Infinity,bars:document.createElement('span')};
+        shield(true);
+        $('reveal').onclick=()=>{
+          if(current!==call) return;
+          shield(false);
+          if($('remote').paused) $('remote').play().catch(()=>{});
+        };
         call.bars.className='quality';
         call.bars.setAttribute('role','img');
         for(let i=0;i<4;i++) call.bars.append(document.createElement('i'));

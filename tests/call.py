@@ -1,4 +1,5 @@
 """Run against a local server with Playwright and Chromium installed."""
+from age import enter_chat_site
 from playwright.sync_api import sync_playwright
 import os
 from inputs import devices
@@ -13,7 +14,7 @@ with sync_playwright() as pw:
           window.RTCPeerConnection=class extends RTCPeerConnection {
             constructor(...args){super(...args);window.pcs.push(this)}
           }""")
-        page.goto(url)
+        enter_chat_site(page,url)
         page.set_default_timeout(14000)
         assert page.is_disabled('#next')
         page.get_by_role('button',name='Start video chat',exact=True).click()
@@ -64,7 +65,7 @@ with sync_playwright() as pw:
         args=['--use-fake-device-for-media-stream=device-count=3'])
     for width in [1100,375]:
         page=sources.new_page(viewport={'width':width,'height':740},permissions=['camera','microphone'])
-        page.goto(url)
+        enter_chat_site(page,url)
         page.wait_for_selector('#setup-video option:nth-child(4)',state='attached')
         ids=page.locator('#setup-video option').evaluate_all('options=>options.map(o=>o.value)')
         page.wait_for_function("()=>document.querySelector('#preview-feed').readyState>=2")
@@ -89,7 +90,7 @@ with sync_playwright() as pw:
     for width,height in [(320,568),(1100,730)]:
         setup=browser.new_page(viewport={'width':width,'height':height})
         devices(setup)
-        setup.goto(url)
+        enter_chat_site(setup,url)
         setup.click('#setup-gear')
         switch=setup.get_by_role('switch',name='Dark mode')
         assert switch.get_attribute('aria-checked')=='false'
@@ -190,7 +191,7 @@ with sync_playwright() as pw:
         setup.close()
     print('Mic levels, source switching, cancellation, local preview, joining and Stop passed')
     lobby=browser.new_page()
-    lobby.goto(url)
+    enter_chat_site(lobby,url)
     counts(lobby,0,0)
     assert lobby.is_hidden('#title')
     for width,height in [(412,720),(360,630),(320,568),(375,380)]:

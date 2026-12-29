@@ -1,4 +1,5 @@
 """Inject transport state changes, then verify real ICE renegotiation and playback."""
+from age import enter_chat_site
 import os,sqlite3,subprocess,tempfile,urllib.request,time
 from playwright.sync_api import sync_playwright,expect
 
@@ -34,7 +35,7 @@ def run(browser,mode,directory):
               window.fragment=pc=>pc.remoteDescription.sdp.match(/a=ice-ufrag:([^\\s]+)/)[1];
             """)
             pages.append(p)
-            p.goto(url)
+            enter_chat_site(p,url)
             p.click('#stop')
         for p in pages:
             p.wait_for_selector('#stage.paired')

@@ -322,7 +322,8 @@ const list=db.prepare(`SELECT r.id,r.time,r.reason,r.blocked,r.reviewed,
   b.created banned,(SELECT count(DISTINCT reporter) FROM reports WHERE subject=r.subject) reporters
   FROM reports r LEFT JOIN bans b ON r.subject=b.subject
   WHERE (?='all' OR (?='open' AND reviewed=0) OR (?='banned' AND b.subject IS NOT NULL))
-  ORDER BY r.id DESC LIMIT 26 OFFSET ?`);
+  ORDER BY CASE WHEN ?='open' AND r.reason IN ('underage','harassment') THEN 0 ELSE 1 END,
+    r.id DESC LIMIT 26 OFFSET ?`);
 export async function admin(req,res,path,disconnect,filtersChanged,translationChanged,offersChanged,trendOverview){
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Content-Type','application/json');
@@ -513,7 +514,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);

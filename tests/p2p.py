@@ -1,4 +1,5 @@
 """Exercise both ICE routes with disposable local browsers and a loopback-only relay."""
+from age import enter_chat_site
 import os, subprocess, tempfile, secrets, hashlib, time, urllib.request
 from pathlib import Path
 from inputs import devices, switches, restart
@@ -58,7 +59,7 @@ def chat(relay):
           constructor(config){super({...config,%s});window.pc=this}
         }"""%("iceTransportPolicy:'relay'" if relay else "iceServers:[]"))
         devices(p)
-        p.goto(url)
+        enter_chat_site(p,url)
         p.click('#stop')
     for p in pages:
         expect(p.locator('#badge')).to_have_text('Connected',timeout=18000)
@@ -105,7 +106,7 @@ def mediasoup_call(firefox, relay, benchmark=False):
                 }
               }""".replace('NO_RELAY',str(benchmark).lower()).replace('FORCE_RELAY','true' if relay else 'false'))
             devices(p)
-            p.goto(url)
+            enter_chat_site(p,url)
             p.click('#stop')
         for p in pages:
             expect(p.locator('#route')).to_have_text('Via mediasoup',timeout=10000)

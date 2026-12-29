@@ -8,7 +8,7 @@ import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} fr
 import {activity,deviceType,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
-import {createHash, randomInt, randomUUID} from 'node:crypto';
+import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {createWorker} from 'mediasoup';
 
@@ -34,6 +34,7 @@ const files = new Map([
   ['/admin',['text/html',readFileSync('admin.html')]],
   ['/admin/',['text/html',readFileSync('admin.html')]],
   ['/topic-import.bundle.js',['text/javascript',readFileSync('topic-import.bundle.js')]],
+  ['/age.js',['text/javascript',readFileSync('age.js')]],
   ['/theme.js',['text/javascript',readFileSync('theme.js')]],
   ['/admin.js',['text/javascript',readFileSync('admin.js')]],
   ['/', ['text/html',readFileSync('index.html')]],
@@ -62,7 +63,27 @@ setInterval(()=>broadcast(': keepalive\n\n'),20000).unref();
 function browserId(req){
   return req.headers.cookie?.match(/(?:^|; *)chat_id=([a-f0-9-]{36})(?:;|$)/)?.[1];
 }
+// Session-only self-declaration. No birth date or identity documents.
+const ageKey=randomUUID();
+const declaration=id=>createHmac('sha256',ageKey).update(id).digest('hex');
+function declared(req){
+  const id=browserId(req);
+  return !!id && req.headers.cookie.split(/; */).includes('adult_session='+declaration(id));
+}
 const server = createServer((req,res) => {
+  if(req.url==='/age'){
+    res.setHeader('Cache-Control','no-store');
+    if(req.method==='GET'){
+      res.setHeader('Content-Type','application/json');
+      return res.end(JSON.stringify({confirmed:declared(req)}));
+    }
+    const secure=!!env.ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https';
+    const id=browserId(req);
+    if(req.method!=='POST' || !id || req.headers['x-age-declaration']!=='18+' ||
+       req.headers.origin!==(secure?'https://':'http://')+req.headers.host) return res.writeHead(403).end();
+    res.setHeader('Set-Cookie','adult_session='+declaration(id)+'; Path=/; HttpOnly; SameSite=Strict'+(secure?'; Secure':''));
+    return res.writeHead(204).end();
+  }
   if(req.method==='GET' && req.url==='/turn-health'){
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
     return res.end(JSON.stringify(turnHealth()));
@@ -271,7 +292,7 @@ function separate(peer, skip, next=false) {
 }
 
 const sockets = new WebSocketServer({server,path:'/random',maxPayload:1048576,verifyClient:({origin,req})=>
-  origin==='https://'+req.headers.host || origin==='http://'+req.headers.host});
+  declared(req) && (origin==='https://'+req.headers.host || origin==='http://'+req.headers.host)});
 function requireState(ok){ if(!ok) throw Error('Invalid call state'); }
 sockets.on('connection', (ws,req) => {
   const user=createHash('sha256').update(browserId(req) || randomUUID()).digest('hex');

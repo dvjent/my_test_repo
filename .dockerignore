@@ -4,6 +4,7 @@
 !package-lock.json
 !browser.js
 !theme.js
+!age.js
 !server.js
 !moderation.js
 !admin.html

@@ -88,6 +88,11 @@ function card(row){
   const item=document.createElement('article'), info=document.createElement('div'), actions=document.createElement('div');
   actions.className='actions';
   info.append(element('b',reasons[row.reason]||'Other violation'));
+  if(!row.reviewed && ['underage','harassment'].includes(row.reason)){
+    const priority=element('em','Priority');
+    priority.className='danger';
+    info.append(priority);
+  }
   if(row.banned || row.reviewed) info.append(element('em',row.banned?'Banned':'Reviewed'));
   info.append(element('small','#'+row.id+' · '+new Date(row.time).toLocaleString()+(row.blocked?' · Blocked by reporter':'')),
     element('small','Reported browser '+row.subject+' · '+row.reporters+' unique reporter'+(row.reporters===1?'':'s')),
