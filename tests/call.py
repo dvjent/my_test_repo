@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
         args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
     def visit(url):
-        page=browser.new_page(viewport={'width':1100,'height':730})
+        page=browser.new_context(viewport={'width':1100,'height':730}).new_page()
         page.on('pageerror', lambda e:print(e,flush=True))
         page.on('console', lambda m:print(m.text[:140],flush=True) if m.type=='error' else None)
         page.add_init_script("""window.pcs=[];
@@ -213,6 +213,17 @@ with sync_playwright() as pw:
         initial[width]=[lobby.locator(sel).bounding_box() for sel in ['#stop','#next']]
     a=visit(url)
     waiting(a)
+    # A second tab shares the same anonymous identity. Independent browser
+    # contexts below must still be able to match from the same loopback IP.
+    duplicate=a.context.new_page()
+    duplicate.set_viewport_size({'width':375,'height':800})
+    enter_chat_site(duplicate,url)
+    duplicate.click('#stop')
+    counts(a,2,2)
+    waiting(a)
+    waiting(duplicate)
+    duplicate.close()
+    counts(a,1,1)
     for width in [320,375,615,1100]:
         a.set_viewport_size({'width':width,'height':740})
         for layout in ['stacked','split','pip']:

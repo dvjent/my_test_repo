@@ -226,7 +226,8 @@ function tryMatch(peer){
   const choices=[];
   peer.country=peer.flag=peer.lookupCountry();
   for(const p of waiting){
-    if(p===peer) continue;
+    // Tabs and overlapping reconnects share a browser ID even with distinct sockets.
+    if(p.id===peer.id || p.user===peer.user) continue;
     p.country=p.flag=p.lookupCountry();
     if(p.ws.readyState!==1 || p.last===peer.id || peer.last===p.id ||
         !accepts(peer,p) || !accepts(p,peer) || blocked(peer.user,p.user)) continue;
