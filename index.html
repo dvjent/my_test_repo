@@ -198,6 +198,8 @@ header{margin-bottom:0}
 body.in-call{--visible:100dvh}
 .in-call #stage{width:100%;min-height:0;max-height:calc(var(--visible) - 250px)}
 #chat h2,#backdrop{display:none}
+#chat #badge{position:static;align-self:flex-start;flex:none;background:#242338;color:white;margin:6px 10px 0;padding:5px 10px}
+.dark #chat #badge{background:#111119}
 /* The desktop viewport sizes both columns. Only the feeds change layout. */
 @media(min-width:801px) and (min-height:521px){
   body{--gutter:clamp(14px,1.5vw,32px);height:100dvh;padding:0 var(--gutter)}
@@ -227,7 +229,8 @@ body.in-call{--visible:100dvh}
   #actions #next{width:120px}
   #panel:not(.chatting){overflow:auto;padding:20px;background:white;border:1px solid #dedde6;border-radius:20px}
   #title{font-size:34px}
-  #chat h2{display:block;margin:0;padding:20px;font-size:19px;letter-spacing:-.5px;border-bottom:1px solid #ecebf0}
+  #chat #badge{margin:16px 20px 0;padding:9px 14px}
+  #chat h2{display:block;margin:0;padding:12px 20px 16px;font-size:19px;letter-spacing:-.5px;border-bottom:1px solid #ecebf0}
   #messages{padding:20px;align-content:safe end}
   .bubble.mine{background:#ede8ff;color:#38227b}
   #compose{padding:14px}
@@ -252,7 +255,7 @@ body.in-call{--visible:100dvh}
   .in-call #compose{padding:6px}
   @container (max-width:800px){
     .in-call main{display:flex;flex-direction:column;align-items:stretch}
-    .in-call #video-panel{order:-1;flex:0 1 auto;max-height:calc(100% - 176px)}
+    .in-call #video-panel{order:-1;flex:0 1 auto;max-height:calc(100% - 208px)}
     .in-call #stage[data-layout=split]{flex-basis:min(36vw + 120px,405px)}
     .in-call #panel.chatting{flex:1;width:100%;margin:0 auto}
   }
@@ -261,7 +264,7 @@ body.in-call{--visible:100dvh}
     .in-call main{padding:6px 0;gap:6px}
     .in-call #layouts{margin-bottom:4px}
     .in-call #actions{margin-top:4px}
-    .in-call #video-panel{max-height:calc(100% - 144px)}
+    .in-call #video-panel{max-height:calc(100% - 176px)}
     .in-call #shared{display:none}
   }
   @container (min-width:600px) and (max-height:520px){

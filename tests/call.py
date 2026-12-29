@@ -263,7 +263,9 @@ with sync_playwright() as pw:
         assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
         assert a.is_enabled('#next')
         badge=a.locator('#badge').bounding_box()
-        assert badge['x']+badge['width']<a.locator('#safety').bounding_box()['x']
+        assert a.is_visible('#chat > #badge .quality')
+        below=a.locator('#chat h2' if width>800 else '#messages').bounding_box()
+        assert badge['y']+badge['height']<=below['y']
         a.click('#safety')
         assert a.eval_on_selector('#review','d=>d.scrollWidth<=d.clientWidth')
         assert a.inner_text('#who')=='Current partner'

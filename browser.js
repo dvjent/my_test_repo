@@ -669,6 +669,8 @@ async function begin(){
     showTyping(false);
     $('panel').classList.toggle('chatting',visible);
     document.body.classList.toggle('in-call',visible);
+    if(visible) $('chat').prepend($('badge'));
+    else $('block-skip').before($('badge'));
     if(visible) fitChat();
     $('chat').hidden=input.disabled=!visible;
     log.replaceChildren();
