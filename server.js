@@ -298,6 +298,7 @@ function tryMatch(peer){
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
   const p2p=mediaMode()==='p2p' && turnConfigured();
   const match = {controller:new AbortController(),sequence:0,id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
+  match.sameCountry=Boolean(peer.country && peer.country===other.country);
   match.metrics=connections.start(match.mode);
   activity.pair(match);
   for (const member of match.peers) {
@@ -305,7 +306,7 @@ function tryMatch(peer){
     const partner=match.peers.find(p=>p!==member);
     member.target = {id:match.id,user:partner.user};
     member.signals=0;
-    member.send({event:'matched',match:match.id,reactions,flag:partner.flag,shared,language,mode:match.mode,
+    member.send({event:'matched',match:match.id,reactions,sameCountry:match.sameCountry,flag:partner.flag,shared,language,mode:match.mode,
       ...(p2p?{offerer:member===peer,iceServers:iceServers()}:{})});
   }
   return true;
@@ -478,7 +479,7 @@ sockets.on('connection', (ws,req) => {
         if(++chatCount>10) return {limited:true};
         requireState(partner.ws.readyState===1);
         const message={event:'chat',match:id,sequence:++match.sequence,text:d.trim()};
-        const target=partner.reading;
+        const target=match.sameCountry?'':partner.reading;
         partner.send({...message,target});
         send({...message,mine:true});
         // Never block chat, signaling or Next on a translation request.

@@ -21,6 +21,7 @@ function settingsTabs(prefix,onTopics){
   });
   return ()=>{
     $(prefix+'-topics').append($('topics'));
+    tabs[0].closest('dialog').querySelector('.theme-switch').before($('translation-settings'));
     select(0);
   };
 }

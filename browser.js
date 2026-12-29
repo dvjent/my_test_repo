@@ -365,7 +365,7 @@ $('destination').onchange=()=>{
 };
 function choices(){
   return {...Object.fromEntries(fields.map(id=>[id,$(id).value])),worldwide:$('worldwide').checked,
-    destinations:[...destinations],country:$('hide-country').checked?'':'auto',languages:[...picked],anyLanguage:$('any-language').checked};
+    destinations:[...destinations],country:'auto',languages:[...picked],anyLanguage:$('any-language').checked};
 }
 function summarize(){
   const {worldwide,seeking} = choices();
@@ -376,7 +376,7 @@ function summarize(){
   if(picked.size) selected.push((picked.size>5?picked.size+' languages':[...picked].map(languageName).join(', '))+($('any-language').checked?' → Any language':' only'));
   if(destinations.size) selected.push((destinations.size>5?destinations.size+' countries':[...destinations].map(code=>names.of(code)).join(', '))+(worldwide?' → Worldwide':' only'));
   if(seeking) selected.push(seeking);
-  if(!selected.length && ($('gender').value || (enabled.country && $('hide-country').checked))) selected.push('Preferences set');
+  if(!selected.length && $('gender').value) selected.push('Preferences set');
   $('selected').textContent=selected.join(' · ');
 }
 let lookupNumber=0;
@@ -424,7 +424,6 @@ function restorePreferences(){
         if(key) topics.add(key);
       }
     }
-    $('hide-country').checked=saved.hideCountry===true;
     $('worldwide').checked=saved.worldwide!==false;
     $('any-language').checked=saved.anyLanguage!==false;
     showCountries();
@@ -440,14 +439,13 @@ function savePreferences(){
   try{
     localStorage.setItem(preferenceKey,JSON.stringify({
       gender,seeking,topics:[...topics],privateTopics:[...topics].filter(key=>legacyPrivate.has(key)),
-      destinations,languages,worldwide,anyLanguage,hideCountry:$('hide-country').checked
+      destinations,languages,worldwide,anyLanguage
     }));
   }catch{}
 }
 $('preferences').onchange=preferencesChanged;
 $('reset-filters').onclick=()=>{
-  reading.value=writing.value='';
-  try{localStorage.removeItem(preferenceKey);localStorage.removeItem('hello.reading')}catch{}
+  try{localStorage.removeItem(preferenceKey)}catch{}
   $('preferences').querySelector('form').reset();
   topics.clear();
   topicInput.value=$('topic-error').textContent='';
@@ -478,7 +476,6 @@ function applyFilters(filters){
     $('any-language').checked=true;
     showLanguages();
   }
-  $('flag-hint').hidden=!filters.country;
   if(!filters.country){
     $('country-picker').close();
     destinations.clear();
@@ -501,22 +498,47 @@ function applyFilters(filters){
     drawTopics();
   }
 }
-const reading=$('reading'),writing=$('writing');
-let readingOptions='';
+const reading=$('reading'),translateButton=$('auto-translate');
+let readingOptions='',preferred='',autoTranslate=false,sameCountry=false;
+try{
+  const saved=localStorage.getItem('hello.reading');
+  preferred=localStorage.getItem('hello.translationLanguage') || saved || '';
+  autoTranslate=Boolean(saved);
+}catch{}
+function translationTarget(){
+  return autoTranslate && !sameCountry ? reading.value : '';
+}
+function renderTranslation(){
+  $('translation-settings').hidden=!reading.value;
+  $('translation-bar').hidden=!reading.value || sameCountry;
+  translateButton.setAttribute('aria-pressed',String(Boolean(translationTarget())));
+  translateButton.title=reading.value?'Translate incoming messages to '+languageName(reading.value):'';
+}
+function saveTranslationChoice(){
+  preferred=reading.value;
+  try{
+    localStorage.setItem('hello.translationLanguage',preferred);
+    localStorage.setItem('hello.reading',autoTranslate?preferred:'');
+  }catch{}
+  renderTranslation();
+  syncTranslation?.();
+}
+let syncTranslation;
+reading.onchange=saveTranslationChoice;
+translateButton.onclick=()=>{
+  autoTranslate=!autoTranslate;
+  saveTranslationChoice();
+};
 function updateLanguages(codes=[]){
   const key=codes.join(',');
   if(key===readingOptions) return;
   readingOptions=key;
-  const previous=reading.value;
-  reading.replaceChildren(new Option('Off',''),...codes.map(c=>new Option(languageName(c),c)));
-  const previousWriting=writing.value;
-  writing.replaceChildren(new Option('Auto',''),...codes.map(c=>new Option(languageName(c),c)));
-  if(codes.includes(previousWriting)) writing.value=previousWriting;
-  $('translation-bar').hidden=!codes.length;
-  let saved='';
-  try{saved=localStorage.getItem('hello.reading')||''}catch{}
-  reading.value=codes.includes(saved)?saved:'';
-  if(previous!==reading.value) reading.onchange?.();
+  const previous=translationTarget();
+  reading.replaceChildren(...codes.map(c=>new Option(languageName(c),c)));
+  const candidates=[preferred,...navigator.languages.map(tag=>tag.split('-')[0]),'en'];
+  reading.value=candidates.find(c=>codes.includes(c)) || codes[0] || '';
+  renderTranslation();
+  if(previous!==translationTarget()) syncTranslation?.();
 }
 function animateGreeting(){
   const words=[
@@ -583,7 +605,7 @@ function trackButton(link,clicked=false){
   }
   const action=clicked?(previous?'click':'first-click'):'view';
   fetch('/affiliate-event',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({id:Number(id),revision,display,action,showCountry:!$('hide-country').checked}),keepalive:true}).catch(()=>{});
+    body:JSON.stringify({id:Number(id),revision,display,action,showCountry:true}),keepalive:true}).catch(()=>{});
 }
 const offerObserver=new IntersectionObserver(entries=>{
   for(const entry of entries) if(entry.intersectionRatio>=.5) trackButton(entry.target);
@@ -901,14 +923,13 @@ async function begin(){
     $('send').disabled=true;
     $('alert').textContent='';
   }
-  reading.onchange=()=>{
-    try{localStorage.setItem('hello.reading',reading.value)}catch{}
+  syncTranslation=()=>{
     for(const pending of log.querySelectorAll('[data-translating]')) pending.remove();
-    if(current) rpc('reading',reading.value,current).catch(()=>{});
+    if(current) rpc('reading',translationTarget(),current).catch(()=>{});
   };
   function showTranslation(m){
     const line=log.querySelector('[data-translating="'+m.sequence+'"]');
-    if(!line || m.target!==reading.value) return;
+    if(!line || m.target!==translationTarget()) return;
     delete line.dataset.translating;
     if(m.skip) return line.remove();
     line.replaceChildren();
@@ -932,7 +953,7 @@ async function begin(){
     bubble.setAttribute('aria-keyshortcuts','Enter Space');
     bubble.dir='auto';
     appendChatText(bubble,text);
-    if(!mine && target && target===reading.value){
+    if(!mine && target && target===translationTarget()){
       const line=document.createElement('div');
       line.className='translated';
       line.dir='ltr';
@@ -964,7 +985,7 @@ async function begin(){
     $('send').disabled=true;
     $('alert').textContent='';
     try{
-      const reply=await rpc('chat',writing.value?{text,writing:writing.value}:text,call);
+      const reply=await rpc('chat',text,call);
       if(call===current && reply?.limited){
         if(!input.value) input.value=text;
         $('alert').textContent='Slow down a little. Try sending again in a few seconds.';
@@ -1070,6 +1091,7 @@ async function begin(){
     }
     $('badge').querySelector('img')?.remove();
     current=null;
+    sameCountry=false;
     old?.recovery.close();
     $('badge').classList.remove('recovering');
     old?.stopSampling?.();
@@ -1100,6 +1122,7 @@ async function begin(){
     clearTimeout(noticeTimer);
     $('notice').textContent='';
     $('safety').hidden=true;
+    syncTranslation=undefined;
     reactions.destroy();
     window.removeEventListener('pagehide',onHide);
     clearMatch();
@@ -1347,7 +1370,9 @@ async function begin(){
         for(let i=0;i<4;i++) call.bars.append(document.createElement('i'));
         call.recovery=recovery(link=>restartLink(call,link),value=>connectionBadge(call,value),
           ()=>{if(current===call) broken()});
-        if(reading.value) rpc('reading',reading.value,call).catch(()=>{});
+        sameCountry=m.sameCountry;
+        renderTranslation();
+        syncTranslation();
         call.timer=setTimeout(()=>{if(current===call) broken()},20000);
         call.setup=m.mode==='p2p'?startPeer(call,m):setup(call);
         call.setup.catch(()=>{if(current===call) failed()});
@@ -1377,7 +1402,7 @@ async function begin(){
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
     updateSearchTopics=()=>rpc('topics',activeTopics()).catch(()=>{});
-    capabilities=rpc('join',{topics:activeTopics(),reading:reading.value,...choices()});
+    capabilities=rpc('join',{topics:activeTopics(),reading:translationTarget(),...choices()});
     await capabilities;
   }catch(error){
     if(!local){

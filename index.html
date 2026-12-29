@@ -295,7 +295,6 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
   @media(max-width:370px){.in-call header strong.row{font-size:19px;gap:3px}}
   #actions{--video-gap:5px}
   .in-call #translation-bar{padding:3px 8px}
-  .in-call #translation-bar label{gap:1px}
   .in-call #messages{padding:6px 8px}
   .in-call #compose{padding:4px}
   .in-call main{padding:2px 0 4px;gap:5px}
@@ -395,8 +394,8 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
 #preferences small{line-height:1.45;display:block}
 #preferences label{display:block;font-size:14px;font-weight:bold;margin-top:16px}
 #preferences select{display:block;width:100%;margin-top:6px;padding:10px;background:white;border:1px solid #cbc9dc;border-radius:12px;font:400 16px Arial;color:inherit}
-#preferences #privacy,#preferences #fallback,#preferences #language-fallback{font-weight:400;line-height:1.5;margin-top:10px}
-#hide-country,#any-language,#worldwide{accent-color:#6448e9;vertical-align:middle;width:17px;height:17px;margin:0 6px 0 0}
+#preferences #fallback,#preferences #language-fallback{font-weight:400;line-height:1.5;margin-top:10px}
+#any-language,#worldwide{accent-color:#6448e9;vertical-align:middle;width:17px;height:17px;margin:0 6px 0 0}
 #preferences .row{margin-top:20px}
 #preferences button{height:44px;background:#6448e9;flex:1}
 #preferences #reset-filters{color:#5036bb;background:#eeeaff}
@@ -542,8 +541,16 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
   body:not(.in-call) footer{padding:3px 0}
 }
 #translation-bar{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid #ecebf0;font-size:13px;flex:none}
-#translation-bar label{min-width:0;flex:1;display:grid;gap:2px;font-size:12px}
-#reading,#writing{min-width:0;width:100%;font:16px Arial;border:none;border-radius:9px;color:#5036bb;background:#eeeaff;padding:6px}
+#auto-translate{font-size:13px;height:32px;border-radius:10px;padding:0 12px;gap:8px;background:#eeeaff;color:#5036bb}
+#auto-translate:before{content:"";width:26px;height:16px;border-radius:10px;background:radial-gradient(circle at 8px 50%,white 5px,transparent 6px),#827e96}
+#auto-translate[aria-pressed=true]{background:#6448e9;color:white}
+#auto-translate[aria-pressed=true]:before{background:radial-gradient(circle at 18px 50%,white 5px,transparent 6px),#393077}
+#translation-settings{margin-top:16px;border-top:1px solid var(--line,#dedde6);padding-top:14px}
+#translation-settings div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#translation-settings strong{font-size:16px;letter-spacing:normal}
+#translation-settings span{font-size:13px;color:var(--muted,#626078);border-left:1px solid var(--line,#dedde6);padding-left:10px}
+#translation-settings label{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-weight:400}
+#translation-settings #reading{width:62%;height:38px;margin:0;padding:0 10px}
 .bubble .translated{border-top:1px solid #d6d4e2;margin-top:6px;padding-top:6px;color:#5036bb}
 .translated small{display:block;font-size:12px;color:#625a76}
 @media(max-width:370px){#translation-bar{padding:4px 6px;font-size:12px}}
@@ -603,7 +610,7 @@ dialog #topics #topic-count{margin-right:auto}
 .dark :is(#preferences,#devices,#setup-dialog,#review) select{color:var(--text);background:var(--raised);border-color:var(--line)}
 .dark :is(#topic,#message){color:var(--text);background:transparent}
 .dark input::placeholder{color:var(--muted)}
-.dark :is(#topic-box #chips button,#open-filters,#shared,#reading,#writing,#preferences #reset-filters,#preferences .preference-chips button,#preferences #browse-countries,#preferences #browse-languages,#test-mic:not([aria-pressed=true]),#cancel,#compose button:disabled,#next:disabled){background:var(--tint);color:var(--accent)}
+.dark :is(#topic-box #chips button,#open-filters,#shared,#auto-translate[aria-pressed=false],#preferences #reset-filters,#preferences .preference-chips button,#preferences #browse-countries,#preferences #browse-languages,#test-mic:not([aria-pressed=true]),#cancel,#compose button:disabled,#next:disabled){background:var(--tint);color:var(--accent)}
 .dark :is(#typing,#selected,footer a,#offer-list a:hover,#offer-list a:focus-visible){color:var(--accent)}
 .dark #sources svg{stroke:var(--accent)}
 .dark :is(#topic-error,#alert,#device-status,#setup-status,#review-error){color:#ff9fab}
@@ -643,11 +650,9 @@ dialog #topics #topic-count{margin-right:auto}
 </section>
 <div id="chat" hidden>
   <h2>Messages</h2>
-  <div id="translation-bar" hidden><label>Read in
-    <select id="reading" aria-label="Translate incoming messages to"><option value="">Off</option></select>
-    </label><label title="Your partner can translate your messages too.">Writing in
-    <select id="writing" aria-label="Language of my outgoing messages"><option value="">Auto</option></select>
-    </label></div>
+  <div id="translation-bar" hidden>
+    <button type="button" id="auto-translate" aria-pressed="false">Auto-translate</button>
+  </div>
   <div id="shared" role="status"></div>
   <div id="messages" role="log" aria-label="Messages" aria-live="polite" tabindex="0"></div>
   <div id="reactions" role="group" aria-label="React to message" hidden></div>
@@ -750,8 +755,12 @@ dialog #topics #topic-count{margin-right:auto}
   <small id="topic-overflow" hidden></small>
   <div id="topic-error" role="alert"></div>
   <small id="topic-help">Topics are saved on this device. New topics may appear publicly in trends. Avoid personal details.</small>
-<small class="hint"><span id="flag-hint">Hide your country flag in Filters. </span>Stop turns off your camera and mic.</small>
+<small class="hint">Stop turns off your camera and mic.</small>
 </form></div>
+  <section id="translation-settings" hidden>
+    <div><strong>Translation</strong><span>Translate messages to</span></div>
+    <label for="reading">Language<select id="reading"></select></label>
+  </section>
   <button type="button" role="switch" aria-checked="false" class="theme-switch"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M21 13A9 9 0 0 1 11 3 9 9 0 1 0 21 13Z"/></svg>Dark mode</button>
   <button id="setup-done">Done</button>
 </dialog>
@@ -798,8 +807,7 @@ dialog #topics #topic-count{margin-right:auto}
     <small>This browser remembers your filters and topics. Reset clears both.</small>
     <div id="country-fields">
       <div class="home-country">My country <span id="country">Automatic (IP)</span></div>
-      <label id="privacy"><input id="hide-country" type="checkbox">Hide my country and flag</label>
-      <small>Detected by IP. A VPN can change the result.</small>
+      <small>Your partner sees your approximate country flag. A VPN can change the country detected by IP.</small>
       <label>Partner countries<select id="destination"><option value="">Worldwide</option></select></label>
       <button type="button" id="browse-countries" aria-haspopup="dialog">Browse by region</button>
       <div class="preference-chips" id="country-chips" aria-live="polite"></div>
