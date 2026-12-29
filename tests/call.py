@@ -230,6 +230,8 @@ with sync_playwright() as pw:
     duplicate=a.context.new_page()
     duplicate.set_viewport_size({'width':375,'height':800})
     enter_chat_site(duplicate,url)
+    duplicate.keyboard.press('Escape')
+    assert duplicate.is_visible('#setup-gear')
     duplicate.click('#stop')
     counts(a,2,2)
     waiting(a)
@@ -422,7 +424,8 @@ with sync_playwright() as pw:
     a.hover('#stage')
     a.click('#mic')
     before=a.locator('#next').bounding_box()
-    a.click('#next')
+    a.keyboard.press('Escape')
+    a.keyboard.press('Escape')
     waiting(a)
     waiting(b)
     assert before==a.locator('#next').bounding_box()
@@ -482,7 +485,7 @@ with sync_playwright() as pw:
     c.click('#stop')
     waiting(other)
     counts(lobby,1,1)
-    other.click('#stop')
+    other.keyboard.press('Escape')
     counts(lobby,0,0)
     print('Live counts and lower-left self-view passed',flush=True)
     for page in [a,b,c]:
@@ -498,7 +501,8 @@ with sync_playwright() as pw:
             assert abs(nxt['x']+nxt['width']-sum(original[p][1][k] for k in ('x','width')))<1
         else:
             assert positions(p)==original[p], (positions(p),original[p])
-        p.get_by_role('button',name='Start',exact=True).click()
+        if p==c: p.get_by_role('button',name='Start',exact=True).click()
+        else: p.keyboard.press('Escape')
     for p in original:
         connected(p)
         assert p.evaluate('window.sameDocument')
@@ -507,9 +511,9 @@ with sync_playwright() as pw:
         empty_chat(p)
     counts(lobby,2,0)
     assert not c.eval_on_selector('#local','v=>v.srcObject.getAudioTracks()[0].enabled')
+    other.keyboard.press('Escape')
+    waiting(c)
     c.click('#stop')
-    waiting(other)
-    other.click('#stop')
     counts(lobby,0,0)
     print('In-place desktop and mobile restarts passed')
     for p in [c,other]:

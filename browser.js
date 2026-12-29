@@ -279,6 +279,7 @@ function messageReactions(log,send){
   });
   listen(document,'keydown',e=>{
     if(active && e.key==='Escape'){
+      e.preventDefault();
       const bubble=active;
       if(menu.contains(document.activeElement)) bubble.focus({preventScroll:true});
       close();
@@ -853,6 +854,32 @@ window.addEventListener('storage',e=>{
   }catch{}
 });
 const toggle=$('stop');
+let escapeTimer;
+function cancelEscape(){
+  clearTimeout(escapeTimer);
+  escapeTimer=undefined;
+}
+desktop.addEventListener('change',cancelEscape);
+mouseHover.addEventListener('change',cancelEscape);
+window.addEventListener('keydown',event=>{
+  if(event.key!=='Escape' || event.repeat || event.isComposing || event.defaultPrevented ||
+     event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+     !desktop.matches || !mouseHover.matches || toggle.disabled ||
+     document.fullscreenElement || document.querySelector('dialog[open],main[inert]')) return;
+  event.preventDefault();
+  if(!$('emoji-picker').hidden) return closeEmojis();
+  if(toggle.classList.contains('restart') || next.disabled) return toggle.click();
+  if(escapeTimer!==undefined){
+    cancelEscape();
+    next.click();
+    return;
+  }
+  // Keep the current stream alive long enough to distinguish Next from Stop.
+  escapeTimer=setTimeout(()=>{
+    cancelEscape();
+    toggle.click();
+  },300);
+});
 function setStopped(stopped){
   toggle.classList.toggle('restart',stopped);
   toggle.querySelector('span').textContent=stopped?'Start':'Stop';
@@ -1073,6 +1100,7 @@ async function begin(){
     },3000);
   }
   function clearMatch(){
+    cancelEscape();
     quickBlock.hidden=true;
     clearTimeout(current?.blurTimer);
     if(document.pictureInPictureElement===$('remote')) document.exitPictureInPicture().catch(()=>{});
