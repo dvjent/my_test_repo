@@ -1,3 +1,4 @@
+import emojiRegex from 'emoji-regex';
 import {recovery} from './quality.js';
 import {sampleCall} from './sampling.js';
 import {multiPicker} from './country-picker.js';
@@ -162,6 +163,21 @@ historyBox.addEventListener('scroll',()=>{
 new ResizeObserver(()=>{
   if(followLatest) historyBox.scrollTop=historyBox.scrollHeight;
 }).observe(historyBox);
+
+function appendChatText(container,text){
+  let cursor=0;
+  for(const {0:emoji,index} of text.matchAll(emojiRegex())){
+    // Leave text-style symbols such as © alone unless presented as emoji.
+    if(!/[\p{Emoji_Presentation}\uFE0F\u20E3]/u.test(emoji)) continue;
+    if(index>cursor) container.append(text.slice(cursor,index));
+    const span=document.createElement('span');
+    span.className='message-emoji';
+    span.textContent=emoji;
+    container.append(span);
+    cursor=index+emoji.length;
+  }
+  if(cursor<text.length) container.append(text.slice(cursor));
+}
 
 function messageReactions(log,send){
   const menu=$('reactions'),chat=$('chat');
@@ -905,7 +921,7 @@ async function begin(){
       const text=document.createElement('div');
       text.dir='auto';
       text.lang=m.target;
-      text.textContent=m.text;
+      appendChatText(text,m.text);
       line.append(text);
     }
     if(followLatest) log.scrollTop=log.scrollHeight;
@@ -917,7 +933,7 @@ async function begin(){
     bubble.tabIndex=0;
     bubble.setAttribute('aria-keyshortcuts','Enter Space');
     bubble.dir='auto';
-    bubble.textContent=text;
+    appendChatText(bubble,text);
     if(!mine && target && target===reading.value){
       const line=document.createElement('div');
       line.className='translated';

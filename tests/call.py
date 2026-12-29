@@ -392,7 +392,10 @@ with sync_playwright() as pw:
     for page in [a,b]:
         assert page.eval_on_selector('#messages',"""log=>{
             const last=log.lastElementChild;
-            return last.textContent==='🥳🥲🫣😶‍🌫️' && last.getBoundingClientRect().top>=
+            const emojis=last.querySelectorAll('.message-emoji');
+            return emojis.length===4 && [...emojis].every(e=>getComputedStyle(e).fontSize==='26px') &&
+                getComputedStyle(last).fontSize==='16px' &&
+                last.textContent==='🥳🥲🫣😶‍🌫️' && last.getBoundingClientRect().top>=
                 last.previousElementSibling.getBoundingClientRect().bottom;
         }""")
     target=a.locator('#messages .bubble').last
