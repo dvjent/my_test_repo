@@ -180,3 +180,11 @@ Choose **Group by → Country** or **Device type** to rank the selected buttons 
 ### Camera settings preview
 
 The lobby starts a local video-only preview when visible and permitted. The gear dialog shares that feed and mirror setting. Stop ends a chat without restarting the camera. Opening settings after a chat starts a temporary preview. Manually stopped previews stay off until restarted or the page reloads. Closing settings releases a preview started in the dialog and leaves an existing lobby preview running.
+
+### Live engagement
+
+The authenticated admin dashboard refreshes every 15 seconds using the existing connection summary. Online includes browsers with a lobby presence stream or a joined chat socket. Tabs with the same cookie count once. Searching counts individual queue entries, including automatic requeues. Connecting and live counts are pairs. Both participants must report playback before a chat is live.
+
+The daily funnel counts distinct browsers by highest stage reached during each UTC day. Ongoing visits, searches and chats carry into the next day. Next-day return divides returning browsers by the preceding day's visitors. Cookie changes, blocked cookies and open background tabs affect these estimates. Peak online is recorded by UTC hour. Wait time ends at pairing. Abandonment is the share of resolved queue entries that left before pairing. Ended pairs include those skipped during setup. Quick skips count Next within 10 seconds of two-way playback. Automated retries following failure and safety blocks do not count as skips. Chat time is attributed to the end day. Country and device breakdowns count each participant separately.
+
+Daily visit tags and stage numbers are kept for today and yesterday. Aggregate days are retained for 30 days. The server batches writes every five seconds and flushes on dashboard reads. An abrupt restart can lose the last batch and unfinished searches or chats. Only the current deployment and later activity are measured.

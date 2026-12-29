@@ -5,7 +5,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {activity,deviceType,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, randomInt, randomUUID} from 'node:crypto';
@@ -137,9 +137,11 @@ const server = createServer((req,res) => {
     subscribers.add(res);
     const id=browserId(req);
     const disconnect=id && trends.connect(id);
+    const leave=activity.enter(createHash('sha256').update(id||randomUUID()).digest('hex'));
     res.once('close',()=>{
       subscribers.delete(res);
       disconnect?.();
+      leave();
     });
     return;
   }
@@ -172,6 +174,7 @@ function refreshFilters(){
 }
 function enqueue(peer) {
   if (peer.ws.readyState !== 1) return;
+  activity.search(peer);
   waiting.add(peer);
   peer.flexible=false;
   if(tryMatch(peer)) return;
@@ -231,6 +234,7 @@ function tryMatch(peer){
   const p2p=mediaMode()==='p2p' && turnConfigured();
   const match = {controller:new AbortController(),sequence:0,id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
   match.metrics=connections.start(match.mode);
+  activity.pair(match);
   for (const member of match.peers) {
     member.match = match;
     const partner=match.peers.find(p=>p!==member);
@@ -242,10 +246,12 @@ function tryMatch(peer){
   return true;
 }
 
-function separate(peer, skip) {
+function separate(peer, skip, next=false) {
+  if(waiting.has(peer)) activity.abandon(peer);
   dequeue(peer);
   const match = peer.match;
   if (!match) return;
+  activity.finish(match,next);
   match.metrics.finish();
   match.controller.abort();
   const other = match.peers.find(p=>p!==peer);
@@ -276,7 +282,7 @@ sockets.on('connection', (ws,req) => {
   let joined=false, alive=true, busy=false;
   const transports=new Map(), producers=new Map(), consumers=new Map();
   const send = msg => {if(ws.readyState===1) ws.send(JSON.stringify(msg))};
-  const peer={user,id:++serial,lastTyping:0,ws,send,transports,producers,consumers};
+  const peer={user,device:deviceType(req.headers),id:++serial,lastTyping:0,ws,send,transports,producers,consumers};
   const timeout=setTimeout(()=>ws.terminate(),30000);
   ws.on('error',()=>ws.terminate());
   ws.on('pong',()=>alive=true);
@@ -289,6 +295,7 @@ sockets.on('connection', (ws,req) => {
     clearTimeout(timeout);
     clearInterval(heartbeat);
     separate(peer,false);
+    peer.leave?.();
     if(online.delete(peer)) broadcast();
   });
   async function handle({op,data:d,match:id}){
@@ -305,6 +312,7 @@ sockets.on('connection', (ws,req) => {
       peer.reading=readingLanguages().includes(data.reading)?data.reading:'';
       joined=true;
       clearTimeout(timeout);
+      peer.leave=activity.enter(user);
       online.add(peer);
       enqueue(peer);
       broadcast();
@@ -390,7 +398,7 @@ sockets.on('connection', (ws,req) => {
         return {sent:true};
       }
       case 'next':
-        separate(peer,true);
+        separate(peer,true,true);
         broadcast();
         return;
       case 'transport': {
@@ -432,8 +440,10 @@ sockets.on('connection', (ws,req) => {
     // One-way telemetry has no RPC reply and can arrive during negotiation.
     if(message?.op==='metrics'){
       const match=peer.match;
-      if(match && message.match===match.id && raw.length<=256)
+      if(match && message.match===match.id && raw.length<=256){
         match.metrics.report(match.peers.indexOf(peer),message.data);
+        activity.report(match,peer,message.data);
+      }
       return;
     }
     if(busy) return ws.close(1008);

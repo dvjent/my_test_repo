@@ -526,7 +526,106 @@ setInterval(async()=>{
   }
 },15000);
 
-function displayConnections({since,active,p2p:p,mediasoup:s}){
+let engagementDays=[],engagementTime;
+function displayEngagement({at,online,waiting,active,connecting,days}){
+  const live=$('live-stamp');
+  live.classList.remove('stale');
+  live.textContent='Updated '+new Date(at).toLocaleTimeString()+' · Every 15s';
+  tiles('live-counts',[['Online',online],['Searching',waiting],['Connecting',connecting],['Live chats',active]]);
+  const picker=$('activity-day'),selected=picker.value;
+  engagementDays=days;
+  engagementTime=at;
+  const newest=days.at(-1).day;
+  const format=day=>new Date(day*86400000).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
+  if(picker.dataset.latest!==String(newest)){
+    picker.dataset.latest=String(newest);
+    picker.replaceChildren(...days.slice().reverse().map(row=>
+      new Option(row.day===newest?'Today · UTC':format(row.day)+' · UTC',row.day===newest?'today':String(row.day))));
+    if(days.some(row=>String(row.day)===selected)) picker.value=selected;
+  }
+  const max=Math.max(...days.map(row=>row.visitors),1);
+  const history=activityTable(['Day','Visitors','Started','Connected'],days.slice().reverse().map(row=>
+    [format(row.day),row.visitors,row.started,row.connected]));
+  for(const row of history.tBodies[0].rows) row.cells[1].style.setProperty('--share',Number(row.cells[1].textContent)*100/max+'%');
+  $('engagement-history').replaceChildren(history);
+  showActivityDay();
+}
+function tiles(id,items){
+  $(id).replaceChildren(...items.map(([label,value,note])=>{
+    const tile=element('div',label);
+    tile.append(element('strong',value.toLocaleString()));
+    if(note) tile.append(element('small',note));
+    return tile;
+  }));
+}
+function activityTable(labels,rows){
+  const table=document.createElement('table');
+  const head=table.createTHead().insertRow();
+  for(const label of labels) head.append(element('th',label));
+  const body=table.createTBody();
+  for(const values of rows){
+    const tr=body.insertRow();
+    for(const value of values) tr.insertCell().textContent=value;
+  }
+  return table;
+}
+function showActivityDay(){
+  const row=engagementDays.find(d=>String(d.day)===$('activity-day').value) || engagementDays.at(-1);
+  if(!row) return;
+  const previous=engagementDays.find(d=>d.day===row.day-1);
+  const count=(n,label)=>n+' '+label+(n===1?'':'s');
+  const percent=(n,total)=>total?(100*n/total).toFixed(1)+'%':'—';
+  function average(ms,n){
+    if(!n) return '—';
+    const seconds=ms/n/1000;
+    if(seconds<60) return seconds.toFixed(1)+'s';
+    const rounded=Math.round(seconds);
+    return Math.floor(rounded/60)+'m '+rounded%60+'s';
+  }
+  tiles('visitor-flow',[
+    ['Visitors',row.visitors,'Distinct browsers'],
+    ['Started searching',row.started,percent(row.started,row.visitors)+' of visitors'],
+    ['Connected',row.connected,percent(row.connected,row.started)+' of starters']
+  ]);
+  tiles('engagement-stats',[
+    ['Peak online',row.peak,'Browsers'],
+    ['Next-day return',percent(row.returned,previous?.visitors),previous?row.returned+' of '+count(previous.visitors,'prior visitor'):'No prior day'],
+    ['Avg. wait',average(row.waitMs,row.matched),row.matched+(row.matched===1?' matched search':' matched searches')],
+    ['Abandoned',percent(row.abandoned,row.matched+row.abandoned),row.abandoned+' of '+(row.matched+row.abandoned)+' searches'],
+    ['Avg. chat',average(row.chatMs,row.chats),count(row.chats,'completed chat')],
+    ['Skip rate',percent(row.skips,row.finished),row.skips+' of '+count(row.finished,'ended pair')],
+    ['Quick skips',row.quick,'Under 10 seconds'],
+    ['Total chat time',row.chatMs<60000?Math.round(row.chatMs/1000)+'s':Math.round(row.chatMs/60000).toLocaleString()+' min','Completed chats']
+  ]);
+  const peak=$('peak-info');
+  const label='Peak browsers online by hour · UTC';
+  peak.textContent=label;
+  const chart=$('hourly-peak');
+  const hours=row.day===engagementDays.at(-1).day?new Date(engagementTime).getUTCHours()+1:24;
+  row.hourly.forEach((n,hour)=>{
+    const bar=chart.children[hour]||element('span','');
+    const title=String(hour).padStart(2,'0')+':00 UTC · '+n+' online at peak';
+    bar.setAttribute('role','img');
+    bar.setAttribute('aria-label',title);
+    bar.tabIndex=hour<hours?0:-1;
+    bar.style.height=n?100*n/row.peak+'%':'2px';
+    bar.style.backgroundColor=n?'':'#ddd9ed';
+    bar.style.visibility=hour<hours?'visible':'hidden';
+    bar.onpointerenter=bar.onfocus=()=>peak.textContent=title;
+    bar.onpointerleave=bar.onblur=()=>peak.textContent=label;
+    if(!bar.parentNode) chart.append(bar);
+  });
+  $('audience').replaceChildren(...['country','device'].map(key=>{
+    const rows=Object.entries(row[key]).sort((a,b)=>b[1].ms-a[1].ms).map(([label,item])=>[
+      key==='country' && /^[A-Z]{2}$/.test(label)?regions.of(label):label,
+      item.chats,average(item.ms,item.chats),item.ms>0 && item.ms<3000?'<0.1':(item.ms/60000).toFixed(1)]);
+    return activityTable([key==='country'?'Country':'Device','Entries','Avg.','Min.'],rows);
+  }));
+  if(!row.chats) $('audience').replaceChildren(element('small','No completed chats for this day.'));
+}
+$('activity-day').onchange=showActivityDay;
+function displayConnections({since,active,p2p:p,mediasoup:s,engagement}){
+  if(engagement) displayEngagement(engagement);
   const ratio=(a,b)=>b?(a*100/b).toFixed(1)+'%':'—';
   const rate=(bytes,ms)=>ms?Math.round(bytes*8/ms).toLocaleString()+' kbps':'—';
   const volume=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(2)+' MB':Math.round(n/1000)+' kB';
@@ -559,6 +658,8 @@ setInterval(async()=>{
     const data=await res.json();
     if(!$('dashboard').hidden) displayConnections(data);
   }catch{
+    $('live-stamp').classList.add('stale');
+    $('live-stamp').textContent='Refresh failed · Showing last update';
     $('connection-time').textContent='Refresh failed. Retrying in 15 seconds.';
   }
 },15000);

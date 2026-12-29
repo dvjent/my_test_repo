@@ -201,6 +201,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             return admin.evaluate("async()=>await request('connections')")
         chat(False)
         assert connections()['p2p']['direct']==1,connections()
+        assert sum(d['chats'] for d in connections()['engagement']['days'])>=1
         chat(True)
         assert connections()['p2p']['turn']==1,connections()
         mediasoup_call(browser,False,benchmark=True)

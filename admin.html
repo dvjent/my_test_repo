@@ -112,6 +112,40 @@ header{min-height:84px;height:auto;padding:12px 0}
 #rule-files input{max-width:100%;font-size:14px;padding:8px}
 #rule-files nav{margin-top:10px}
 #rule-preview{white-space:pre-wrap;max-height:180px;overflow:auto;overflow-wrap:anywhere;font:14px/1.5 system-ui}
+#engagement{margin:16px 0;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6;font-variant-numeric:tabular-nums}
+#live-counts,#visitor-flow,#engagement-stats,#audience{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));margin:14px 0}
+#engagement :is(#live-counts,#visitor-flow,#engagement-stats) div{padding:12px;background:#f6f5fa;border-radius:12px;font-size:13px;color:#57566b;overflow-wrap:anywhere}
+#engagement strong{display:block;color:#242338;font-size:21px;margin-top:3px}
+#engagement #live-counts div{background:#242238;color:#d7d4ef}
+#live-counts div strong{color:white;font-size:26px}
+#live-counts div:first-child strong{color:#bdf582}
+#hourly-peak{display:flex;gap:3px;height:70px;align-items:end;margin-top:12px}
+#hourly-peak span{flex:1;min-width:0;background:#7458de;border-radius:4px 4px 0 0}
+#hourly-peak span:focus{outline:2px solid #2d2552}
+#hourly-axis{display:flex;justify-content:space-between;font-size:11px;color:#616074;margin:4px 0 12px}
+#live-stamp{color:#176544}
+#live-stamp.stale{color:#a5233b}
+#engagement #visitor-flow div{background:#f0edff}
+#visitor-flow strong{color:#5236be}
+#engagement small{font-size:12px;margin:3px 0}
+#engagement summary{cursor:pointer;color:#5236be;font-weight:600;font-size:14px;padding:8px 0}
+#engagement details{border-top:1px solid #e6e4ef}
+#engagement table{border-collapse:collapse;width:100%;font-size:13px}
+#engagement :is(th,td){padding:8px 4px;border-bottom:1px solid #eceaf3;text-align:right;overflow-wrap:anywhere}
+#engagement tr>:first-child{text-align:left}
+#engagement-history{max-height:260px;overflow:auto}
+#engagement th{position:sticky;top:0;background:white}
+#engagement-history td:nth-child(2){background:linear-gradient(to right,#eae5ff var(--share),transparent var(--share))}
+#engagement #audience{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:start;max-height:300px;overflow:auto}
+@media(max-width:540px){
+  #engagement{padding:12px}
+  #live-counts,#engagement-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #engagement #visitor-flow div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  #visitor-flow{grid-template-columns:1fr}
+  #visitor-flow strong{margin:0 0 0 auto}
+  #engagement table{font-size:12px}
+  #engagement :is(th,td){padding:7px 2px}
+}
 </style>
 <main>
 <header><b><span>Hello</span> / Moderation</b><div id="account" class="actions" hidden><button id="change">Change password</button><button id="logout">Sign out</button></div></header>
@@ -152,6 +186,27 @@ header{min-height:84px;height:auto;padding:12px 0}
   <small id="idle-help">Enter 1–1,440 minutes. The default is 120 minutes (2 hours). Activity resets the timer.</small>
   <small id="idle-result" role="status"></small>
 </form>
+<section id="engagement" aria-labelledby="engagement-title">
+  <nav><b id="engagement-title">Live engagement</b><small id="live-stamp"></small></nav>
+  <div id="live-counts"></div>
+  <nav><b>Daily activity</b><select id="activity-day" aria-label="Activity day in UTC"></select></nav>
+  <div id="visitor-flow"></div>
+  <div id="engagement-stats"></div>
+  <details><summary>Daily history and audience</summary>
+    <small id="peak-info"></small>
+    <div id="hourly-peak" role="group" aria-label="Peak browsers online by hour in UTC"></div>
+    <div id="hourly-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+    <small>Up to 30 days in UTC. Select a day above for its audience breakdown.</small>
+    <div id="engagement-history"></div>
+    <div id="audience"></div>
+    <small>Each completed chat counts twice, once per participant. Avg. shows average chat duration. Min. shows total participant minutes. Hidden or unavailable locations appear as Unknown.</small>
+  </details>
+  <details><summary>How these figures are counted</summary>
+    <small>Online counts browsers, including the lobby. Searching counts queued chat sessions. Connecting counts pairs awaiting playback. A live chat starts when both sides report playback.</small>
+    <small>Each browser counts once per day at each step, including ongoing activity at midnight. Returns measure how many of yesterday’s browsers came back the following day. Cookie changes can affect counts.</small>
+    <small>Wait times cover successful searches through pairing. Leaving the queue before pairing counts as abandonment, including after automatic requeues. Chat duration runs from two-way playback to the end of the chat. Skips count Next on ended pairs, excluding failed connections and blocks. Quick skips are within 10 seconds of two-way playback.</small>
+  </details>
+</section>
 <section id="routing">
   <nav><label for="mode"><b>Video connection</b></label>
     <select id="mode"><option value="mediasoup">Mediasoup</option><option value="p2p">P2P + TURN fallback</option></select>

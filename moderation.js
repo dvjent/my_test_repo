@@ -1,3 +1,4 @@
+import {engagement} from './engagement.js';
 import {defaultTopicLimit} from './topics.js';
 import {ruleKey} from './trends.js';
 import {analytics} from './analytics.js';
@@ -140,7 +141,7 @@ const countEvent=db.prepare(`UPDATE affiliates SET impressions=impressions+?,cli
 const countGroup=db.prepare(`INSERT INTO affiliate_groups VALUES(?,?,?,?,?,?)
   ON CONFLICT(button,minute,dimension,category) DO UPDATE SET
     impressions=impressions+excluded.impressions,clicks=clicks+excluded.clicks`);
-function deviceType(headers){
+export function deviceType(headers){
   const ua=headers['user-agent']||'';
   if(/iPad|Tablet|Kindle|Silk\/|PlayBook/i.test(ua)) return 'Tablet';
   if(/Mobile|iPhone|iPod|Windows Phone/i.test(ua) || headers['sec-ch-ua-mobile']==='?1') return 'Mobile';
@@ -217,6 +218,8 @@ function saveButton({id,label,url,image,enabled,remove}){
 }
 initTranslation(db);
 export const connections=analytics(db);
+export const activity=engagement(db);
+const connectionSummary=()=>({...connections.snapshot(),engagement:activity.snapshot()});
 export const applyTranslationRelease=()=>activateSix(db);
 const defaults={country:true,gender:true,language:true,topics:true};
 export let personalCap=Number(db.prepare("SELECT value FROM settings WHERE name='personalTopicCap'").get()?.value ?? defaultTopicLimit);
@@ -482,7 +485,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='country-check'){
     return reply(200,countryDiagnostics(req,typeof data.ip==='string'?data.ip.trim():''));
   }
-  if(path==='connections') return reply(200,connections.snapshot());
+  if(path==='connections') return reply(200,connectionSummary());
   if(path==='translation-status') return reply(200,translationStatus());
   if(path==='translation-test'){
     await testTranslation();
@@ -510,7 +513,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connections.snapshot(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
+    return reply(200,{idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);
