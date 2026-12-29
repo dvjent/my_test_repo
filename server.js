@@ -254,6 +254,7 @@ function dequeue(peer){
   waiting.delete(peer);
 }
 
+const reactions=['❤️','😂','👍','😮','😢','🔥'];
 function tryMatch(peer){
   if(peer.ws.readyState!==1) return false;
   let best=-1;
@@ -296,7 +297,7 @@ function tryMatch(peer){
     const partner=match.peers.find(p=>p!==member);
     member.target = {id:match.id,user:partner.user};
     member.signals=0;
-    member.send({event:'matched',match:match.id,flag:partner.flag,shared,language,mode:match.mode,
+    member.send({event:'matched',match:match.id,reactions,flag:partner.flag,shared,language,mode:match.mode,
       ...(p2p?{offerer:member===peer,iceServers:iceServers()}:{})});
   }
   return true;
@@ -334,7 +335,7 @@ sockets.on('connection', (ws,req) => {
   ws.user=user;
   if(banned(user)) return ws.close(4003,'Banned');
   if(sockets.clients.size>12) return ws.close(1013);
-  let chatWindow=0, chatCount=0;
+  let chatWindow=0, chatCount=0, reactionWindow=0, reactionCount=0;
   let joined=false, alive=true, busy=false;
   const transports=new Map(), producers=new Map(), consumers=new Map();
   const send = msg => {if(ws.readyState===1) ws.send(JSON.stringify(msg))};
@@ -405,7 +406,7 @@ sockets.on('connection', (ws,req) => {
     if(!match || id!==match.id) return;
     const partner=match.peers.find(p=>p!==peer);
     if(match.mode==='p2p'){
-      requireState(['signal','typing','chat','next','reading','restart'].includes(op));
+      requireState(['signal','typing','chat','reaction','next','reading','restart'].includes(op));
     }
     switch(op){
       case 'restart': {
@@ -447,6 +448,19 @@ sockets.on('connection', (ws,req) => {
       case 'reading':
         peer.reading=readingLanguages().includes(d)?d:'';
         return {reading:peer.reading};
+      case 'reaction': {
+        const {sequence,emoji}=d??{};
+        // Only the current pair can react to messages still in the 100-message history.
+        requireState(Number.isSafeInteger(sequence) && sequence>Math.max(0,match.sequence-100) &&
+          sequence<=match.sequence && (emoji==='' || reactions.includes(emoji)));
+        const now=Date.now();
+        if(now-reactionWindow>=5000){reactionWindow=now;reactionCount=0;}
+        if(++reactionCount>15) return {limited:true};
+        const update={event:'reaction',match:id,sequence,emoji};
+        partner.send(update);
+        send({...update,mine:true});
+        return {sent:true};
+      }
       case 'chat': {
         const writing=d?.writing;
         if(typeof d==='object') d=d?.text;

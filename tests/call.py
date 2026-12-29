@@ -377,6 +377,25 @@ with sync_playwright() as pw:
     expect_typing(b,False)
     message(a,b,'Hello 👋',True)
     message(b,a,'<img src=x onerror=alert(1)>')
+    message(a,b,'🥳',True)
+    for page in [a,b]:
+        assert page.eval_on_selector('#messages',"""log=>{
+            const last=log.lastElementChild;
+            return last.textContent==='🥳' && last.getBoundingClientRect().top>=
+                last.previousElementSibling.getBoundingClientRect().bottom;
+        }""")
+    target=a.locator('#messages .bubble').last
+    a.click('#emoji-toggle')
+    a.locator('#messages .bubble').first.dispatch_event('pointerover',{'pointerType':'mouse'})
+    assert a.is_visible('#emoji-picker') and a.is_hidden('#reactions')
+    a.click('#emoji-toggle')
+    a.hover('#stage')
+    target.hover()
+    a.locator('#reactions button').first.click()
+    b.locator('#messages .bubble').last.locator('.reaction-strip').filter(has_text='❤️').wait_for()
+    target.press('Enter')
+    a.locator('#reactions button').first.press('Enter')
+    b.locator('#messages .reaction-strip').wait_for(state='detached')
     for page in [a,b]:
         page.fill('#message','unsent draft')
     expect_typing(a)

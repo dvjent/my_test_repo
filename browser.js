@@ -164,6 +164,116 @@ new ResizeObserver(()=>{
   if(followLatest) historyBox.scrollTop=historyBox.scrollHeight;
 }).observe(historyBox);
 
+function messageReactions(log,send){
+  const menu=$('reactions'),chat=$('chat');
+  const lifecycle=new AbortController();
+  const listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:lifecycle.signal});
+  let active,hold,origin,leave;
+  function cancelHold(){
+    clearTimeout(hold);
+    origin=null;
+  }
+  function close(){
+    cancelHold();
+    clearTimeout(leave);
+    menu.hidden=true;
+    active=null;
+  }
+  function configure(emojis=[]){
+    menu.replaceChildren();
+    for(const emoji of emojis){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=emoji;
+      button.onclick=()=>{
+        if(!active) return;
+        const bubble=active;
+        send(Number(bubble.dataset.sequence),bubble.dataset.own===emoji?'':emoji);
+        const keyboard=menu.contains(document.activeElement) && button.matches(':focus-visible');
+        close();
+        if(keyboard) bubble.focus({preventScroll:true});
+      };
+      menu.append(button);
+    }
+  }
+  function open(bubble,keyboard=false){
+    if(!bubble.isConnected || !menu.childElementCount) return;
+    close();
+    closeEmojis();
+    active=bubble;
+    for(const button of menu.children)
+      button.setAttribute('aria-pressed',String(button.textContent===bubble.dataset.own));
+    menu.hidden=false;
+    const frame=chat.getBoundingClientRect(),rect=bubble.getBoundingClientRect();
+    const x=rect.left-frame.left+rect.width/2-menu.offsetWidth/2;
+    const above=rect.top-frame.top-menu.offsetHeight-4;
+    const y=above>=4?above:rect.bottom-frame.top+4;
+    menu.style.left=Math.max(4,Math.min(x,chat.clientWidth-menu.offsetWidth-4))+'px';
+    menu.style.top=Math.max(4,Math.min(y,chat.clientHeight-menu.offsetHeight-4))+'px';
+    if(keyboard) menu.firstElementChild.focus({preventScroll:true});
+  }
+  function update({sequence,mine,emoji}){
+    const bubble=log.querySelector('[data-sequence="'+sequence+'"]');
+    if(!bubble) return;
+    bubble.dataset[mine?'own':'partner']=emoji;
+    bubble.querySelector('.reaction-strip')?.remove();
+    const strip=document.createElement('div');
+    strip.className='reaction-strip';
+    for(const key of ['own','partner']){
+      const value=bubble.dataset[key];
+      if(!value) continue;
+      const mark=document.createElement('span');
+      mark.textContent=value;
+      mark.className=key;
+      mark.title=(key==='own'?'You':'Partner')+' reacted with '+value;
+      mark.setAttribute('aria-label',mark.title);
+      strip.append(mark);
+    }
+    if(strip.childElementCount) bubble.append(strip);
+    if(followLatest) log.scrollTop=log.scrollHeight;
+  }
+  function later(){clearTimeout(leave);leave=setTimeout(close,280);}
+  listen(log,'pointerover',e=>{
+    const bubble=e.target.closest('.bubble');
+    if(e.pointerType==='mouse' && bubble && $('emoji-picker').hidden && !bubble.contains(e.relatedTarget)) open(bubble);
+  });
+  listen(log,'pointerout',e=>{
+    if(e.pointerType==='mouse' && active?.contains(e.target) && !active.contains(e.relatedTarget)) later();
+  });
+  listen(menu,'pointerenter',()=>clearTimeout(leave));
+  listen(menu,'pointerleave',e=>{if(e.pointerType==='mouse') later();});
+  listen(document,'pointerdown',e=>{if(!menu.contains(e.target) && !log.contains(e.target)) close();});
+  listen(log,'pointerdown',e=>{
+    close();
+    const bubble=e.target.closest('.bubble');
+    if(!bubble || e.pointerType==='mouse' || !e.isPrimary) return;
+    origin=e;
+    hold=setTimeout(()=>open(bubble),450);
+  });
+  listen(log,'pointermove',e=>{
+    if(origin && Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)>10) cancelHold();
+  });
+  for(const type of ['pointercancel','pointerup']) listen(document,type,cancelHold);
+  listen(log,'contextmenu',e=>{if((origin || active) && e.target.closest('.bubble')) e.preventDefault();});
+  listen(log,'keydown',e=>{
+    if(e.target.matches('.bubble') && ['Enter',' '].includes(e.key)){
+      e.preventDefault();
+      open(e.target,true);
+    }
+  });
+  listen(document,'keydown',e=>{
+    if(active && e.key==='Escape'){
+      const bubble=active;
+      if(menu.contains(document.activeElement)) bubble.focus({preventScroll:true});
+      close();
+    }
+  });
+  listen(document,'focusin',e=>{if(!menu.contains(e.target) && e.target!==active) close();});
+  listen(log,'scroll',close);
+  listen(window,'resize',close);
+  return {configure,close,update,destroy(){close();menu.replaceChildren();lifecycle.abort();}};
+}
+
 if(location.hash) history.replaceState(null,'','/');
 
 const fields=['gender','seeking'];
@@ -735,6 +845,13 @@ async function begin(){
   let device,capabilities;
 
   const input=$('message'), log=$('messages');
+  const reactions=messageReactions(log,(sequence,emoji)=>{
+    const call=current;
+    if(!call) return;
+    rpc('reaction',{sequence,emoji},call).then(reply=>{
+      if(call===current && reply?.limited) $('alert').textContent='Too many reactions. Try again in a few seconds.';
+    }).catch(()=>{});
+  });
   let idleTimer, partnerTimer;
   function showTyping(active){
     clearTimeout(partnerTimer);
@@ -756,6 +873,7 @@ async function begin(){
   }
   function resetChat(visible){
     closeEmojis();
+    reactions.close();
     clearTimeout(idleTimer);
     showTyping(false);
     $('panel').classList.toggle('chatting',visible);
@@ -795,6 +913,9 @@ async function begin(){
   function showMessage({text,mine,target,sequence}){
     const bubble=document.createElement('div');
     bubble.className=mine?'bubble mine':'bubble';
+    bubble.dataset.sequence=sequence;
+    bubble.tabIndex=0;
+    bubble.setAttribute('aria-keyshortcuts','Enter Space');
     bubble.dir='auto';
     bubble.textContent=text;
     if(!mine && target && target===reading.value){
@@ -805,8 +926,11 @@ async function begin(){
       line.textContent='Translating…';
       bubble.append(line);
     }
+    reactions.close();
+    // Text and emoji-only messages share one chronological history.
     log.append(bubble);
     if(log.childElementCount>100) log.firstElementChild.remove();
+    followLatest=true;
     log.scrollTop=log.scrollHeight;
   }
   function updateSend(){ $('send').disabled=Boolean(current?.sending) || !input.value.trim(); }
@@ -963,6 +1087,7 @@ async function begin(){
     clearTimeout(noticeTimer);
     $('notice').textContent='';
     $('safety').hidden=true;
+    reactions.destroy();
     window.removeEventListener('pagehide',onHide);
     clearMatch();
     pending?.reject(Error('Disconnected'));
@@ -1188,6 +1313,7 @@ async function begin(){
         quickBlock.hidden=$('safety').hidden=false;
         next.disabled=false;
         resetChat(true);
+        reactions.configure(m.reactions);
         const common=languages.includes(m.language)?[languageName(m.language)]:[];
         if(common.length || m.shared?.length){
           const shared=$('shared');
@@ -1225,6 +1351,8 @@ async function begin(){
         if(current && m.match===current.id) showTyping(m.active);
       }else if(m.event==='translation'){
         if(current && m.match===current.id) showTranslation(m);
+      }else if(m.event==='reaction'){
+        if(current && m.match===current.id) reactions.update(m);
       }else if(m.event==='chat'){
         if(current && m.match===current.id){
           if(!m.mine) showTyping(false);
