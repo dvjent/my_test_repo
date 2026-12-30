@@ -514,6 +514,8 @@ with sync_playwright() as pw:
         return [page.locator(sel).bounding_box() for sel in ['#stop','#next']]
     c.set_viewport_size({'width':375,'height':850})
     other.set_viewport_size({'width':1100,'height':900})
+    # Wait for the visual viewport resize before recording the bottom button positions.
+    c.wait_for_function('()=>document.body.getBoundingClientRect().height===850')
     original={p:positions(p) for p in [c,other]}
     for p in original:
         p.evaluate('window.sameDocument=true')
