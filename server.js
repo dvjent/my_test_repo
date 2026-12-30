@@ -6,7 +6,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,peerAddress,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {activity,deviceType,peerClient,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
@@ -63,7 +63,7 @@ const trends=topicPresence(()=>{
   trendTimer??=setTimeout(()=>{trendTimer=null;broadcast()},100);
 },restrictions,()=>personalCap);
 function snapshot(){
-  return 'data: '+JSON.stringify({offerVersion,personalCap,trending:filters.topics?trends.ranking(trendCap || Infinity):[],online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
+  return 'data: '+JSON.stringify({offerVersion,splash,personalCap,trending:filters.topics?trends.ranking(trendCap || Infinity):[],online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
 }
 function broadcast(data=snapshot()){
   for(const res of subscribers){

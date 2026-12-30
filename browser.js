@@ -1,3 +1,4 @@
+import {startSplash} from './splash.js';
 import emojiRegex from 'emoji-regex';
 import {recovery} from './quality.js';
 import {sampleCall} from './sampling.js';
@@ -846,12 +847,17 @@ function active(){
 for(const type of ['pointerdown','pointermove','keydown','wheel','touchstart','focus'])
   window.addEventListener(type,active,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) active()});
+let splashStarted=false;
 const presence=new EventSource('/presence');
 let initialSnapshot=true;
 presence.onopen=()=>{initialSnapshot=true};
 presence.onmessage=({data})=>{
   const snapshot=JSON.parse(data);
   const {online,waiting,filters,translation}=snapshot;
+  if(!splashStarted){
+    splashStarted=true;
+    startSplash($('art'),snapshot.splash);
+  }
   offerVersion=snapshot.offerVersion;
   renderOffers();
   updateLanguages(translation);

@@ -22,14 +22,14 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 [hidden]{display:none!important}
 #matching input{width:20px;min-height:20px;margin:0;accent-color:#6448e9}
 #matching label{display:flex;align-items:center;gap:6px}
-#topic-manager,#analytics,#geo,#relay,#matching,#routing,#translation{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
+#topic-manager,#analytics,#geo,#relay,#matching,#routing,#appearance,#translation{margin:16px 0 24px;padding:18px;border-radius:18px;background:white;border:1px solid #dedee6}
 #session-timeout{max-width:none;margin:16px 0;padding:18px}
 #session-timeout label{font-size:16px;margin:0}
 #session-timeout input{width:105px;margin:0}
 #session-timeout button{width:auto;margin:0;font-size:14px}
-#routing select{max-width:100%;font-size:16px}
-#routing button{color:white;background:#6448e9}
-#routing small{margin:10px 0 0}
+#routing select,#appearance select{max-width:100%;font-size:16px}
+#routing button,#appearance button{color:white;background:#6448e9}
+#routing small,#appearance small{margin:10px 0 0}
 #relay table{width:100%;border-collapse:collapse;margin-top:12px;text-align:left;font-size:14px}
 #relay th,#relay td{border-top:1px solid #eeedf3;padding:10px 2px;overflow-wrap:anywhere}
 #relay td{font-weight:600;color:#656471}
@@ -251,6 +251,20 @@ header{min-height:84px;height:auto;padding:12px 0}
     <small>Each browser counts once per day at each step, including ongoing activity at midnight. Returns measure how many of yesterday’s browsers came back the following day. Cookie changes can affect counts.</small>
     <small>Wait times cover successful searches through pairing. Leaving the queue before pairing counts as abandonment, including after automatic requeues. Chat duration runs from two-way playback to the end of the chat. Skips count Next on ended pairs, excluding failed connections and blocks. Quick skips are within 10 seconds of two-way playback.</small>
   </details>
+</section>
+<section id="appearance">
+  <nav>
+    <label for="splash"><b>Splash animation</b></label>
+    <select id="splash">
+      <option value="soft-float">Soft Float</option>
+      <option value="happy-bump">Happy Bump</option>
+      <option value="orbit">Orbit</option>
+      <option value="random">Random</option>
+    </select>
+    <button id="save-splash" disabled>Save animation</button>
+  </nav>
+  <small>Applies on the next page load on desktop and mobile. Random cycles through all three in shuffled order on refresh.</small>
+  <small id="splash-status" role="status"></small>
 </section>
 <section id="routing">
   <nav><label for="mode"><b>Video connection</b></label>

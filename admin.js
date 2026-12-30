@@ -222,6 +222,21 @@ $('save-filters').onclick=async()=>{
   $('save-filters').disabled=false;
 };
 let activeMode,applying=false;
+const animation=$('splash'),saveAnimation=$('save-splash');
+let savedAnimation;
+animation.onchange=()=>{
+  saveAnimation.disabled=animation.value===savedAnimation;
+  $('splash-status').textContent='';
+};
+saveAnimation.onclick=async()=>{
+  saveAnimation.disabled=animation.disabled=true;
+  const result=await request('splash',{splash:animation.value});
+  if(result) savedAnimation=result.splash;
+  animation.disabled=false;
+  animation.onchange();
+  $('splash-status').textContent=result?'Animation saved.':'Could not save animation. Refresh and try again.';
+};
+
 function showMode(mode,turn){
   activeMode=mode;
   $('test-turn').disabled=!turn;
@@ -357,6 +372,7 @@ async function load(){
   refreshTopics();
   $('mail-status').textContent=result.recoveryConfigured?'Password recovery · SMTP configured':'Password recovery · SMTP setup required';
   displayFilters(result.filters);
+  if(!animation.disabled && saveAnimation.disabled) animation.value=savedAnimation=result.splash;
   showGeo(result.geo);
   displayTranslation(result.translation);
   if(!applying && !$('mode').disabled) showMode(result.mode,result.turn);

@@ -3,6 +3,7 @@
 !package.json
 !package-lock.json
 !browser.js
+!splash.js
 !theme.js
 !age.js
 !server.js

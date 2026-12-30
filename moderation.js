@@ -252,6 +252,9 @@ export const activity=engagement(db);
 const connectionSummary=()=>({...connections.snapshot(),engagement:activity.snapshot()});
 export const applyTranslationRelease=()=>activateSix(db);
 const defaults={country:true,gender:true,language:true,topics:true};
+const animations=['soft-float','happy-bump','orbit','random'];
+export let splash=db.prepare("SELECT value FROM settings WHERE name='splash'").get()?.value;
+if(!animations.includes(splash)) splash='soft-float';
 export let personalCap=Number(db.prepare("SELECT value FROM settings WHERE name='personalTopicCap'").get()?.value ?? defaultTopicLimit);
 export let trendCap=Number(db.prepare("SELECT value FROM settings WHERE name='trendCap'").get()?.value || 0);
 // Seed only on first use. An intentionally empty list survives restarts.
@@ -554,6 +557,12 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     filtersChanged();
     return reply(200,{filters});
   }
+  if(path==='splash'){
+    if(!animations.includes(data.splash)) return reply(400);
+    db.prepare("INSERT OR REPLACE INTO settings VALUES('splash',?)").run(data.splash);
+    splash=data.splash;
+    return reply(200,{splash});
+  }
   if(path==='mode'){
     if(!['p2p','mediasoup'].includes(data.mode)) return reply(400);
     if(data.mode==='p2p' && !turnConfigured()) return reply(409);
@@ -563,7 +572,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,filter,page*25)});
+    return reply(200,{splash,idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,filter,page*25)});
   }
   if(!Number.isSafeInteger(data.id)) return reply(400);
   const report=db.prepare('SELECT subject FROM reports WHERE id=?').get(data.id);
