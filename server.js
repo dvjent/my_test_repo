@@ -89,24 +89,32 @@ const server = createServer((req,res) => {
     const user=createHash('sha256').update(browserId(req)).digest('hex');
     return res.end(JSON.stringify({name:guestName(user),scope:contactKey(user,user)}));
   }
-  if(req.url==='/friends'){
+  if(req.url==='/friends'||req.url==='/direct'){
+    const direct=req.url==='/direct';
     res.setHeader('Cache-Control','private, no-store');
     if(!declared(req)) return res.writeHead(403).end();
     const user=createHash('sha256').update(browserId(req)).digest('hex');
     if(banned(user) || req.headers['x-guest']!==contactKey(user,user)) return res.writeHead(403).end();
     const reply=()=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(friends.read(user)));
-    if(req.method==='GET') return reply();
+    if(!direct && req.method==='GET') return reply();
     const origin=(env.ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https'?'https://':'http://')+req.headers.host;
     if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')
       return res.writeHead(403).end();
     let body='';
     req.setEncoding('utf8');
     req.on('error',()=>res.destroy());
-    req.on('data',s=>{if(body.length<=1024) body+=s});
+    const maxSize=direct?4096:1024;
+    req.on('data',s=>{if(body.length<=maxSize) body+=s});
     req.on('end',()=>{
-      if(body.length>1024) return res.writeHead(413).end();
+      if(body.length>maxSize) return res.writeHead(413).end();
       try{
-        if(!friends.change(user,JSON.parse(body))) return res.writeHead(409).end();
+        const data=JSON.parse(body);
+        if(direct){
+          const result=friends.message(user,data);
+          if(!result) return res.writeHead(409).end();
+          return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));
+        }
+        if(!friends.change(user,data)) return res.writeHead(409).end();
         reply();
       }catch{res.writeHead(400).end()}
     });

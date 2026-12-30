@@ -8,7 +8,7 @@ import {capture,deviceControls,deviceSetup} from './devices.js';
 import {publicTopics,topicKey,defaultTopicLimit,countries,genders,languages} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
-const contacts=connections();
+const contacts=connections(()=>notifySound('message'));
 fetch('/guest').then(r=>r.json()).then(profile=>contacts.init(profile)).catch(()=>{});
 const next=$('next');
 const layouts=[...$('layouts').querySelectorAll('button[data-layout]')];

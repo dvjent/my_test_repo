@@ -1,4 +1,5 @@
 import {createCipheriv,createDecipheriv,randomBytes,randomUUID} from 'node:crypto';
+import {directMessages} from './direct.js';
 import {contactKey,guestName} from './guest.js';
 
 const week=7*86400000;
@@ -40,6 +41,15 @@ export function friendStore(db,blocked,banned){
   const lookup=db.prepare('SELECT * FROM friendships WHERE id=? AND (sender=? OR recipient=?)');
   const erase=db.prepare('DELETE FROM friendships WHERE pair=?');
   const partner=(row,user)=>row.sender===user?row.recipient:row.sender;
+  const dm=directMessages(db,notify);
+  function message(user,data){
+    if(typeof data?.id!=='string'||banned(user)) return null;
+    const row=lookup.get(data.id,user,user);
+    if(row?.state!=='friends') return null;
+    const other=partner(row,user);
+    if(blocked(user,other)||banned(other)) return null;
+    return dm.handle(user,other,data);
+  }
   const preferences=user=>options.get(user)??{requests:1,visible:0};
   function snapshot(user,isOnline){
     const prefs=preferences(user);
@@ -48,7 +58,7 @@ export function friendStore(db,blocked,banned){
       const other=partner(row,user);
       if(banned(other)||blocked(user,other)) continue;
       const state=row.state==='friends'?'friends':user===row.sender?'sent':'incoming';
-      items.push({id:row.id,key:contactKey(user,other),name:guestName(other),state,time:row.changed,
+      items.push({...(state==='friends'?dm.summary(row.id,other):{}),id:row.id,key:contactKey(user,other),name:guestName(other),state,time:row.changed,
         online:state==='friends' && !!preferences(other).visible && isOnline(other)});
     }
     return {requests:!!prefs.requests,visible:!!prefs.visible,items};
@@ -122,9 +132,10 @@ export function friendStore(db,blocked,banned){
     return true;
   }
   function prune(){
+    dm.prune();
     db.prepare("DELETE FROM friendships WHERE state!='friends' AND changed<=?").run(Date.now()-week);
     db.prepare('DELETE FROM friend_limits WHERE since<=?').run(Date.now()-3600000);
   }
   prune();
-  return {ticket,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+  return {ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
 }

@@ -1,11 +1,14 @@
+import {inbox} from './inbox.js';
 // Local address book. Names can collide, so every lookup uses the pair key.
-export function connections(){
+export function connections(sound=()=>{}){
   const $=id=>document.getElementById(id);
   const panel=$('book'),pill=$('partner-name'),search=$('book-search'),remember=$('remember');
   let storage,active,timer,editing,fromList,tab='recent',seen;
   let scope,social,busy=false,version=0;
   const relationship=key=>social?.items.find(item=>item.key===key);
   const incoming=()=>social?.items.filter(item=>item.state==='incoming').length||0;
+  const mail=inbox({$,sound,sync,scope:()=>scope,back:()=>directory(tab),
+    name:row=>read().saved[row.key]?.alias||row.name});
   function display(state){
     social=state;
     const count=incoming();
@@ -15,6 +18,7 @@ export function connections(){
     $('allow-requests').checked=!!social?.requests;
     $('share-online').checked=!!social?.visible;
     $('allow-requests').disabled=$('share-online').disabled=!social||busy;
+    mail.update(state);
     refresh();
     if(editing) actions(editing);
   }
@@ -37,6 +41,7 @@ export function connections(){
       if(seq!==version) return;
       busy=false;
       display(next);
+      if(change) sync();
     }catch{
       if(seq!==version) return;
       busy=false;
@@ -55,7 +60,7 @@ export function connections(){
     if(primary) button.className='primary';
     button.onclick=async()=>{
       if(busy) return;
-      if(action==='remove' && !confirm('Remove this friendship for both of you? Private saves will remain.')) return;
+      if(action==='remove' && !confirm('Remove this friendship for both of you? Direct messages will be deleted for both of you. Private saves will remain.')) return;
       if(action==='send' && !confirm('Send a friend request using your guest name? Your nickname and notes stay private.')) return;
       button.disabled=true;
       await sync(action==='send'?{action,ticket:subject.ticket}:{action,id:subject.id});
@@ -116,7 +121,7 @@ export function connections(){
       pill.title=(saved?'Edit ':'Save ')+active.name;
       pill.setAttribute('aria-label',pill.title+(saved?.alias?' · '+saved.alias:''));
     }
-    if(panel.open && !editing) list();
+    if(panel.open && !editing && $('dm').hidden) list();
   }
   function list(){
     const data=read(),saved=tab==='saved';
@@ -164,6 +169,15 @@ export function connections(){
           actionButton(card,'Decline','decline',row);
         }else actionButton(card,'Cancel request','cancel',row);
         people.append(card);
+      }else if(friends){
+        const card=document.createElement('div');
+        card.className='request-card';
+        const send=document.createElement('button');
+        send.className='primary';
+        send.textContent='Message'+(row.unread?' · '+row.unread:'');
+        send.onclick=()=>mail.open(row.id);
+        card.append(button,send);
+        people.append(card);
       }else people.append(button);
     }
     if(!people.childElementCount){
@@ -174,6 +188,7 @@ export function connections(){
     }
   }
   function directory(next){
+    mail.reset();
     editing=null;
     tab=next;
     $('book-title').textContent='Connections';
@@ -186,6 +201,7 @@ export function connections(){
     sync();
   }
   function edit(row,back){
+    mail.reset();
     editing=row;
     actions(row);
     sync();
@@ -207,9 +223,9 @@ export function connections(){
     if(fromList) directory(tab);
     else panel.close();
   }
-  $('open-book').onclick=()=>directory(incoming()?'requests':'recent');
+  $('open-book').onclick=()=>!$('dm-total').hidden?mail.open():directory(incoming()?'requests':'recent');
   $('book-close').onclick=()=>panel.close();
-  panel.onclose=()=>{if(panel.open) return;editing=null;$('contact-form').reset();search.value=''};
+  panel.onclose=()=>{if(panel.open) return;mail.reset();editing=null;$('contact-form').reset();search.value=''};
   $('recent').onclick=()=>directory('recent');
   $('saved').onclick=()=>directory('saved');
   search.oninput=list;
@@ -274,6 +290,7 @@ export function connections(){
   return {
     sync,
     init(profile){
+      if(scope!==profile.scope) mail.init(profile.scope);
       scope=profile.scope;
       sync();
       storage='hello.contacts.'+profile.scope;

@@ -874,8 +874,23 @@ dialog #topics #topic-count{margin-right:auto}
 #friend-privacy input:checked{background:radial-gradient(circle at 28px,#fff 8px,transparent 9px),#7553fa}
 #book #friend-privacy small{margin-bottom:20px}
 @media(max-width:355px){#book #book-tabs button{font-size:12px;padding-inline:1px}}
+#book #inbox-open{margin-left:auto;color:var(--accent,#5740ce);padding:9px 12px}
+#book-title{min-width:0;overflow-wrap:anywhere}
+#book #book-close{flex:none}
+#dm-total,#book .dm-count{background:#6448e9;color:white;border-radius:20px;padding:3px 6px;font:700 12px Arial}
+#dm-total{position:absolute;bottom:-4px;right:-5px}
+#dm-alert{position:fixed;top:max(106px,20dvh);height:44px;left:50%;transform:translateX(-50%);z-index:99;background:#6448e9;color:white;border-radius:16px;box-shadow:0 6px 22px #0003;white-space:nowrap;padding:14px;font:600 14px Arial;width:auto;min-height:44px}
+#book #dm-back{color:var(--accent,#5740ce);background:none;padding:10px 0}
+#dm-list{max-height:54dvh;overflow:auto}
+#dm-log{height:clamp(106px,calc(90dvh - 225px),350px);overflow:auto;overscroll-behavior:contain;overflow-anchor:none;border-block:1px solid var(--line,#ddddea);padding:8px 0}
+#book #dm-log p{width:fit-content;max-width:83%;background:var(--raised,#f2f1fa);color:inherit;border-radius:16px 16px 16px 4px;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0;padding:10px 14px;font:16px/1.35 Arial}
+#book #dm-log .outgoing{margin-left:auto;background:#6448e9;color:white;border-radius:16px 16px 4px}
+#dm-log time{display:block;font:12px Arial;opacity:.85;margin-top:5px}
+#dm-form{display:flex;gap:8px;margin-top:12px}
+#book #dm-input{margin:0;min-width:0}
+#book #dm small:last-child{margin-bottom:0}
 </style>
-<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button><button hidden id="open-book" title="Connections" aria-label="Connections" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 5v1"/></svg><span>Connections</span></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
+<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button><button hidden id="open-book" title="Connections" aria-label="Connections" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 5v1"/></svg><span>Connections</span><b hidden id="dm-total"></b></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
   <span><b id="waiting">–</b> waiting</span>
 </div></header>
@@ -1113,13 +1128,25 @@ dialog #topics #topic-count{margin-right:auto}
   <div id="language-list"><p id="no-languages" hidden>No languages found.</p></div>
   <div class="row"><span id="language-count" role="status"></span><button id="clear-languages">Clear all</button><button id="apply-languages">Apply</button></div>
 </dialog>
+<button hidden id="dm-alert" aria-live="polite">New direct message · Open inbox →</button>
 <dialog id="book" aria-labelledby="book-title">
-  <div class="book-head"><h2 id="book-title">Connections</h2><button id="book-close" aria-label="Close connections">×</button></div>
+  <div class="book-head"><h2 id="book-title">Connections</h2><button id="inbox-open">Inbox</button><button id="book-close" aria-label="Close connections">×</button></div>
+  <section id="dm" hidden>
+    <button id="dm-back">‹ Connections</button>
+    <div id="dm-list"></div>
+    <div id="dm-thread" hidden>
+      <div id="dm-log" role="log" aria-label="Direct messages" tabindex="0"></div>
+      <form id="dm-form"><input id="dm-input" maxlength="500" autocomplete="off" aria-label="Direct message" placeholder="Write a message…" dir="auto" required><button class="primary">Send</button></form>
+    </div>
+    <small>Mutual friends only · Messages expire after 30 days.</small>
+  </section>
   <div id="directory">
     <div id="guest-row"><div id="my-name"></div><button id="privacy-book" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>Privacy</button></div>
     <div id="book-tabs"><button id="recent">Recent</button><button id="saved">Saved</button><button id="friends-tab">Friends</button><button id="requests">Requests</button></div>
     <div id="friend-privacy" hidden>
       <h3>Friend privacy</h3>
+      <label>Direct message alerts<input type="checkbox" role="switch" id="dm-alerts" checked></label>
+      <small>Show alerts on this device while the site is open. Unread counts stay on. Sound follows your incoming message setting.</small>
       <label>Allow friend requests<input type="checkbox" role="switch" id="allow-requests" disabled></label>
       <small>Only people you matched with in the last 7 days can ask. Turning this off stops new requests. Existing requests can still be answered.</small>
       <label>Show friends when I’m online<input type="checkbox" role="switch" id="share-online" disabled></label>
