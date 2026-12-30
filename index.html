@@ -419,12 +419,7 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
   bottom:calc(100% + var(--video-gap) + var(--inset));opacity:0;pointer-events:none
 }
 #actions{container-type:inline-size}
-#controls.idle{right:calc(var(--inset) + 60px)}
-#controls.idle > button{display:none}
-@container (max-width:480px){
-  /* Keep the layout selector clear of the preview on narrow screens. */
-  #controls.idle{right:10px;bottom:calc(100% + var(--video-gap) + 62px)}
-}
+#controls.idle{display:none}
 #controls #layouts button{width:42px;height:40px;padding:0}
 #controls #layouts{box-shadow:0 2px 10px #0004}
 #controls.revealed,#controls:has(:focus-visible){opacity:1;pointer-events:auto}

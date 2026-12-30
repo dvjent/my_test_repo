@@ -10,9 +10,11 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     def start(context):
         page=context.new_page()
         enter_chat_site(page,os.environ['APP_URL'])
+        expect(page.locator('#layouts')).to_be_hidden()
+        page.click('#stop')
+        page.wait_for_selector('#controls:not(.idle)')
         page.click('#stage')
         page.click('#layouts [data-layout=stacked]')
-        page.click('#stop')
         return page
     for color, yuv, width in [('red',(81,90,240),1100),('blue',(41,240,110),375)]:
         camera=Path(tmp)/(color+'.y4m')

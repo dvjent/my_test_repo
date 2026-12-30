@@ -226,15 +226,15 @@ with sync_playwright() as pw:
     assert lobby.is_hidden('#title')
     for width,height in [(412,720),(360,630),(320,568),(375,380)]:
         lobby.set_viewport_size({'width':width,'height':height})
-        for layout in ['split','stacked','pip']:
-            lobby.click('#stage')
-            lobby.click('#layouts [data-layout='+layout+']')
-            assert lobby.evaluate("""document.querySelector('.hint').getBoundingClientRect().bottom <=
-                                     document.querySelector('footer').getBoundingClientRect().top""")
-            assert lobby.eval_on_selector('#art','el=>el.getBoundingClientRect().height>=60')
-            assert lobby.eval_on_selector('#setup','el=>el.scrollWidth<=el.clientWidth')
-            if height>=568:
-                assert lobby.evaluate('document.documentElement.scrollHeight<=innerHeight+1'),(width,height,layout)
+        lobby.click('#stage')
+        assert lobby.is_hidden('#layouts')
+        assert lobby.is_visible('#preview') and lobby.is_visible('#setup-gear')
+        assert lobby.evaluate("""document.querySelector('.hint').getBoundingClientRect().bottom <=
+                                 document.querySelector('footer').getBoundingClientRect().top""")
+        assert lobby.eval_on_selector('#art','el=>el.getBoundingClientRect().height>=60')
+        assert lobby.eval_on_selector('#setup','el=>el.scrollWidth<=el.clientWidth')
+        if height>=568:
+            assert lobby.evaluate('document.documentElement.scrollHeight<=innerHeight+1'),(width,height)
     initial={}
     for width in [1100,375,320]:
         lobby.set_viewport_size({'width':width,'height':740})
@@ -519,6 +519,7 @@ with sync_playwright() as pw:
     print('Live counts and lower-left self-view passed',flush=True)
     for page in [a,b,c]:
         assert page.is_visible('#actions') and page.is_disabled('#next')
+        assert page.is_hidden('#layouts')
         assert page.locator('#stop').inner_text().strip()=='Start'
         assert page.locator('#actions > button:visible').count()==2
         assert page.eval_on_selector('#local',"v=>v.srcObject.getTracks().every(t=>t.readyState==='ended')")
