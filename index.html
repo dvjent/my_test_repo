@@ -218,6 +218,32 @@ header{margin-bottom:0}
 #messages{flex:1;min-height:0}
 #shared{max-height:64px;overflow:auto;flex-shrink:0}
 #compose{flex:none}
+/* Live call reactions */
+#compose{position:relative}
+#compose #live-toggle{background:transparent;color:var(--muted,#626078);transform:none;flex:none}
+#compose #live-toggle:is(:hover,[aria-expanded=true]){color:var(--accent,#6448e9);background:var(--tint,#eeeaff)}
+#live-menu{
+  position:absolute;bottom:calc(100% + 5px);right:5px;z-index:5;display:flex;padding:4px;
+  max-width:calc(100% - 10px);border-radius:18px;border:1px solid var(--line,#dedde6);
+  box-shadow:0 6px 24px #10102030;background:var(--panel,white)
+}
+#compose #live-menu button{background:transparent;font:24px 'Chat Emoji',sans-serif;width:44px;height:44px;min-width:0;border-radius:13px}
+#compose #live-menu button:is(:hover,:focus-visible){background:var(--tint,#eeeaff)}
+#live-effects{position:absolute;inset:8% 0 0;z-index:2;pointer-events:none;overflow:hidden}
+#live-effects span{
+  position:absolute;bottom:20%;font:clamp(30px,7cqw,56px)/1.2 'Chat Emoji',sans-serif;
+  filter:drop-shadow(0 3px 5px #10102555);animation:reaction-rise 2.4s ease-out both
+}
+@keyframes reaction-rise{
+  0%{opacity:0;transform:translateX(-50%) scale(.55)}
+  14%{opacity:1;transform:translateX(-42%) scale(1.1)}
+  58%{opacity:1;transform:translateX(-72%) scale(1)}
+  100%{bottom:85%;opacity:0;transform:translateX(-35%) scale(.82)}
+}
+@media(prefers-reduced-motion:reduce){
+  #live-effects span{bottom:40%;transform:translateX(-50%);animation:reaction-fade 1.5s both}
+}
+@keyframes reaction-fade{0%,100%{opacity:0}15%,75%{opacity:1}}
 #compose #emoji-toggle{display:none}
 @media(min-width:801px) and (min-height:521px) and (hover:hover) and (pointer:fine){
   .bubble .message-emoji{font-size:26px;line-height:1.15;vertical-align:middle}
@@ -710,6 +736,8 @@ dialog #topics #topic-count{margin-right:auto}
   <div id="typing" role="status" aria-live="polite"></div>
   <form id="compose" autocomplete="off">
     <input id="message" aria-label="Message" placeholder="Type a message…" maxlength="500" enterkeyhint="send" disabled>
+    <button type="button" id="live-toggle" title="Video reactions" aria-label="Video reactions" aria-controls="live-menu" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12c-1 3-6 7-9 9C5 17 2 14 2 10a4.6 4.6 0 0 1 8-3 5 5 0 0 1 3-1.6M19 2v7m-3.5-3.5h7"/></svg></button>
+    <div id="live-menu" role="group" aria-label="Send a video reaction" hidden></div>
     <button type="button" id="emoji-toggle" title="Add emoji" aria-label="Add emoji" aria-controls="emoji-picker" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9h.1M15 9h.1"/></svg></button>
     <button id="send" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M3 3l19 9-19 9 4-9-4-9zm4 9h15"/></svg></button>
   </form>
@@ -723,6 +751,7 @@ dialog #topics #topic-count{margin-right:auto}
 </section>
 <section id="video-panel">
 <div id="stage" data-layout="pip">
+<div id="live-effects" aria-hidden="true"></div>
 <svg id="art" viewBox="0 0 600 450" aria-hidden="true">
 <g fill="none" stroke="#373642" stroke-width="1.5"><circle cx="300" cy="245" r="220"/><circle cx="300" cy="245" r="280"/><circle cx="300" cy="245" r="340"/></g>
 <g fill="#fff"><path d="M464 50q2 24 24 26q-22 2-24 26q-2-24-24-26q22-2 24-26"/><path d="M92 152q2 16 17 18q-15 2-17 18q-2-16-17-18q15-2 17-18"/></g>

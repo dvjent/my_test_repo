@@ -179,6 +179,70 @@ function appendChatText(container,text){
   if(cursor<text.length) container.append(text.slice(cursor));
 }
 
+const live=setupLiveReactions();
+function setupLiveReactions(){
+  const toggle=$('live-toggle'),menu=$('live-menu'),effects=$('live-effects');
+  const labels={'👍':'Thumbs up','👏':'Applause','❤️':'Love','😂':'Laugh','🎉':'Celebrate'};
+  function close(){
+    menu.hidden=true;
+    toggle.setAttribute('aria-expanded','false');
+  }
+  function dismiss(e){
+    if(!menu.hidden && !toggle.contains(e.target) && !menu.contains(e.target)) close();
+  }
+  document.addEventListener('pointerdown',dismiss,true);
+  document.addEventListener('focusin',dismiss);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !menu.hidden){
+      e.preventDefault();
+      close();
+      toggle.focus({preventScroll:true});
+    }
+  });
+  toggle.onclick=()=>{
+    if(!menu.hidden) return close();
+    closeEmojis();
+    menu.hidden=false;
+    toggle.setAttribute('aria-expanded','true');
+    menu.firstElementChild?.focus({preventScroll:true});
+  };
+  function available(on){
+    toggle.hidden=!on || !menu.childElementCount;
+    if(toggle.hidden){
+      close();
+      effects.replaceChildren();
+    }
+  }
+  function configure(choices=[],send){
+    available(false);
+    menu.replaceChildren();
+    for(const emoji of choices){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=emoji;
+      button.setAttribute('aria-label',labels[emoji] || emoji);
+      button.onclick=()=>{
+        close();
+        toggle.focus({preventScroll:true});
+        send(emoji);
+      };
+      menu.append(button);
+    }
+  }
+  let lane=0;
+  function show(emoji){
+    if(toggle.hidden || !Object.hasOwn(labels,emoji)) return;
+    const item=document.createElement('span');
+    item.textContent=emoji;
+    item.style.left=[77,24,70,32,80][lane++%5]+'%';
+    item.onanimationend=()=>item.remove();
+    if(effects.childElementCount>=5) effects.firstElementChild.remove();
+    effects.append(item);
+    setTimeout(()=>item.remove(),3000);
+  }
+  return {available,configure,show};
+}
+
 function messageReactions(log,send){
   const menu=$('reactions'),chat=$('chat');
   const lifecycle=new AbortController();
@@ -250,7 +314,7 @@ function messageReactions(log,send){
   function later(){clearTimeout(leave);leave=setTimeout(close,280);}
   listen(log,'pointerover',e=>{
     const bubble=e.target.closest('.bubble');
-    if(menu.contains(document.activeElement) || !$('emoji-picker').hidden) return;
+    if(menu.contains(document.activeElement) || !$('emoji-picker').hidden || !$('live-menu').hidden) return;
     if(e.pointerType==='mouse' && bubble && !bubble.contains(e.relatedTarget)) open(bubble);
   });
   listen(log,'pointerout',e=>{
@@ -1048,13 +1112,14 @@ async function begin(){
   let device,capabilities;
 
   const input=$('message'), log=$('messages');
-  const reactions=messageReactions(log,(sequence,emoji)=>{
+  function sendReaction(op,data){
     const call=current;
     if(!call) return;
-    rpc('reaction',{sequence,emoji},call).then(reply=>{
+    rpc(op,data,call).then(reply=>{
       if(call===current && reply?.limited) $('alert').textContent='Too many reactions. Try again in a few seconds.';
     }).catch(()=>{});
-  });
+  }
+  const reactions=messageReactions(log,(sequence,emoji)=>sendReaction('reaction',{sequence,emoji}));
   let idleTimer, partnerTimer;
   function showTyping(active){
     clearTimeout(partnerTimer);
@@ -1267,6 +1332,7 @@ async function begin(){
     waitLabel.hidden=true;
     cancelEscape();
     startedAt=undefined;
+    live.configure();
     refreshTimer();
     setReportAvailable(false);
     quickBlock.hidden=true;
@@ -1384,6 +1450,7 @@ async function begin(){
   function connectionBadge(call,reconnecting){
     if(current!==call) return;
     call.reconnecting=reconnecting;
+    live.available(!reconnecting && !!call.stopSampling);
     setReportAvailable(!reconnecting && !!call.stopSampling);
     const badge=$('badge');
     badge.classList.toggle('recovering',reconnecting);
@@ -1571,6 +1638,7 @@ async function begin(){
         next.disabled=false;
         resetChat(true);
         reactions.configure(m.reactions);
+        live.configure(m.liveReactions,emoji=>sendReaction('liveReaction',{emoji}));
         const common=languages.includes(m.language)?[languageName(m.language)]:[];
         if(common.length || m.shared?.length){
           const shared=$('shared');
@@ -1609,6 +1677,8 @@ async function begin(){
         if(current && m.match===current.id) showTyping(m.active);
       }else if(m.event==='translation'){
         if(current && m.match===current.id) showTranslation(m);
+      }else if(m.event==='liveReaction'){
+        if(current && m.match===current.id) live.show(m.emoji);
       }else if(m.event==='reaction'){
         if(current && m.match===current.id) reactions.update(m);
       }else if(m.event==='chat'){

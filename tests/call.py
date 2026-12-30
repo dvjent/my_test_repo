@@ -448,7 +448,16 @@ with sync_playwright() as pw:
     target.press('Enter')
     a.locator('#reactions button[aria-pressed=true]').press('Enter')
     b.locator('#messages .reaction-strip').wait_for(state='detached')
+    # Live reactions reach both videos without adding a chat message.
+    before=a.locator('#messages .bubble').count()
+    a.click('#live-toggle')
+    a.keyboard.press('Escape')
+    assert a.is_hidden('#live-menu') and a.is_enabled('#next')
+    a.click('#live-toggle')
+    a.click('#live-menu button[aria-label="Celebrate"]')
     for page in [a,b]:
+        page.locator('#live-effects span').filter(has_text='🎉').wait_for(timeout=2000)
+        assert page.locator('#messages .bubble').count()==before
         page.fill('#message','unsent draft')
     expect_typing(a)
     expect_typing(b)
