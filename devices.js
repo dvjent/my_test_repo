@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 function settingsTabs(prefix,onLeaveDevices){
-  const tabs=['devices','topics','chat'].map(name=>$(prefix+'-'+name+'-tab'));
+  const tabs=['devices','topics','chat','general'].map(name=>$(prefix+'-'+name+'-tab'));
   function select(index){
     tabs.forEach((tab,i)=>{
       tab.setAttribute('aria-selected',String(i===index));
@@ -22,7 +22,6 @@ function settingsTabs(prefix,onLeaveDevices){
   });
   return ()=>{
     $(prefix+'-topics').append($('topics'));
-    tabs[0].closest('dialog').querySelector('.theme-switch').before($('translation-settings'));
     $(prefix+'-chat').append($('chat-settings'));
     select(0);
   };

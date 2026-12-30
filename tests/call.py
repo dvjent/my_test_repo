@@ -94,10 +94,12 @@ with sync_playwright() as pw:
         enter_chat_site(setup,url)
         setup.click('#setup-gear')
         setup.press('#setup-devices-tab','End')
+        assert setup.is_visible('#setup-general')
+        setup.press('#setup-general-tab','ArrowLeft')
         assert setup.is_visible('#setup-chat') and setup.is_checked('#confirm-stop')
         setup.click('#confirm-stop')
         setup.press('#setup-chat-tab','ArrowRight')
-        assert setup.is_visible('#setup-inputs') and setup.is_hidden('#confirm-stop')
+        assert setup.is_visible('#setup-general') and setup.is_hidden('#confirm-stop')
         switch=setup.get_by_role('switch',name='Dark mode')
         assert switch.get_attribute('aria-checked')=='false'
         switch.click()
@@ -105,10 +107,12 @@ with sync_playwright() as pw:
         setup.reload()
         assert setup.evaluate("getComputedStyle(document.documentElement).colorScheme==='dark'")
         setup.click('#setup-gear')
+        setup.click('#setup-general-tab')
         assert switch.get_attribute('aria-checked')=='true'
         setup.click('#setup-chat-tab')
         assert not setup.is_checked('#confirm-stop')
         setup.click('#confirm-stop')
+        setup.click('#setup-general-tab')
         switch.click()
         setup.click('#setup-done')
         setup.evaluate("""()=>{
