@@ -229,16 +229,22 @@ function setupLiveReactions(){
       menu.append(button);
     }
   }
-  let lane=0;
   function show(emoji){
     if(toggle.hidden || !Object.hasOwn(labels,emoji)) return;
-    const item=document.createElement('span');
-    item.textContent=emoji;
-    item.style.left=[77,24,70,32,80][lane++%5]+'%';
-    item.onanimationend=()=>item.remove();
-    if(effects.childElementCount>=5) effects.firstElementChild.remove();
-    effects.append(item);
-    setTimeout(()=>item.remove(),3000);
+    // Separate starting zones keep the three paths readable on narrow screens.
+    const direction=Math.random()<0.5?-1:1;
+    for(let i=0;i<3;i++){
+      const item=document.createElement('span');
+      item.textContent=emoji;
+      item.style.left=(16+i*29+Math.random()*10)+'%';
+      item.style.setProperty('--start',(13+Math.random()*10)+'%');
+      item.style.setProperty('--sway',direction*(i===1?-1:1)*(25+Math.random()*24)+'%');
+      item.style.setProperty('--period',(650+i*220+Math.random()*160)+'ms');
+      item.onanimationend=()=>item.remove();
+      if(effects.childElementCount>=15) effects.firstElementChild.remove();
+      effects.append(item);
+      setTimeout(()=>item.remove(),3000);
+    }
   }
   return {available,configure,show};
 }

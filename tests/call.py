@@ -456,7 +456,10 @@ with sync_playwright() as pw:
     a.click('#live-toggle')
     a.click('#live-menu button[aria-label="Celebrate"]')
     for page in [a,b]:
-        page.locator('#live-effects span').filter(has_text='🎉').wait_for(timeout=2000)
+        burst=page.locator('#live-effects span').filter(has_text='🎉')
+        burst.nth(2).wait_for(timeout=2000)
+        assert burst.count()==3
+        assert burst.evaluate_all("items=>new Set(items.map(i=>i.style.left)).size===3")
         assert page.locator('#messages .bubble').count()==before
         page.fill('#message','unsent draft')
     expect_typing(a)
