@@ -1,13 +1,14 @@
 const $=id=>document.getElementById(id);
 function settingsTabs(prefix,onLeaveDevices){
-  const tabs=['devices','topics','chat','general'].map(name=>$(prefix+'-'+name+'-tab'));
+  const devicesTab=$(prefix+'-devices-tab');
+  const tabs=devicesTab.parentElement.querySelectorAll('[role=tab]');
   function select(index){
     tabs.forEach((tab,i)=>{
       tab.setAttribute('aria-selected',String(i===index));
       tab.tabIndex=i===index?0:-1;
       $(tab.getAttribute('aria-controls')).hidden=i!==index;
     });
-    if(index!==0) onLeaveDevices?.();
+    if(tabs[index]!==devicesTab) onLeaveDevices?.();
   }
   tabs.forEach((tab,i)=>{
     tab.onclick=()=>select(i);

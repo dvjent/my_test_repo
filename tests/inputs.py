@@ -35,8 +35,8 @@ def switches(p,mobile):
         p.click('#flip')
         p.wait_for_function("()=>inputTrack('video').getSettings().deviceId==='video2'")
     p.click('#open-devices')
-    assert p.is_hidden('#devices .theme-switch')
-    p.click('#live-general-tab')
+    assert p.locator('#devices [role=tab]').first.inner_text()=='General'
+    assert p.is_visible('#live-general')
     switch=p.get_by_role('switch',name='Dark mode')
     switch.click()
     expect(switch).to_have_attribute('aria-checked','true')
