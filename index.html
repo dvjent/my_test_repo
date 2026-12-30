@@ -243,6 +243,7 @@ body.in-call{--visible:100dvh}
 header #badge{position:static;background:#242338;color:white;padding:9px 14px;display:flex;align-items:center;white-space:nowrap}
 #badge:has(.quality):before{margin:0}
 #badge .connected{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#chat-elapsed{margin-left:8px;font-variant-numeric:tabular-nums}
 .dark header #badge{background:#111119}
 /* The desktop viewport sizes both columns. Only the feeds change layout. */
 @media(min-width:801px) and (min-height:521px){
@@ -542,6 +543,12 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
 #auto-translate[aria-pressed=true]{background:#6448e9;color:white}
 #auto-translate[aria-pressed=true]:before{background:radial-gradient(circle at 18px 50%,white 5px,transparent 6px),#393077}
 #translation-settings{margin-top:16px;border-top:1px solid var(--line,#dedde6);padding-top:14px}
+@media(max-height:650px){
+  :is(#devices,#setup-dialog):has([role=tabpanel]:not([hidden]) > #chat-settings){padding:12px}
+  .settings-tabs:has([id$="-chat-tab"][aria-selected=true]){margin-bottom:6px}
+  #chat-settings #translation-settings{margin-top:6px;padding-top:6px}
+  :is(#live-chat,#setup-chat):not([hidden]) ~ :is(#devices-done,#setup-done){margin-top:8px}
+}
 #translation-settings div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #translation-settings strong{font-size:16px;letter-spacing:normal}
 #translation-settings span{font-size:13px;color:var(--muted,#626078);border-left:1px solid var(--line,#dedde6);padding-left:10px}
@@ -582,7 +589,7 @@ header strong svg,#presence{flex:none}
 .settings-tabs{display:flex;padding:4px;background:#f0eef8;border-radius:14px;margin-bottom:18px;gap:4px}
 .settings-tabs button{flex:1;padding-inline:4px;height:40px;border-radius:11px;color:#524e67;background:transparent;font-size:15px}
 @media(max-width:360px){.settings-tabs button{font-size:13px;padding-inline:2px}}
-#chat-settings #stop-hint{margin:0}
+#chat-settings :is(#stop-hint,#next-hint){margin:0 0 6px}
 #stop-hint span{display:none}
 @media(min-width:801px) and (min-height:521px) and (pointer:fine) and (hover:hover){
   #confirm-stop[aria-checked=true]+#stop-hint span{display:inline}
@@ -595,9 +602,9 @@ dialog #topics #topic-count{margin-right:auto}
 #live-topics :is(#open-filters,.hint,#selected){display:none}
 #topics .hint{padding-top:12px;border-top:1px solid #ebe9f2}
 @media(max-width:420px){dialog #topics label small{display:none!important}}
-:is(.theme-switch,#confirm-stop){width:100%;height:44px;padding:0 2px;justify-content:flex-start;background:transparent;color:inherit;font-size:14px;margin:0;transform:none}
-:is(.theme-switch,#confirm-stop):after{content:"";margin-left:auto;width:40px;height:24px;border-radius:20px;background:radial-gradient(circle at 12px 50%,white 8px,transparent 9px),#797783}
-:is(.theme-switch,#confirm-stop)[aria-checked=true]:after{background:radial-gradient(circle at 28px 50%,white 8px,transparent 9px),#8062ff}
+:is(.theme-switch,#confirm-stop,.chat-option){width:100%;height:44px;padding:0 2px;justify-content:flex-start;background:transparent;color:inherit;font-size:14px;margin:0;transform:none}
+:is(.theme-switch,#confirm-stop,.chat-option):after{content:"";margin-left:auto;width:40px;height:24px;border-radius:20px;background:radial-gradient(circle at 12px 50%,white 8px,transparent 9px),#797783}
+:is(.theme-switch,#confirm-stop,.chat-option)[aria-checked=true]:after{background:radial-gradient(circle at 28px 50%,white 8px,transparent 9px),#8062ff}
 :root.dark{color-scheme:dark;--page:#121219;--panel:#1d1d29;--raised:#292938;--line:#414154;--text:#f6f5ff;--muted:#bdbbd0;--tint:#383056;--accent:#c5b5ff}
 .dark body,.dark #stage.paired{background:var(--page);color:var(--text)}
 .dark :is(header,footer,#presence span+span,#chat h2,#compose,#topics .hint,#translation-bar,#offer-list a+a,#country-list,#language-list){border-color:var(--line)}
@@ -766,6 +773,11 @@ dialog #topics #topic-count{margin-right:auto}
     <div id="chat-settings">
       <button type="button" id="confirm-stop" role="switch" aria-checked="true" aria-describedby="stop-hint">Confirm before stopping</button>
       <small id="stop-hint">Show “Really?” before ending a chat.<span> Esc confirms. A quick double Esc skips.</span></small>
+      <button type="button" id="auto-next" class="chat-option" role="switch" aria-checked="true" aria-describedby="next-hint">Automatic Next</button>
+      <small id="next-hint">Start searching when your partner leaves.</small>
+      <button type="button" id="chat-timer" class="chat-option" role="switch" aria-checked="false">Show chat timer</button>
+      <button type="button" id="connect-sound" class="chat-option" role="switch" aria-checked="false">Partner connected sound</button>
+      <button type="button" id="message-sound" class="chat-option" role="switch" aria-checked="false">Incoming message sound</button>
       <section id="translation-settings" hidden>
         <div><strong>Translation</strong><span>Translate messages to</span></div>
         <label for="reading">Language<select id="reading"></select></label>

@@ -853,6 +853,71 @@ window.addEventListener('storage',e=>{
     updateSearchTopics?.();
   }catch{}
 });
+function chatSwitch(id,initial,changed){
+  const button=$(id),key='hello.'+id;
+  let enabled=initial;
+  try{
+    const stored=localStorage.getItem(key);
+    if(stored!==null) enabled=stored==='true';
+  }catch{}
+  button.setAttribute('aria-checked',String(enabled));
+  button.onclick=()=>{
+    enabled=!enabled;
+    button.setAttribute('aria-checked',String(enabled));
+    try{localStorage.setItem(key,String(enabled));}catch{}
+    changed?.(enabled);
+  };
+  return ()=>enabled;
+}
+
+const elapsed=document.createElement('span');
+elapsed.id='chat-elapsed';
+elapsed.setAttribute('role','timer');
+elapsed.setAttribute('aria-label','Chat duration');
+let timerInterval,startedAt;
+const timerEnabled=chatSwitch('chat-timer',false,refreshTimer);
+function refreshTimer(){
+  clearInterval(timerInterval);
+  elapsed.remove();
+  if(!timerEnabled() || startedAt===undefined || !$('badge').querySelector('.connected')) return;
+  function tick(){
+    const seconds=Math.floor((performance.now()-startedAt)/1000);
+    const parts=[Math.floor(seconds/60)%60,seconds%60];
+    if(seconds>=3600) parts.unshift(Math.floor(seconds/3600));
+    elapsed.textContent=parts.map(n=>String(n).padStart(2,'0')).join(':');
+  }
+  tick();
+  $('badge').append(elapsed);
+  timerInterval=setInterval(tick,1000);
+}
+
+let syncAutoNext;
+const autoNext=chatSwitch('auto-next',true,enabled=>syncAutoNext?.(enabled));
+let soundContext;
+function enableAudio(){
+  if(!connectSound() && !messageSound()) return;
+  try{
+    soundContext??=new AudioContext();
+    if(soundContext.state!=='running') soundContext.resume().catch(()=>{});
+  }catch{} // Audio may be unavailable or blocked by the browser.
+}
+const connectSound=chatSwitch('connect-sound',false,enableAudio);
+const messageSound=chatSwitch('message-sound',false,enableAudio);
+function notifySound(connected){
+  if(!(connected?connectSound():messageSound()) || soundContext?.state!=='running') return;
+  const ctx=soundContext,now=ctx.currentTime;
+  const tone=ctx.createOscillator(), volume=ctx.createGain();
+  const end=now+(connected?0.24:0.14);
+  tone.frequency.setValueAtTime(connected?540:880,now);
+  tone.frequency.exponentialRampToValueAtTime(connected?810:740,end);
+  volume.gain.setValueAtTime(0,now);
+  volume.gain.linearRampToValueAtTime(0.065,now+0.012);
+  volume.gain.exponentialRampToValueAtTime(0.0001,end);
+  tone.connect(volume).connect(ctx.destination);
+  tone.start(now);
+  tone.stop(end);
+}
+
 const toggle=$('stop');
 const confirmStop=$('confirm-stop');
 let askBeforeStop=true, confirmingStop=false;
@@ -928,6 +993,7 @@ if(stopped){
 }
 toggle.onclick=begin;
 async function begin(){
+  enableAudio();
   if(!isSecureContext || !navigator.mediaDevices){
     $('alert').textContent='Open this page over HTTPS or localhost to use your camera and microphone.';
     return;
@@ -1140,6 +1206,8 @@ async function begin(){
   }
   function clearMatch(){
     cancelEscape();
+    startedAt=undefined;
+    refreshTimer();
     setReportAvailable(false);
     quickBlock.hidden=true;
     clearTimeout(current?.blurTimer);
@@ -1190,6 +1258,7 @@ async function begin(){
     clearTimeout(noticeTimer);
     $('notice').textContent='';
     syncTranslation=undefined;
+    syncAutoNext=undefined;
     reactions.destroy();
     window.removeEventListener('pagehide',onHide);
     clearMatch();
@@ -1260,6 +1329,7 @@ async function begin(){
     badge.classList.toggle('recovering',reconnecting);
     if(reconnecting){
       badge.textContent='Reconnecting…';
+      refreshTimer();
       return;
     }
     if(!call.stopSampling){badge.textContent='Connecting…';return;}
@@ -1275,6 +1345,11 @@ async function begin(){
       badge.append(flag);
     }
     showQuality(call,call.level||0);
+    if(startedAt===undefined){
+      startedAt=performance.now();
+      notifySound(true);
+    }
+    refreshTimer();
   }
   // Only the original offerer creates restart offers. Serialize with SDP and
   // candidate handling, including simultaneous requests from both browsers.
@@ -1408,7 +1483,12 @@ async function begin(){
     });
     refreshCountry();
     ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/random');
-    ws.onclose=e=>e.code===4003?finish('This browser has been banned from matching.'):failed();
+    ws.onclose=e=>{
+      if(ended) return;
+      if(e.code===4004) finish('Your partner left. Press Start to match again.');
+      else if(e.code===4003) finish('This browser has been banned from matching.');
+      else failed();
+    };
     ws.onmessage=({data})=>{
       if(ended) return;
       const m=JSON.parse(data);
@@ -1465,6 +1545,7 @@ async function begin(){
         if(current && m.match===current.id){
           if(!m.mine) showTyping(false);
           showMessage(m);
+          if(!m.mine) notifySound(false);
         }
       }else if(m.event==='track'){
         const call=current;
@@ -1473,7 +1554,10 @@ async function begin(){
     };
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
     updateSearchTopics=()=>rpc('topics',activeTopics()).catch(()=>{});
-    capabilities=rpc('join',{topics:activeTopics(),reading:translationTarget(),...choices()});
+    syncAutoNext=enabled=>{
+      if(ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({op:'autoNext',data:enabled}));
+    };
+    capabilities=rpc('join',{autoNext:autoNext(),topics:activeTopics(),reading:translationTarget(),...choices()});
     await capabilities;
   }catch(error){
     if(!local){

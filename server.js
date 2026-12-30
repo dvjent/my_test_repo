@@ -333,7 +333,9 @@ function separate(peer, skip, next=false) {
     member.consumers.clear();
   }
   if (skip) enqueue(peer);
-  enqueue(other);
+  // Respect the remaining partner's choice before any immediate rematch.
+  if(other.autoNext===false) other.ws.close(4004,'Partner left');
+  else enqueue(other);
 }
 
 const sockets = new WebSocketServer({server,path:'/random',maxPayload:1048576,verifyClient:({origin,req})=>
@@ -377,6 +379,7 @@ sockets.on('connection', (ws,req) => {
       Object.assign(peer,preferences({...data,country:''},filters));
       requireState(Array.isArray(topics));
       peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))].slice(0,personalCap || Infinity):[];
+      peer.autoNext=data.autoNext!==false;
       peer.reading=readingLanguages().includes(data.reading)?data.reading:'';
       joined=true;
       clearTimeout(timeout);
@@ -530,6 +533,10 @@ sockets.on('connection', (ws,req) => {
     if(ws.readyState!==1) return;
     let message;
     try{message=JSON.parse(raw)}catch{return ws.close(1007)}
+    if(message?.op==='autoNext'){
+      if(joined && typeof message.data==='boolean') peer.autoNext=message.data;
+      return;
+    }
     // One-way telemetry has no RPC reply and can arrive during negotiation.
     if(message?.op==='metrics'){
       const match=peer.match;
