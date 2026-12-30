@@ -283,7 +283,7 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
     min-height:0;overflow:hidden;container-type:size;
     padding-bottom:env(safe-area-inset-bottom);
   }
-  .in-call footer{display:none}
+  .in-call footer{flex:none;margin:0 auto;padding:3px 0}
   header,body:not(.in-call) header{padding:3px 0;border-bottom:0}
   header strong.row{gap:5px;font-size:23px}
   header strong svg{width:30px;height:30px}
@@ -643,6 +643,43 @@ dialog #topics #topic-count{margin-right:auto}
 #age-gate #leave-site{color:var(--accent,#5032ba);background:var(--tint,#eeeaff)}
 #age-gate a{display:block;text-align:center;color:var(--accent,#5032ba);font-size:14px;margin-top:18px}
 #age-error:not(:empty){display:block;margin-top:10px;color:var(--text,#a82c41)}
+/* Keep the match buttons below the conversation and the tools over the video. */
+@media(max-width:800px) and (orientation:portrait){
+  body:not(.in-call) main,.in-call main{
+    display:grid;container-type:inline-size;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,auto) minmax(min(37%,160px),1fr) auto;
+    flex:1;min-height:0;margin:0 auto;padding:3px 0 5px;gap:5px;
+  }
+  main:has(#stage) #video-panel{display:contents}
+  main:has(#stage) #video-panel #stage[data-layout]{grid-area:1/1;min-height:0;max-height:100%;align-self:stretch}
+  body main #video-panel #stage[data-layout=split]{height:min(36vw + 120px,405px)}
+  body:not(.in-call) main #panel,.in-call main #panel{
+    grid-area:2/1;min-height:0;overflow:auto;width:100%;margin:0 auto;align-self:stretch;
+  }
+  main #actions{
+    grid-area:1/1/4/2;align-self:stretch;display:grid;container-type:normal;grid-template-rows:subgrid;row-gap:inherit;
+    grid-template-columns:min(190px,57%) min(124px,39%);margin:0;pointer-events:none;
+  }
+  main #actions:has(#controls:not(.idle)){grid-template-columns:min(30%,150px) min(23%,124px)}
+  main #actions > :is(#stop,#next){grid-row:3;width:100%;pointer-events:auto}
+  main #controls{grid-area:1/1/2/-1;bottom:var(--inset)}
+  @media(max-height:480px){#stage{--dock:68px}}
+}
+@media(orientation:landscape) and (max-height:520px){
+  body:not(.in-call){height:100dvh;min-height:0;padding-bottom:env(safe-area-inset-bottom)}
+  body:not(.in-call) :is(header,footer){margin:0 auto;flex:none;padding:3px 0}
+  body:not(.in-call) main:has(#stage){
+    display:grid;grid-template-columns:60fr 40fr;grid-template-rows:minmax(0,1fr);
+    width:96%;max-width:none;flex:1;min-height:0;gap:12px;padding:3px 0;
+  }
+  body:not(.in-call) main:has(#stage) #panel{grid-area:1/2;overflow:auto;width:100%;height:100%;margin:0}
+  body:not(.in-call) main:has(#stage) #video-panel{
+    grid-area:1/1;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;margin:0;
+  }
+  body:not(.in-call) main #video-panel #stage[data-layout]{width:100%;min-height:0;flex:1;aspect-ratio:auto}
+  body:not(.in-call) #actions{flex:none}
+}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>

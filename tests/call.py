@@ -296,7 +296,8 @@ with sync_playwright() as pw:
         nxt=a.locator('#next').bounding_box()
         if width>800: assert [stop,nxt]==initial[width], (width,stop,initial[width])
         assert stop['y']==nxt['y'] and stop['x']+stop['width']<nxt['x']
-        assert 0<nxt['y']-stage['y']-stage['height']<=16
+        above=stage if width>800 else a.locator('#chat').bounding_box()
+        assert 0<nxt['y']-above['y']-above['height']<=16
         assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
         assert a.is_enabled('#next')
         badge=a.locator('#badge').bounding_box()
@@ -366,8 +367,15 @@ with sync_playwright() as pw:
                 video=a.locator('#video-panel').bounding_box()
                 assert video['x']+video['width']<=box['x'],(video,box)
                 assert abs(box['y']-video['y'])<1 and abs(box['height']-video['height'])<1,(box,video)
-            else:
-                assert a.is_hidden('footer')
+            if not desktop:
+                footer=a.locator('footer').bounding_box()
+                assert footer and footer['y']+footer['height']<=height+1
+                stop=a.locator('#stop').bounding_box()
+                assert stop['y']+stop['height']<=footer['y']
+                if height>=width:
+                    assert box['y']+box['height']<=stop['y']
+                    mic=a.locator('#mic').bounding_box()
+                    assert mic['y']+mic['height']<=stage['y']+stage['height']
             assert a.evaluate('streams.every((s,i)=>s===document.querySelectorAll("video")[i].srcObject)')
         print('Docked chat passed',width,height,flush=True)
     a.set_viewport_size({'width':375,'height':812})
@@ -379,7 +387,8 @@ with sync_playwright() as pw:
       Object.defineProperty(visualViewport,'height',{value:350,configurable:true});
       visualViewport.dispatchEvent(new Event('resize'));
     }''')
-    assert a.eval_on_selector('#send','s=>s.getBoundingClientRect().bottom<=350')
+    for selector in ['#send','#stop','footer']:
+        assert a.eval_on_selector(selector,'s=>s.getBoundingClientRect().bottom<=350')
     assert a.eval_on_selector('#messages','m=>m.scrollHeight>m.clientHeight')
     a.evaluate('''()=>{
       document.querySelector('#messages').replaceChildren();
