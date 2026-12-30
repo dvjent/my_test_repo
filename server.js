@@ -7,7 +7,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,peerAddress,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
@@ -88,6 +88,29 @@ const server = createServer((req,res) => {
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store'});
     const user=createHash('sha256').update(browserId(req)).digest('hex');
     return res.end(JSON.stringify({name:guestName(user),scope:contactKey(user,user)}));
+  }
+  if(req.url==='/friends'){
+    res.setHeader('Cache-Control','private, no-store');
+    if(!declared(req)) return res.writeHead(403).end();
+    const user=createHash('sha256').update(browserId(req)).digest('hex');
+    if(banned(user) || req.headers['x-guest']!==contactKey(user,user)) return res.writeHead(403).end();
+    const reply=()=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(friends.read(user)));
+    if(req.method==='GET') return reply();
+    const origin=(env.ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https'?'https://':'http://')+req.headers.host;
+    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')
+      return res.writeHead(403).end();
+    let body='';
+    req.setEncoding('utf8');
+    req.on('error',()=>res.destroy());
+    req.on('data',s=>{if(body.length<=1024) body+=s});
+    req.on('end',()=>{
+      if(body.length>1024) return res.writeHead(413).end();
+      try{
+        if(!friends.change(user,JSON.parse(body))) return res.writeHead(409).end();
+        reply();
+      }catch{res.writeHead(400).end()}
+    });
+    return;
   }
   if(req.url==='/age'){
     res.setHeader('Cache-Control','no-store');
@@ -176,7 +199,12 @@ const server = createServer((req,res) => {
     subscribers.add(res);
     const id=browserId(req);
     const disconnect=id && trends.connect(id);
-    const leave=activity.enter(createHash('sha256').update(id||randomUUID()).digest('hex'));
+    const viewer=createHash('sha256').update(id||randomUUID()).digest('hex');
+    const leave=activity.enter(viewer);
+    const unsubscribe=declared(req) && !banned(viewer) ? friends.subscribe(viewer,()=>{
+      if(!res.write('event: friends\ndata: update\n\n')) res.destroy();
+    }):null;
+    res.once('close',()=>unsubscribe?.());
     res.once('close',()=>{
       subscribers.delete(res);
       disconnect?.();
@@ -349,7 +377,7 @@ function tryMatch(peer){
     member.target = {id:match.id,user:partner.user};
     member.signals=0;
     member.send({event:'matched',match:match.id,
-      contact:{key:contactKey(member.user,partner.user),name:guestName(partner.user)},
+      contact:{key:contactKey(member.user,partner.user),name:guestName(partner.user),ticket:friends.ticket(member.user,partner.user)},
       reactions,liveReactions,sameCountry:match.sameCountry,flag:partner.flag,shared,language,mode:match.mode,
       ...(p2p?{offerer:member===peer,iceServers:iceServers()}:{})});
   }

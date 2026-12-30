@@ -1,3 +1,4 @@
+import {friendStore} from './friends.js';
 import {engagement} from './engagement.js';
 import {defaultTopicLimit} from './topics.js';
 import {ruleKey} from './trends.js';
@@ -299,6 +300,8 @@ const checkBan=db.prepare('SELECT 1 FROM bans WHERE subject=?');
 const pair=(a,b)=>[a,b].sort().join(':');
 export const blocked=(a,b)=>!!checkBlock.get(pair(a,b),Date.now());
 export const banned=user=>!!checkBan.get(user);
+export const friends=friendStore(db,blocked,banned);
+setInterval(()=>friends.prune(),3600000).unref();
 const expire=db.prepare('DELETE FROM blocks WHERE expires<=?');
 expire.run(Date.now());
 setInterval(()=>expire.run(Date.now()),60000).unref();
@@ -308,7 +311,10 @@ export function record(reporter,subject,reason,block,time=new Date().toISOString
   try{
     if(reason) insert.run(time,reporter,subject,reason,Number(block));
     const until=Date.parse(time)+86400000;
-    if(block && until>Date.now()) addBlock.run(pair(reporter,subject),until);
+    if(block && until>Date.now()){
+      addBlock.run(pair(reporter,subject),until);
+      friends.remove(reporter,subject);
+    }
     db.exec('COMMIT');
   }catch(err){
     db.exec('ROLLBACK');

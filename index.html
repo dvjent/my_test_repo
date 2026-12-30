@@ -852,6 +852,28 @@ dialog #topics #topic-count{margin-right:auto}
 @media(max-width:950px){#open-book span{display:none}#open-book{padding:7px}#partner-name{top:7px;left:7px;padding:9px 10px;font-size:13px;max-width:calc(100% - 110px)}}
 @media(max-width:500px){.in-call header #badge{padding-inline:6px}#open-book{margin-left:0}#greeting{width:auto;flex:1}}
 @media(max-width:540px){#book{margin:auto auto 0;width:100%;max-width:none;padding:18px 18px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}#partner-name em{font-size:11px}}
+#open-book{position:relative}
+#open-book.has-requests:after{content:"";position:absolute;right:-2px;top:-2px;background:#fc526e;width:10px;height:10px;border:2px solid var(--panel,#fff);border-radius:50%}
+#guest-row,#friend-action,#friend-privacy label{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#guest-row{margin:7px 0 13px}
+#guest-row #my-name{margin:0;font-size:13px}
+#book #privacy-book{padding:8px 9px;font-size:13px;gap:4px;color:var(--accent,#5138d6)}
+#book #privacy-book[aria-pressed=true]{background:var(--tint,#e9e5ff)}
+#book #book-tabs{gap:2px}
+#book #book-tabs button{padding:11px 3px;font-size:13px;white-space:nowrap}
+#book #requests{flex:1.45}
+#book .request-card{padding:0 0 12px;border-bottom:1px solid var(--line,#ddddea)}
+#book .request-card .person{border:none}
+#book .request-card button:not(.person),#book #friend-action button{padding:10px 12px;font-size:13px;display:inline-flex}
+#book .request-card button:not(.person){margin-right:6px}
+#book .primary{color:white;background:#6448e9}
+#book #friend-action{padding:10px 0;border-block:1px solid var(--line,#ddddea);margin:-6px 0 16px;flex-wrap:wrap}
+#book #friend-action small{margin:0;flex:1;min-width:85px;font-size:13px}
+#book .friend-online:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#39bb7d;margin-right:6px}
+#friend-privacy input{appearance:none;height:24px;min-height:0;width:40px;flex:none;border-radius:14px;cursor:pointer;background:radial-gradient(circle at 12px,#fff 8px,transparent 9px),#77758e;margin:0}
+#friend-privacy input:checked{background:radial-gradient(circle at 28px,#fff 8px,transparent 9px),#7553fa}
+#book #friend-privacy small{margin-bottom:20px}
+@media(max-width:355px){#book #book-tabs button{font-size:12px;padding-inline:1px}}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button><button hidden id="open-book" title="Connections" aria-label="Connections" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 5v1"/></svg><span>Connections</span></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -1094,8 +1116,15 @@ dialog #topics #topic-count{margin-right:auto}
 <dialog id="book" aria-labelledby="book-title">
   <div class="book-head"><h2 id="book-title">Connections</h2><button id="book-close" aria-label="Close connections">×</button></div>
   <div id="directory">
-    <div id="my-name"></div>
-    <div id="book-tabs"><button id="recent">Recent</button><button id="saved">Saved</button></div>
+    <div id="guest-row"><div id="my-name"></div><button id="privacy-book" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>Privacy</button></div>
+    <div id="book-tabs"><button id="recent">Recent</button><button id="saved">Saved</button><button id="friends-tab">Friends</button><button id="requests">Requests</button></div>
+    <div id="friend-privacy" hidden>
+      <h3>Friend privacy</h3>
+      <label>Allow friend requests<input type="checkbox" role="switch" id="allow-requests" disabled></label>
+      <small>Only people you matched with in the last 7 days can ask. Turning this off stops new requests. Existing requests can still be answered.</small>
+      <label>Show friends when I’m online<input type="checkbox" role="switch" id="share-online" disabled></label>
+      <small>Only mutual friends can see when this browser is on the site. Your private saves and notes stay on this device.</small>
+    </div>
     <input type="search" id="book-search" placeholder="Search connections" aria-label="Search connections">
     <div id="people"></div>
     <div id="history-options">
@@ -1106,6 +1135,7 @@ dialog #topics #topic-count{margin-right:auto}
   </div>
   <form id="contact-form" hidden>
     <div id="original"></div>
+    <div id="friend-action"></div>
     <label>Private nickname<input id="alias" maxlength="40" placeholder="Add a nickname" autocomplete="off"></label>
     <label>Private note<textarea id="memo" maxlength="240" rows="3" placeholder="What would you like to remember?"></textarea></label>
     <small>Only on this browser. Your partner won’t see your edits or receive a notification.</small>

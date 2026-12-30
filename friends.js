@@ -1,0 +1,130 @@
+import {createCipheriv,createDecipheriv,randomBytes,randomUUID} from 'node:crypto';
+import {contactKey,guestName} from './guest.js';
+
+const week=7*86400000;
+export function friendStore(db,blocked,banned){
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS friend_options(
+      owner TEXT PRIMARY KEY, requests INTEGER NOT NULL, visible INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS friendships(
+      pair TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL, sender TEXT NOT NULL,
+      recipient TEXT NOT NULL, state TEXT NOT NULL, changed INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS friend_sender ON friendships(sender);
+    CREATE INDEX IF NOT EXISTS friend_recipient ON friendships(recipient);
+    CREATE TABLE IF NOT EXISTS friend_limits(owner TEXT PRIMARY KEY, since INTEGER, sent INTEGER);
+    INSERT OR IGNORE INTO settings VALUES('friendTicketKey',hex(randomblob(32)));
+  `);
+  // A viewer-bound invitation lets a saved match request friendship later,
+  // without uploading their address book or keeping a server log of matches.
+  const secret=Buffer.from(db.prepare("SELECT value FROM settings WHERE name='friendTicketKey'").get().value,'hex');
+  function ticket(viewer,partner){
+    const iv=randomBytes(12);
+    const cipher=createCipheriv('aes-256-gcm',secret,iv);
+    cipher.setAAD(Buffer.from(viewer));
+    const body=cipher.update(JSON.stringify([partner,Date.now()+week]));
+    return Buffer.concat([iv,body,cipher.final(),cipher.getAuthTag()]).toString('base64url');
+  }
+  function resolve(viewer,token){
+    try{
+      const data=Buffer.from(token,'base64url');
+      const decipher=createDecipheriv('aes-256-gcm',secret,data.subarray(0,12));
+      decipher.setAAD(Buffer.from(viewer));
+      decipher.setAuthTag(data.subarray(-16));
+      const [user,expires]=JSON.parse(Buffer.concat([decipher.update(data.subarray(12,-16)),decipher.final()]));
+      if(expires>Date.now()) return user;
+    }catch{}
+  }
+  const key=(a,b)=>[a,b].sort().join(':');
+  const options=db.prepare('SELECT requests,visible FROM friend_options WHERE owner=?');
+  const rows=db.prepare("SELECT * FROM friendships WHERE (sender=? OR recipient=?) AND (state='friends' OR (state='pending' AND changed>?)) ORDER BY changed DESC");
+  const lookup=db.prepare('SELECT * FROM friendships WHERE id=? AND (sender=? OR recipient=?)');
+  const erase=db.prepare('DELETE FROM friendships WHERE pair=?');
+  const partner=(row,user)=>row.sender===user?row.recipient:row.sender;
+  const preferences=user=>options.get(user)??{requests:1,visible:0};
+  function snapshot(user,isOnline){
+    const prefs=preferences(user);
+    const items=[];
+    for(const row of rows.all(user,user,Date.now()-week)){
+      const other=partner(row,user);
+      if(banned(other)||blocked(user,other)) continue;
+      const state=row.state==='friends'?'friends':user===row.sender?'sent':'incoming';
+      items.push({id:row.id,key:contactKey(user,other),name:guestName(other),state,time:row.changed,
+        online:state==='friends' && !!preferences(other).visible && isOnline(other)});
+    }
+    return {requests:!!prefs.requests,visible:!!prefs.visible,items};
+  }
+  const listeners=new Map();
+  function notify(user){
+    for(const fn of listeners.get(user)||[]) fn();
+  }
+  function notifyFriends(user){
+    for(const row of rows.all(user,user,Date.now()-week))
+      if(row.state==='friends') notify(partner(row,user));
+  }
+  function subscribe(user,fn){
+    const group=listeners.get(user)||new Set();
+    listeners.set(user,group);
+    group.add(fn);
+    if(group.size===1 && preferences(user).visible) notifyFriends(user);
+    return ()=>{
+      group.delete(fn);
+      if(!group.size){
+        listeners.delete(user);
+        if(preferences(user).visible) notifyFriends(user);
+      }
+    };
+  }
+  function remove(a,b){
+    if(erase.run(key(a,b)).changes){notify(a);notify(b)}
+  }
+  // All checks and transitions run synchronously on the single SQLite writer.
+  function change(user,{action,id,ticket:token,value}){
+    const now=Date.now();
+    if(banned(user)) return false;
+    if(action==='requests'||action==='visible'){
+      if(typeof value!=='boolean') return false;
+      const prefs=preferences(user);
+      prefs[action]=Number(value);
+      db.prepare('INSERT OR REPLACE INTO friend_options VALUES(?,?,?)').run(user,prefs.requests,prefs.visible);
+      notify(user);
+      if(action==='visible') notifyFriends(user);
+      return true;
+    }
+    let other;
+    if(action==='send'){
+      if(typeof token!=='string') return false;
+      other=resolve(user,token);
+      if(!other || other===user || banned(other) || blocked(user,other) || !preferences(other).requests) return false;
+      const pair=key(user,other);
+      const old=db.prepare('SELECT state,changed FROM friendships WHERE pair=?').get(pair);
+      if(old && (old.state==='friends'||old.changed>now-week)) return false;
+      const quota=db.prepare('SELECT * FROM friend_limits WHERE owner=?').get(user);
+      const fresh=!quota || quota.since<=now-3600000;
+      if(!fresh && quota.sent>=10) return false;
+      db.prepare('INSERT OR REPLACE INTO friend_limits VALUES(?,?,?)').run(user,fresh?now:quota.since,fresh?1:quota.sent+1);
+      db.prepare("INSERT OR REPLACE INTO friendships VALUES(?,?,?,?,'pending',?)").run(pair,randomUUID(),user,other,now);
+    }else{
+      if(typeof id!=='string') return false;
+      const row=lookup.get(id,user,user);
+      if(!row) return false;
+      other=partner(row,user);
+      if(row.state==='friends'){
+        if(action!=='remove') return false;
+      }else{
+        if(row.state!=='pending'||row.changed<=now-week) return false;
+        if(user===row.sender?action!=='cancel':!['accept','decline'].includes(action)) return false;
+        if(action==='accept' && (blocked(user,other)||banned(other))) return false;
+      }
+      db.prepare('UPDATE friendships SET state=?,changed=? WHERE id=?').run(action==='accept'?'friends':'closed',now,id);
+    }
+    notify(user);
+    notify(other);
+    return true;
+  }
+  function prune(){
+    db.prepare("DELETE FROM friendships WHERE state!='friends' AND changed<=?").run(Date.now()-week);
+    db.prepare('DELETE FROM friend_limits WHERE since<=?').run(Date.now()-3600000);
+  }
+  prune();
+  return {ticket,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+}

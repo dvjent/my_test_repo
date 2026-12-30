@@ -1,0 +1,57 @@
+"""Use only with a disposable local service and fresh browser profiles."""
+from playwright.sync_api import sync_playwright,expect
+from age import enter_chat_site
+import os
+url=os.environ['APP_URL']
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
+        args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+    a=browser.new_page(viewport=dict(width=1280,height=800))
+    b=browser.new_page(viewport=dict(width=320,height=640),has_touch=True,is_mobile=True)
+    errors=[]
+    for p in (a,b):
+        p.set_default_timeout(12000)
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        p.on('dialog',lambda d:d.accept())
+        enter_chat_site(p,url)
+        p.click('#stop')
+    for p in (a,b): p.wait_for_selector('#partner-name')
+    a.click('#partner-name')
+    a.fill('#alias','Test nickname')
+    a.fill('#memo','Private note')
+    a.click('#keep')
+    a.click('#open-book')
+    a.click('#saved')
+    a.click('.person')
+    a.click('[data-action=send]')
+    a.wait_for_selector('[data-action=cancel]')
+    b.tap('#open-book.has-requests')
+    assert 'Test nickname' not in b.inner_text('#book')
+    assert 'Private note' not in b.inner_text('#book')
+    b.tap('[data-action=accept]')
+    b.tap('#friends-tab')
+    b.wait_for_selector('#people .person')
+    a.wait_for_selector('[data-action=remove]')
+    a.click('#back-book')
+    a.click('#friends-tab')
+    expect(a.locator('#people')).to_contain_text('Mutual friends')
+    b.tap('#privacy-book')
+    b.tap('#share-online')
+    a.wait_for_selector('.friend-online')
+    b.tap('#share-online')
+    a.wait_for_selector('.friend-online',state='detached')
+    b.tap('#allow-requests')
+    expect(b.locator('#allow-requests')).not_to_be_checked()
+    assert b.evaluate("document.getElementById('book').scrollWidth<=document.getElementById('book').clientWidth")
+    b.tap('#book-close')
+    a.click('#people .person')
+    a.click('[data-action=remove]')
+    b.tap('#open-book')
+    b.tap('#friends-tab')
+    expect(b.locator('#people .person')).to_have_count(0)
+    a.click('#back-book')
+    a.click('#saved')
+    expect(a.locator('.person')).to_contain_text('Test nickname')
+    assert not errors,errors
+    browser.close()
+    print('Desktop and mobile friend checks passed')

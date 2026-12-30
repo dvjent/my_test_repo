@@ -852,6 +852,8 @@ for(const type of ['pointerdown','pointermove','keydown','wheel','touchstart','f
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) active()});
 let splashStarted=false;
 const presence=new EventSource('/presence');
+presence.addEventListener('friends',()=>contacts.sync());
+presence.addEventListener('open',()=>contacts.sync());
 let initialSnapshot=true;
 presence.onopen=()=>{initialSnapshot=true};
 presence.onmessage=({data})=>{
