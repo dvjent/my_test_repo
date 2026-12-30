@@ -22,6 +22,7 @@ with sync_playwright() as pw:
     url=os.getenv('APP_URL','http://localhost:3300')
     def waiting(page):
         page.locator('#search-label').wait_for()
+        page.locator('#wait-estimate').wait_for()
         assert page.is_hidden('#badge')
         assert page.is_hidden('#safety') and page.is_disabled('#safety')
         assert page.eval_on_selector('#remote','v=>!v.srcObject')
@@ -48,6 +49,7 @@ with sync_playwright() as pw:
             assert page.locator('#messages img').count()==0
     def connected(page):
         page.get_by_text('Connected',exact=True).wait_for()
+        assert page.is_hidden('#wait-estimate')
         page.wait_for_function("""async () => {
           const v=document.querySelector('#remote');
           return v.videoWidth>0 && v.currentTime>0 && v.srcObject.getAudioTracks().length===1

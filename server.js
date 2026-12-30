@@ -1,3 +1,4 @@
+import {recentPairs,scoreMatch,waitHistory} from './matching.js';
 import {topicPresence} from './trends.js';
 import {readingLanguages,translateIncoming} from './translation.js';
 import {monitorTurn,turnHealth} from './turn-health.js';
@@ -193,6 +194,16 @@ const server = createServer((req,res) => {
   res.end(file[1]);
 });
 const waiting = new Set();
+const history=recentPairs(),waits=waitHistory();
+function updateEstimate(peer,event='estimate'){
+  const seconds=waits.estimate(peer,Date.now());
+  if(event==='waiting' || seconds!==peer.estimate) peer.send({event,seconds});
+  peer.estimate=seconds;
+}
+setInterval(()=>{
+  history.prune(Date.now());
+  for(const p of waiting) updateEstimate(p);
+},5000).unref();
 function blockPeers(user){
   return Array.from(online).filter(p=>p.user===user).map(p=>({id:p.id,...p.client}));
 }
@@ -238,10 +249,13 @@ function refreshFilters(){
 function enqueue(peer) {
   if (peer.ws.readyState !== 1) return;
   activity.search(peer);
+  peer.queuedAt=Date.now();
+  peer.queued=false;
   waiting.add(peer);
   peer.flexible=false;
   if(tryMatch(peer)) return;
-  peer.send({event:'waiting'});
+  peer.queued=true;
+  updateEstimate(peer,'waiting');
   scheduleFallback(peer);
 }
 
@@ -256,7 +270,10 @@ function scheduleFallback(peer){
   }
 }
 
-function dequeue(peer){
+function dequeue(peer,matched=false){
+  if(waiting.has(peer)) waits.record(peer,Date.now(),matched);
+  clearTimeout(peer.retry);
+  peer.retry=null;
   clearTimeout(peer.fallback);
   peer.fallback=null;
   waiting.delete(peer);
@@ -265,7 +282,8 @@ function dequeue(peer){
 const reactions=['❤️','😂','👍','😮','😢','🔥'];
 function tryMatch(peer){
   if(peer.ws.readyState!==1) return false;
-  let best=-1;
+  const now=Date.now();
+  let best=-Infinity,retryAt=Infinity;
   const choices=[];
   peer.country=peer.flag=peer.lookupCountry();
   for(const p of waiting){
@@ -280,10 +298,15 @@ function tryMatch(peer){
     const shared=peer.topics.filter(t=>theirs.has(t)).sort();
     if(!shared.length && (p.topics.length || peer.topics.length) &&
        !peer.flexible && !p.flexible) continue;
-    const score=shared.length+(peer.topics.length+1)*(
-      (language?3:0)+
-      Number(peer.destinations.includes(p.country))+
-      Number(p.destinations.includes(peer.country)));
+    const recent=history.has(peer.user,p.user,now);
+    const readyAt=Math.max(peer.queuedAt,p.queuedAt)+3000;
+    if(recent && now<readyAt){
+      retryAt=Math.min(retryAt,readyAt);
+      continue;
+    }
+    const affinity=scoreMatch(peer,p,shared.length,language);
+    // New partners always outrank repeats. A modest bonus rewards time in queue.
+    const score=(affinity??0)+Math.min(15,Math.floor((now-p.queuedAt)/2000))-(recent?150:0);
     if(score<best) continue;
     if(score>best){
       choices.length=0;
@@ -291,10 +314,18 @@ function tryMatch(peer){
     }
     choices.push({other:p,shared,language});
   }
-  if(!choices.length) return false;
+  if(!choices.length){
+    if(retryAt!==Infinity){
+      clearTimeout(peer.retry);
+      peer.retry=setTimeout(()=>{
+        if(waiting.has(peer) && tryMatch(peer)) broadcast();
+      },retryAt-now);
+    }
+    return false;
+  }
   const {other,shared,language}=choices[randomInt(choices.length)];
-  dequeue(peer);
-  dequeue(other);
+  dequeue(peer,true);
+  dequeue(other,true);
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
   const p2p=mediaMode()==='p2p' && turnConfigured();
   const match = {controller:new AbortController(),sequence:0,id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
@@ -321,6 +352,7 @@ function separate(peer, skip, next=false) {
   match.metrics.finish();
   match.controller.abort();
   const other = match.peers.find(p=>p!==peer);
+  history.remember(peer.user,other.user,Date.now());
   for (const member of match.peers) {
     member.previous = member.target;
     member.target = null;

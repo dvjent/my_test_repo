@@ -1204,7 +1204,27 @@ async function begin(){
       if(current===call && !call.blocking) shield(false);
     },3000);
   }
+  const waitLabel=$('wait-estimate');
+  let waitInterval,waitingSince;
+  function showEstimate(seconds){
+    clearInterval(waitInterval);
+    waitLabel.hidden=false;
+    if(Number.isFinite(seconds)){
+      const duration=seconds<90?seconds+' sec':Math.round(seconds/60)+' min';
+      waitLabel.textContent='Estimated wait remaining · '+duration;
+      return;
+    }
+    // With sparse traffic, show the actual time in queue instead of guessing.
+    function elapsedWait(){
+      const age=Math.floor((performance.now()-waitingSince)/1000);
+      waitLabel.textContent='Waiting '+Math.floor(age/60)+':'+String(age%60).padStart(2,'0')+' · No estimate yet';
+    }
+    elapsedWait();
+    waitInterval=setInterval(elapsedWait,1000);
+  }
   function clearMatch(){
+    clearInterval(waitInterval);
+    waitLabel.hidden=true;
     cancelEscape();
     startedAt=undefined;
     refreshTimer();
@@ -1492,8 +1512,13 @@ async function begin(){
     ws.onmessage=({data})=>{
       if(ended) return;
       const m=JSON.parse(data);
-      if(m.event==='waiting') search();
-      else if(m.event==='matched'){
+      if(m.event==='waiting'){
+        search();
+        waitingSince=performance.now();
+        showEstimate(m.seconds);
+      }else if(m.event==='estimate'){
+        if(!$('search-label').hidden) showEstimate(m.seconds);
+      }else if(m.event==='matched'){
         offersVisible(false);
         clearMatch();
         status('Connecting…','We found a partner. Setting up video…','Connecting…');
