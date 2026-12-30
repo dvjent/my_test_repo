@@ -11,10 +11,24 @@ with sync_playwright() as pw:
     url=os.environ['APP_URL']
     for p in (a,b):
         p.add_init_script("""window.tones=[];
-          const play=OscillatorNode.prototype.start;
-          OscillatorNode.prototype.start=function(...args){
-            tones.push(this.context.state); return play.apply(this,args)
-          }""")
+          // Sample each notification after its gain envelope, before speaker output.
+          const link=GainNode.prototype.connect;
+          GainNode.prototype.connect=function(dest,...args){
+            if(dest===this.context.destination){
+              window.sound=this.context;
+              const meter=sound.createAnalyser(), data=new Float32Array(2048);
+              link.call(this,meter);
+              const sample={peak:0,state:sound.state};
+              tones.push(sample);
+              const interval=setInterval(()=>{
+                meter.getFloatTimeDomainData(data);
+                for(const value of data) sample.peak=Math.max(sample.peak,Math.abs(value));
+              },10);
+              setTimeout(()=>clearInterval(interval),600);
+            }
+            return link.call(this,dest,...args)
+          }
+""")
         enter_chat_site(p,url)
         p.click('#setup-gear')
         p.click('#setup-chat-tab')
@@ -22,18 +36,21 @@ with sync_playwright() as pw:
         for option in ['#chat-timer','#message-sound','#connect-sound']:
             assert not p.is_checked(option)
             p.click(option)
+        p.wait_for_function('()=>tones.length===2 && tones.every(t=>t.peak>0.1)',timeout=3000)
         assert p.eval_on_selector('#setup-dialog','d=>d.scrollWidth<=d.clientWidth')
         p.click('#setup-done')
         p.reload()
         p.click('#stop')
     for p in (a,b):
         expect(p.locator('#chat-elapsed')).to_be_visible(timeout=20000)
-        assert p.evaluate('tones')==['running']
+        p.wait_for_function('()=>tones.length===1 && tones[0].peak>0.1',timeout=3000)
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    b.evaluate('sound.suspend()')
     a.fill('#message','hello')
     a.press('#message','Enter')
     expect(b.locator('.bubble')).to_have_text('hello')
-    assert b.evaluate('tones.length')==2 and a.evaluate('tones.length')==1
+    b.wait_for_function('()=>tones.length===2 && tones[1].peak>0.1',timeout=3000)
+    assert a.evaluate('tones.length')==1
     expect(b.locator('#chat-elapsed')).not_to_have_text('00:00')
     b.tap('#stage')
     b.tap('#open-devices')

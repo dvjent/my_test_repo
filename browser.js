@@ -894,24 +894,40 @@ function refreshTimer(){
 let syncAutoNext;
 const autoNext=chatSwitch('auto-next',true,enabled=>syncAutoNext?.(enabled));
 let soundContext;
-function enableAudio(){
+const connectSound=chatSwitch('connect-sound',false,on=>{if(on) notifySound(true);});
+const messageSound=chatSwitch('message-sound',false,on=>{if(on) notifySound(false);});
+async function enableAudio(){
   if(!connectSound() && !messageSound()) return;
   try{
-    soundContext??=new AudioContext();
-    if(soundContext.state!=='running') soundContext.resume().catch(()=>{});
-  }catch{} // Audio may be unavailable or blocked by the browser.
+    if(!soundContext || soundContext.state==='closed'){
+      soundContext=new (window.AudioContext || window.webkitAudioContext)();
+    }
+    const ctx=soundContext;
+    if(ctx.state!=='running'){
+      // A browser may defer resume until another gesture. Don't replay stale alerts.
+      await Promise.race([ctx.resume(),new Promise(resolve=>setTimeout(resolve,750))]);
+    }
+    if(ctx.state==='running') return ctx;
+  }catch{} // Playback restrictions should never interrupt a call.
 }
-const connectSound=chatSwitch('connect-sound',false,enableAudio);
-const messageSound=chatSwitch('message-sound',false,enableAudio);
-function notifySound(connected){
-  if(!(connected?connectSound():messageSound()) || soundContext?.state!=='running') return;
-  const ctx=soundContext,now=ctx.currentTime;
+function unlockSound(){
+  if(soundContext?.state!=='running' && (connectSound() || messageSound())) enableAudio();
+}
+document.addEventListener('click',unlockSound,true);
+document.addEventListener('keydown',unlockSound,true);
+async function notifySound(connected){
+  const enabled=connected?connectSound:messageSound;
+  if(!enabled()) return;
+  const ctx=await enableAudio();
+  if(!ctx || !enabled()) return;
+  const now=ctx.currentTime;
   const tone=ctx.createOscillator(), volume=ctx.createGain();
-  const end=now+(connected?0.24:0.14);
+  const end=now+(connected?0.42:0.30);
   tone.frequency.setValueAtTime(connected?540:880,now);
   tone.frequency.exponentialRampToValueAtTime(connected?810:740,end);
   volume.gain.setValueAtTime(0,now);
-  volume.gain.linearRampToValueAtTime(0.065,now+0.012);
+  volume.gain.linearRampToValueAtTime(0.18,now+0.015);
+  volume.gain.setValueAtTime(0.18,now+(connected?0.16:0.10));
   volume.gain.exponentialRampToValueAtTime(0.0001,end);
   tone.connect(volume).connect(ctx.destination);
   tone.start(now);
