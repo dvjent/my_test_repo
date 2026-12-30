@@ -40,7 +40,22 @@ with sync_playwright() as pw:
         p.click('#disconnect-sound')
         expect(p.locator('#sound-level')).to_have_text('0%')
         assert p.evaluate('tones.length')==0
+        slider.scroll_into_view_if_needed()
+        box=slider.bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        if p is a:
+            p.mouse.move(box['x']+8,y)
+            p.mouse.down()
+            p.mouse.move(x,y,steps=8)
+            expect(slider).to_have_value('50')
+            assert p.evaluate('tones.length')==0
+            p.mouse.up()
+        else:
+            p.touchscreen.tap(x,y)
+        p.wait_for_function('()=>tones.length===1 && tones[0].peak>0.05 && tones[0].peak<0.095',timeout=3000)
         slider.press('End')
+        p.wait_for_function('()=>tones.length===2 && tones[1].peak>0.1',timeout=3000)
+        p.evaluate('tones.length=0')
         for option in ['#disconnect-sound','#chat-timer','#message-sound','#connect-sound']:
             assert not p.is_checked(option)
             p.click(option)

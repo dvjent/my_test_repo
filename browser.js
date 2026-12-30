@@ -917,8 +917,10 @@ const sounds={
 for(const [name,sound] of Object.entries(sounds)){
   sound.enabled=chatSwitch(name+'-sound',false,on=>{if(on) notifySound(name);});
 }
-async function enableAudio(){
-  if(!soundVolume.valueAsNumber || !Object.values(sounds).some(sound=>sound.enabled())) return;
+// The range commits on release, while input keeps the percentage live.
+soundVolume.onchange=()=>notifySound('message',{preview:true});
+async function enableAudio(preview=false){
+  if(!soundVolume.valueAsNumber || (!preview && !Object.values(sounds).some(sound=>sound.enabled()))) return;
   try{
     if(!soundContext || soundContext.state==='closed'){
       soundContext=new (window.AudioContext || window.webkitAudioContext)();
@@ -936,12 +938,12 @@ function unlockSound(){
 }
 document.addEventListener('click',unlockSound,true);
 document.addEventListener('keydown',unlockSound,true);
-async function notifySound(name){
+async function notifySound(name,{preview=false}={}){
   const {enabled,from,to,duration,hold}=sounds[name];
-  if(!enabled()) return;
-  const ctx=await enableAudio();
+  if(!preview && !enabled()) return;
+  const ctx=await enableAudio(preview);
   const peak=0.18*soundVolume.valueAsNumber/100;
-  if(!ctx || !enabled() || !peak) return;
+  if(!ctx || (!preview && !enabled()) || !peak) return;
   const now=ctx.currentTime;
   const tone=ctx.createOscillator(), volume=ctx.createGain();
   const end=now+duration;
