@@ -373,6 +373,7 @@ with sync_playwright() as pw:
                 stop=a.locator('#stop').bounding_box()
                 assert stop['y']+stop['height']<=footer['y']
                 if height>=width:
+                    assert abs(box['x']-stage['x'])<1 and abs(box['width']-stage['width'])<1
                     assert box['y']+box['height']<=stop['y']
                     mic=a.locator('#mic').bounding_box()
                     assert mic['y']+mic['height']<=stage['y']+stage['height']

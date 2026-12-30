@@ -654,7 +654,7 @@ dialog #topics #topic-count{margin-right:auto}
   main:has(#stage) #video-panel{display:contents}
   main:has(#stage) #video-panel #stage[data-layout]{grid-area:1/1;min-height:0;max-height:100%;align-self:stretch}
   body main #video-panel #stage[data-layout=split]{height:min(36vw + 120px,405px)}
-  body:not(.in-call) main #panel,.in-call main #panel{
+  body:not(.in-call) main #panel,.in-call main:has(#stage) #panel.chatting{
     grid-area:2/1;min-height:0;overflow:auto;width:100%;margin:0 auto;align-self:stretch;
   }
   main #actions{
