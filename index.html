@@ -590,6 +590,8 @@ header strong svg,#presence{flex:none}
 .settings-tabs{display:flex;padding:4px;background:#f0eef8;border-radius:14px;margin-bottom:18px;gap:4px}
 .settings-tabs button{flex:1;padding-inline:4px;height:40px;border-radius:11px;color:#524e67;background:transparent;font-size:15px}
 @media(max-width:360px){.settings-tabs button{font-size:13px;padding-inline:2px}}
+#chat-settings label[for="sound-volume"]{display:flex;justify-content:space-between;margin:6px 2px 0}
+#sound-volume{width:100%;height:32px;margin:0;display:block;accent-color:#8062ff;cursor:pointer}
 #chat-settings :is(#stop-hint,#next-hint){margin:0 0 6px}
 #stop-hint span{display:none}
 @media(min-width:801px) and (min-height:521px) and (pointer:fine) and (hover:hover){
@@ -779,7 +781,10 @@ dialog #topics #topic-count{margin-right:auto}
       <small id="next-hint">Start searching when your partner leaves.</small>
       <button type="button" id="chat-timer" class="chat-option" role="switch" aria-checked="false">Show chat timer</button>
       <button type="button" id="connect-sound" class="chat-option" role="switch" aria-checked="false">Partner connected sound</button>
+      <button type="button" id="disconnect-sound" class="chat-option" role="switch" aria-checked="false">Partner disconnected sound</button>
       <button type="button" id="message-sound" class="chat-option" role="switch" aria-checked="false">Incoming message sound</button>
+      <label for="sound-volume">Notification volume<span id="sound-level" aria-hidden="true">100%</span></label>
+      <input id="sound-volume" type="range" min="0" max="100" value="100">
       <section id="translation-settings" hidden>
         <div><strong>Translation</strong><span>Translate messages to</span></div>
         <label for="reading">Language<select id="reading"></select></label>

@@ -33,25 +33,38 @@ with sync_playwright() as pw:
         p.click('#setup-gear')
         p.click('#setup-chat-tab')
         assert p.is_checked('#auto-next')
-        for option in ['#chat-timer','#message-sound','#connect-sound']:
+        slider=p.locator('#sound-volume')
+        expect(slider).to_have_value('100')
+        slider.press('Home')
+        p.click('#disconnect-sound')
+        p.click('#disconnect-sound')
+        expect(p.locator('#sound-level')).to_have_text('0%')
+        assert p.evaluate('tones.length')==0
+        slider.press('End')
+        for option in ['#disconnect-sound','#chat-timer','#message-sound','#connect-sound']:
             assert not p.is_checked(option)
             p.click(option)
-        p.wait_for_function('()=>tones.length===2 && tones.every(t=>t.peak>0.1)',timeout=3000)
+        p.wait_for_function('()=>tones.length===3 && tones.every(t=>t.peak>0.1)',timeout=3000)
         assert p.eval_on_selector('#setup-dialog','d=>d.scrollWidth<=d.clientWidth')
+        for _ in range(5):
+            slider.press('PageDown')
+        expect(slider).to_have_value('50')
         p.click('#setup-done')
         p.reload()
+        expect(p.locator('#sound-volume')).to_have_value('50')
         p.click('#stop')
     for p in (a,b):
         expect(p.locator('#chat-elapsed')).to_be_visible(timeout=20000)
-        p.wait_for_function('()=>tones.length===1 && tones[0].peak>0.1',timeout=3000)
+        p.wait_for_function('()=>tones.length===1 && tones[0].peak>0.05 && tones[0].peak<0.095',timeout=3000)
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
     b.evaluate('sound.suspend()')
     a.fill('#message','hello')
     a.press('#message','Enter')
     expect(b.locator('.bubble')).to_have_text('hello')
-    b.wait_for_function('()=>tones.length===2 && tones[1].peak>0.1',timeout=3000)
+    b.wait_for_function('()=>tones.length===2 && tones[1].peak>0.05 && tones[1].peak<0.095',timeout=3000)
     assert a.evaluate('tones.length')==1
     expect(b.locator('#chat-elapsed')).not_to_have_text('00:00')
+    b.wait_for_selector('#stage.paired:not(.shielded)')
     b.tap('#stage')
     b.tap('#open-devices')
     b.click('#live-chat-tab')
@@ -69,6 +82,8 @@ with sync_playwright() as pw:
     assert b.evaluate("!document.querySelector('#local').srcObject.active")
     expect(a.locator('#search-label')).to_be_visible()
     expect(a.locator('#chat-elapsed')).to_be_hidden()
+    b.wait_for_function('()=>tones.length===3 && tones[2].peak>0.05 && tones[2].peak<0.095',timeout=3000)
+    assert a.evaluate('tones.length')==1
     b.click('#stop')
     expect(a.locator('#chat-elapsed')).to_be_visible(timeout=20000)
     expect(b.locator('#badge .connected')).to_be_attached(timeout=20000)
@@ -77,5 +92,7 @@ with sync_playwright() as pw:
     for p in (a,b):
         expect(p.locator('#search-label')).to_be_visible()
         expect(p.locator('#chat-elapsed')).to_be_hidden()
+    a.wait_for_function('()=>tones.length===3 && tones[2].peak>0.05 && tones[2].peak<0.095',timeout=3000)
+    assert b.evaluate('tones.length')==4
     browser.close()
     print('Chat settings, timer, audio, manual Next and both partner departure preferences passed')

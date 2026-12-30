@@ -894,10 +894,31 @@ function refreshTimer(){
 let syncAutoNext;
 const autoNext=chatSwitch('auto-next',true,enabled=>syncAutoNext?.(enabled));
 let soundContext;
-const connectSound=chatSwitch('connect-sound',false,on=>{if(on) notifySound(true);});
-const messageSound=chatSwitch('message-sound',false,on=>{if(on) notifySound(false);});
+const soundVolume=$('sound-volume');
+try{
+  const stored=localStorage.getItem('hello.sound-volume');
+  if(stored!==null && /^([0-9]{1,2}|100)$/.test(stored)) soundVolume.value=stored;
+}catch{}
+function showVolume(){
+  const percent=soundVolume.value+'%';
+  $('sound-level').textContent=percent;
+  soundVolume.setAttribute('aria-valuetext',percent);
+}
+showVolume();
+soundVolume.oninput=()=>{
+  showVolume();
+  try{localStorage.setItem('hello.sound-volume',soundVolume.value);}catch{}
+};
+const sounds={
+  connect:{from:540,to:810,duration:0.42,hold:0.16},
+  disconnect:{from:660,to:330,duration:0.42,hold:0.16},
+  message:{from:880,to:740,duration:0.30,hold:0.10}
+};
+for(const [name,sound] of Object.entries(sounds)){
+  sound.enabled=chatSwitch(name+'-sound',false,on=>{if(on) notifySound(name);});
+}
 async function enableAudio(){
-  if(!connectSound() && !messageSound()) return;
+  if(!soundVolume.valueAsNumber || !Object.values(sounds).some(sound=>sound.enabled())) return;
   try{
     if(!soundContext || soundContext.state==='closed'){
       soundContext=new (window.AudioContext || window.webkitAudioContext)();
@@ -911,23 +932,24 @@ async function enableAudio(){
   }catch{} // Playback restrictions should never interrupt a call.
 }
 function unlockSound(){
-  if(soundContext?.state!=='running' && (connectSound() || messageSound())) enableAudio();
+  if(soundContext?.state!=='running') enableAudio();
 }
 document.addEventListener('click',unlockSound,true);
 document.addEventListener('keydown',unlockSound,true);
-async function notifySound(connected){
-  const enabled=connected?connectSound:messageSound;
+async function notifySound(name){
+  const {enabled,from,to,duration,hold}=sounds[name];
   if(!enabled()) return;
   const ctx=await enableAudio();
-  if(!ctx || !enabled()) return;
+  const peak=0.18*soundVolume.valueAsNumber/100;
+  if(!ctx || !enabled() || !peak) return;
   const now=ctx.currentTime;
   const tone=ctx.createOscillator(), volume=ctx.createGain();
-  const end=now+(connected?0.42:0.30);
-  tone.frequency.setValueAtTime(connected?540:880,now);
-  tone.frequency.exponentialRampToValueAtTime(connected?810:740,end);
+  const end=now+duration;
+  tone.frequency.setValueAtTime(from,now);
+  tone.frequency.exponentialRampToValueAtTime(to,end);
   volume.gain.setValueAtTime(0,now);
-  volume.gain.linearRampToValueAtTime(0.18,now+0.015);
-  volume.gain.setValueAtTime(0.18,now+(connected?0.16:0.10));
+  volume.gain.linearRampToValueAtTime(peak,now+0.015);
+  volume.gain.setValueAtTime(peak,now+hold);
   volume.gain.exponentialRampToValueAtTime(0.0001,end);
   tone.connect(volume).connect(ctx.destination);
   tone.start(now);
@@ -1383,7 +1405,7 @@ async function begin(){
     showQuality(call,call.level||0);
     if(startedAt===undefined){
       startedAt=performance.now();
-      notifySound(true);
+      notifySound('connect');
     }
     refreshTimer();
   }
@@ -1521,13 +1543,18 @@ async function begin(){
     ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/random');
     ws.onclose=e=>{
       if(ended) return;
-      if(e.code===4004) finish('Your partner left. Press Start to match again.');
+      if(e.code===4004){
+        if(startedAt!==undefined) notifySound('disconnect');
+        finish('Your partner left. Press Start to match again.');
+      }
       else if(e.code===4003) finish('This browser has been banned from matching.');
       else failed();
     };
     ws.onmessage=({data})=>{
       if(ended) return;
       const m=JSON.parse(data);
+      // Automatic Next can rematch immediately. Local skips already cleared startedAt.
+      if(startedAt!==undefined && (m.event==='waiting' || m.event==='matched')) notifySound('disconnect');
       if(m.event==='waiting'){
         search();
         waitingSince=performance.now();
@@ -1586,7 +1613,7 @@ async function begin(){
         if(current && m.match===current.id){
           if(!m.mine) showTyping(false);
           showMessage(m);
-          if(!m.mine) notifySound(false);
+          if(!m.mine) notifySound('message');
         }
       }else if(m.event==='track'){
         const call=current;
