@@ -850,7 +850,7 @@ dialog #topics #topic-count{margin-right:auto}
 #book #clear-recent,#book #remove-contact{background:none;color:var(--accent,#573fce);margin:8px auto 0;padding:7px}
 #book #book-error:empty{display:none}
 @media(max-width:950px){#open-book span{display:none}#open-book{padding:7px}#partner-name{top:7px;left:7px;padding:9px 10px;font-size:13px;max-width:calc(100% - 110px)}}
-@media(max-width:500px){.in-call header{grid-template-columns:minmax(0,1fr) auto auto}.in-call header #badge{padding-inline:6px}#open-book{margin-left:0}#greeting{width:auto;flex:1}}
+@media(max-width:500px){.in-call header #badge{padding-inline:6px}#open-book{margin-left:0}#greeting{width:auto;flex:1}}
 @media(max-width:540px){#book{margin:auto auto 0;width:100%;max-width:none;padding:18px 18px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}#partner-name em{font-size:11px}}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button><button hidden id="open-book" title="Connections" aria-label="Connections" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 5v1"/></svg><span>Connections</span></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
