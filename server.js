@@ -1,3 +1,4 @@
+import {guestName,contactKey} from './guest.js';
 import {recentPairs,scoreMatch,waitHistory} from './matching.js';
 import {topicPresence} from './trends.js';
 import {readingLanguages,translateIncoming} from './translation.js';
@@ -83,6 +84,11 @@ function declared(req){
   return !!id && req.headers.cookie.split(/; */).includes('adult_session='+declaration(id));
 }
 const server = createServer((req,res) => {
+  if(req.method==='GET' && req.url==='/guest' && declared(req)){
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store'});
+    const user=createHash('sha256').update(browserId(req)).digest('hex');
+    return res.end(JSON.stringify({name:guestName(user),scope:contactKey(user,user)}));
+  }
   if(req.url==='/age'){
     res.setHeader('Cache-Control','no-store');
     if(req.method==='GET'){
@@ -342,7 +348,9 @@ function tryMatch(peer){
     const partner=match.peers.find(p=>p!==member);
     member.target = {id:match.id,user:partner.user};
     member.signals=0;
-    member.send({event:'matched',match:match.id,reactions,liveReactions,sameCountry:match.sameCountry,flag:partner.flag,shared,language,mode:match.mode,
+    member.send({event:'matched',match:match.id,
+      contact:{key:contactKey(member.user,partner.user),name:guestName(partner.user)},
+      reactions,liveReactions,sameCountry:match.sameCountry,flag:partner.flag,shared,language,mode:match.mode,
       ...(p2p?{offerer:member===peer,iceServers:iceServers()}:{})});
   }
   return true;
@@ -444,6 +452,7 @@ sockets.on('connection', (ws,req) => {
       requireState(d.reason===null || ['harassment','sexual','underage','spam','other'].includes(d.reason));
       requireState(d.block || d.reason);
       record(user,target.user,target.reported?null:d.reason,d.block);
+      if(d.block) send({event:'forgetContact',key:contactKey(user,target.user)});
       if(d.reason) target.reported=true;
       if(d.block && peer.target===target){
         separate(peer,true);

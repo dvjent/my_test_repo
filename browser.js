@@ -1,3 +1,4 @@
+import {connections} from './contacts.js';
 import {startSplash} from './splash.js';
 import emojiRegex from 'emoji-regex';
 import {recovery} from './quality.js';
@@ -7,6 +8,8 @@ import {capture,deviceControls,deviceSetup} from './devices.js';
 import {publicTopics,topicKey,defaultTopicLimit,countries,genders,languages} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
+const contacts=connections();
+fetch('/guest').then(r=>r.json()).then(profile=>contacts.init(profile)).catch(()=>{});
 const next=$('next');
 const layouts=[...$('layouts').querySelectorAll('button[data-layout]')];
 function selectLayout(name){
@@ -1375,6 +1378,7 @@ async function begin(){
     clearInterval(waitInterval);
     waitLabel.hidden=true;
     cancelEscape();
+    contacts.end();
     startedAt=undefined;
     live.configure();
     refreshTimer();
@@ -1517,6 +1521,7 @@ async function begin(){
     }
     showQuality(call,call.level||0);
     if(startedAt===undefined){
+      contacts.begin(call.contact);
       startedAt=performance.now();
       notifySound('connect');
     }
@@ -1666,6 +1671,7 @@ async function begin(){
     ws.onmessage=({data})=>{
       if(ended) return;
       const m=JSON.parse(data);
+      if(m.event==='forgetContact') return contacts.forget(m.key);
       // Automatic Next can rematch immediately. Local skips already cleared startedAt.
       if(startedAt!==undefined && (m.event==='waiting' || m.event==='matched')) notifySound('disconnect');
       if(m.event==='waiting'){
@@ -1695,7 +1701,7 @@ async function begin(){
             shared.append(names);
           }
         }
-        const call=current={outputs:{},id:m.match,flag:m.flag,stream:new MediaStream(),
+        const call=current={outputs:{},id:m.match,contact:m.contact,flag:m.flag,stream:new MediaStream(),
           offerer:m.offerer,lastOffer:-Infinity,bars:document.createElement('span')};
         shield(true);
         call.bars.className='quality';

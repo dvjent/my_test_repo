@@ -4,6 +4,8 @@
 !package-lock.json
 !browser.js
 !splash.js
+!guest.js
+!contacts.js
 !theme.js
 !age.js
 !server.js
