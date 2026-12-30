@@ -279,7 +279,11 @@ function dequeue(peer,matched=false){
   waiting.delete(peer);
 }
 
-const liveReactions=['👍','👏','❤️','😂','🎉'];
+const liveReactions=[
+  '👍','👏','❤️','😂','🎉',
+  '🔥','😍','😮','😢','😘',
+  '🤣','👋','💯','🌹','⭐'
+];
 const reactions=['❤️','😂','👍','😮','😢','🔥'];
 function tryMatch(peer){
   if(peer.ws.readyState!==1) return false;

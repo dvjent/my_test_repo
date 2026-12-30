@@ -380,6 +380,17 @@ with sync_playwright() as pw:
             assert a.evaluate('streams.every((s,i)=>s===document.querySelectorAll("video")[i].srcObject)')
         print('Docked chat passed',width,height,flush=True)
     a.set_viewport_size({'width':375,'height':812})
+    def check_reaction_grid(page):
+        page.click('#live-toggle')
+        buttons=page.locator('#live-menu button')
+        assert buttons.all_text_contents()==['👍','👏','❤️','😂','🎉','🔥','😍','😮','😢','😘','🤣','👋','💯','🌹','⭐']
+        assert buttons.evaluate_all('''buttons=>{
+          const boxes=buttons.map(b=>b.getBoundingClientRect());
+          return new Set(boxes.map(r=>r.x)).size===5 && new Set(boxes.map(r=>r.y)).size===3 &&
+            boxes.every((r,i)=>document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===buttons[i]);
+        }''')
+        page.keyboard.press('Escape')
+        assert page.is_hidden('#live-menu') and page.is_enabled('#next')
     a.focus('#message')
     a.evaluate('''()=>{
       const log=document.querySelector('#messages');
@@ -391,6 +402,7 @@ with sync_playwright() as pw:
     for selector in ['#send','#stop','footer']:
         assert a.eval_on_selector(selector,'s=>s.getBoundingClientRect().bottom<=350')
     assert a.eval_on_selector('#messages','m=>m.scrollHeight>m.clientHeight')
+    check_reaction_grid(a)
     a.evaluate('''()=>{
       document.querySelector('#messages').replaceChildren();
       delete visualViewport.height;
@@ -450,9 +462,7 @@ with sync_playwright() as pw:
     b.locator('#messages .reaction-strip').wait_for(state='detached')
     # Live reactions reach both videos without adding a chat message.
     before=a.locator('#messages .bubble').count()
-    a.click('#live-toggle')
-    a.keyboard.press('Escape')
-    assert a.is_hidden('#live-menu') and a.is_enabled('#next')
+    check_reaction_grid(a)
     a.click('#live-toggle')
     a.click('#live-menu button[aria-label="Celebrate"]')
     for page in [a,b]:

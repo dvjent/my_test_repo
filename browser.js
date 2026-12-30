@@ -182,7 +182,25 @@ function appendChatText(container,text){
 const live=setupLiveReactions();
 function setupLiveReactions(){
   const toggle=$('live-toggle'),menu=$('live-menu'),effects=$('live-effects');
-  const labels={'👍':'Thumbs up','👏':'Applause','❤️':'Love','😂':'Laugh','🎉':'Celebrate'};
+  const styles={
+    '👍':['Thumbs up','rise'], '👏':['Applause','burst'], '❤️':['Love','heartbeat'],
+    '😂':['Laugh','bounce'], '🎉':['Celebrate','party','confetti'],
+    '🔥':['Fire','flame','ember'], '😍':['Adore','fountain','heart'],
+    '😮':['Wow','expand','ray'], '😢':['Sad','rain','drop'], '😘':['Kiss','kiss','heart'],
+    '🤣':['Hilarious','roll'], '👋':['Hello','wave'], '💯':['Perfect','zoom'],
+    '🌹':['Rose','drift','petal'], '⭐':['Star','spiral','spark']
+  };
+  // The full picker can be taller than the chat when the phone keyboard opens.
+  function positionMenu(){
+    if(menu.hidden) return;
+    const form=$('compose').getBoundingClientRect();
+    const top=window.visualViewport?.offsetTop || 0;
+    menu.style.left=Math.max(4,form.right-menu.offsetWidth-5)+'px';
+    menu.style.top=Math.max(top+4,form.top-menu.offsetHeight-5)+'px';
+  }
+  new ResizeObserver(positionMenu).observe($('chat'));
+  window.visualViewport?.addEventListener('resize',positionMenu);
+  window.addEventListener('resize',positionMenu);
   function close(){
     menu.hidden=true;
     toggle.setAttribute('aria-expanded','false');
@@ -203,6 +221,7 @@ function setupLiveReactions(){
     if(!menu.hidden) return close();
     closeEmojis();
     menu.hidden=false;
+    positionMenu();
     toggle.setAttribute('aria-expanded','true');
     menu.firstElementChild?.focus({preventScroll:true});
   };
@@ -220,7 +239,8 @@ function setupLiveReactions(){
       const button=document.createElement('button');
       button.type='button';
       button.textContent=emoji;
-      button.setAttribute('aria-label',labels[emoji] || emoji);
+      button.title=styles[emoji]?.[0] || emoji;
+      button.setAttribute('aria-label',button.title);
       button.onclick=()=>{
         close();
         toggle.focus({preventScroll:true});
@@ -230,7 +250,8 @@ function setupLiveReactions(){
     }
   }
   function show(emoji){
-    if(toggle.hidden || !Object.hasOwn(labels,emoji)) return;
+    if(toggle.hidden || !Object.hasOwn(styles,emoji)) return;
+    const [,motion,accent]=styles[emoji];
     // Separate starting zones keep the three paths readable on narrow screens.
     const direction=Math.random()<0.5?-1:1;
     for(let i=0;i<3;i++){
@@ -240,7 +261,18 @@ function setupLiveReactions(){
       item.style.setProperty('--start',(13+Math.random()*10)+'%');
       item.style.setProperty('--sway',direction*(i===1?-1:1)*(25+Math.random()*24)+'%');
       item.style.setProperty('--period',(650+i*220+Math.random()*160)+'ms');
-      item.onanimationend=()=>item.remove();
+      item.style.setProperty('--lane',i-1);
+      item.style.setProperty('--motion','reaction-'+motion);
+      if(accent){
+        for(let j=0;j<6;j++){
+          const bit=document.createElement('i');
+          bit.className=accent;
+          bit.style.setProperty('--angle',(j*60+Math.random()*24)+'deg');
+          bit.style.setProperty('--delay',(j*80)+'ms');
+          item.append(bit);
+        }
+      }
+      item.onanimationend=e=>{if(e.target===item) item.remove();};
       if(effects.childElementCount>=15) effects.firstElementChild.remove();
       effects.append(item);
       setTimeout(()=>item.remove(),3000);

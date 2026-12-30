@@ -223,30 +223,134 @@ header{margin-bottom:0}
 #compose #live-toggle{background:transparent;color:var(--muted,#626078);transform:none;flex:none}
 #compose #live-toggle:is(:hover,[aria-expanded=true]){color:var(--accent,#6448e9);background:var(--tint,#eeeaff)}
 #live-menu{
-  position:absolute;bottom:calc(100% + 5px);right:5px;z-index:5;display:flex;padding:4px;
+  position:fixed;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px;
+  width:230px;max-height:calc(var(--visible,100dvh) - 8px);overflow:auto;
   max-width:calc(100% - 10px);border-radius:18px;border:1px solid var(--line,#dedde6);
   box-shadow:0 6px 24px #10102030;background:var(--panel,white)
 }
-#compose #live-menu button{background:transparent;font:24px 'Chat Emoji',sans-serif;width:44px;height:44px;min-width:0;border-radius:13px}
+#compose #live-menu button{background:transparent;font:24px 'Chat Emoji',sans-serif;width:100%;height:44px;min-width:0;border-radius:13px}
 #compose #live-menu button:is(:hover,:focus-visible){background:var(--tint,#eeeaff)}
 #live-effects{position:absolute;inset:8% 0 0;z-index:2;pointer-events:none;overflow:hidden}
 #live-effects span{
   position:absolute;bottom:var(--start);font:clamp(30px,7cqw,56px)/1.2 'Chat Emoji',sans-serif;
   filter:drop-shadow(0 3px 5px #10102555);
-  animation:reaction-rise 2.4s linear both,reaction-sway var(--period) ease-in-out infinite alternate
+  animation:var(--motion) 2.4s ease-in-out both,reaction-opacity 2.4s linear both,reaction-sway var(--period) ease-in-out infinite alternate
 }
 @keyframes reaction-rise{
-  0%{opacity:0;transform:scale(1);animation-timing-function:ease-in-out}
-  12%{opacity:1}
-  50%{transform:scale(1.55);animation-timing-function:ease-in-out}
-  72%{opacity:1}
-  100%{bottom:85%;opacity:0;transform:scale(1)}
+  0%{transform:scale(1)}
+  50%{transform:scale(1.55)}
+  100%{bottom:85%;transform:scale(1)}
 }
 @keyframes reaction-sway{
   from{translate:calc(-50% - var(--sway))}
   to{translate:calc(-50% + var(--sway))}
 }
+/* A shared fade and sway keep the timing consistent across the three lanes. */
+@keyframes reaction-opacity{0%,100%{opacity:0}10%,74%{opacity:1}}
+@keyframes reaction-burst{
+  0%{bottom:28%;transform:translateX(calc(-25cqw * var(--lane))) scale(.3)}
+  28%{bottom:54%;transform:translateX(calc(4cqw * var(--lane))) rotate(-14deg) scale(1.6)}
+  40%,60%{transform:rotate(13deg) scale(1.15)}
+  50%,70%{transform:rotate(-10deg) scale(1.45)}
+  100%{bottom:68%;transform:scale(1)}
+}
+@keyframes reaction-heartbeat{
+  0%,34%,55%,77%,100%{transform:scale(1)}
+  22%,44%,66%{transform:scale(1.55)}
+  100%{bottom:77%}
+}
+@keyframes reaction-bounce{
+  0%,46%,78%,100%{bottom:14%;transform:scale(1.15,.88)}
+  22%{bottom:68%;transform:rotate(16deg) scale(1.5)}
+  62%{bottom:47%;transform:rotate(-18deg) scale(1.3)}
+  89%{bottom:30%;transform:scale(1)}
+}
+@keyframes reaction-party{
+  0%{transform:rotate(-35deg) scale(.7)}
+  25%{bottom:45%;transform:rotate(10deg) scale(1.6)}
+  45%{transform:rotate(-12deg) scale(1.2)}
+  65%{transform:rotate(8deg) scale(1.4)}
+  100%{bottom:70%;transform:scale(1)}
+}
+@keyframes reaction-flame{
+  0%{transform:scale(.75)}
+  21%,49%,72%{transform:skewX(-8deg) scale(1.15,1.6)}
+  34%,60%{transform:skewX(7deg) scale(1.45,1.15)}
+  100%{bottom:86%;transform:scale(1)}
+}
+@keyframes reaction-fountain{
+  0%{bottom:9%;transform:translateX(calc(-26cqw * var(--lane))) scale(.6)}
+  44%{bottom:70%;transform:translateX(calc(-10cqw * var(--lane))) scale(1.5)}
+  100%{bottom:20%;transform:rotate(calc(22deg * var(--lane)))}
+}
+@keyframes reaction-expand{
+  0%{bottom:38%;transform:scale(.25)}
+  30%{transform:scale(1.85)}
+  50%{transform:scale(1.2)}
+  65%{transform:scale(1.55)}
+  100%{bottom:55%;transform:scale(1)}
+}
+@keyframes reaction-rain{
+  0%{bottom:90%;transform:scale(.85)}
+  54%{transform:scale(1.4)}
+  100%{bottom:3%;transform:scale(1)}
+}
+@keyframes reaction-kiss{
+  0%{transform:rotate(-16deg)}
+  38%{transform:translateX(-25%) rotate(-9deg) scale(1.5)}
+  58%{transform:translateX(30%) rotate(12deg) scale(1.35)}
+  100%{bottom:78%;transform:rotate(-8deg)}
+}
+@keyframes reaction-roll{
+  0%{bottom:18%;transform:translateX(-55%) rotate(-130deg)}
+  25%{bottom:59%;transform:translateX(-30%) rotate(-40deg) scale(1.4)}
+  50%{bottom:14%;transform:rotate(50deg) scale(1.1)}
+  75%{bottom:48%;transform:translateX(30%) rotate(140deg) scale(1.4)}
+  100%{bottom:18%;transform:translateX(55%) rotate(230deg)}
+}
+@keyframes reaction-wave{
+  0%{transform:rotate(-12deg)}
+  18%,44%,70%{transform:translateX(20%) rotate(30deg) scale(1.35)}
+  31%,57%,83%{transform:translateX(-20%) rotate(-33deg) scale(1.45)}
+  100%{bottom:66%;transform:rotate(0deg)}
+}
+@keyframes reaction-zoom{
+  0%{bottom:31%;transform:scale(.3) rotate(-15deg)}
+  24%{transform:scale(1.7) rotate(6deg)}
+  40%,70%{transform:scale(1.1)}
+  55%,82%{transform:scale(1.45)}
+  100%{bottom:50%;transform:scale(1)}
+}
+@keyframes reaction-drift{
+  0%{bottom:85%;transform:rotate(25deg)}
+  32%{transform:translateX(-30%) rotate(-30deg) scale(1.25)}
+  60%{transform:translateX(30%) rotate(22deg) scale(1.45)}
+  100%{bottom:12%;transform:rotate(-21deg)}
+}
+@keyframes reaction-spiral{
+  0%{transform:rotate(0deg) translateX(.55em) scale(1)}
+  50%{transform:rotate(360deg) translateX(.7em) scale(1.4)}
+  100%{bottom:82%;transform:rotate(720deg) translateX(.25em) scale(1)}
+}
+#live-effects i{
+  position:absolute;top:45%;left:45%;width:.12em;height:.22em;background:#ffce48;
+  animation:reaction-scatter 1.45s ease-out calc(.25s + var(--delay)) both
+}
+#live-effects .confetti:nth-child(even){background:#5de8dc}
+#live-effects .confetti:nth-child(3n){background:#ff599b}
+#live-effects .spark{width:.3em;height:.3em;background:#fff8aa;clip-path:polygon(50% 0,63% 36%,100% 50%,63% 64%,50% 100%,37% 64%,0 50%,37% 36%)}
+#live-effects .ray{height:.34em;border-radius:1em}
+#live-effects .heart{width:.31em;height:.29em;background:#ff4875;clip-path:polygon(50% 100%,0 42%,0 18%,22% 0,50% 18%,78% 0,100% 18%,100% 42%)}
+#live-effects .ember,#live-effects .drop,#live-effects .petal{border-radius:80% 10%;background:#ff8226}
+#live-effects .drop{background:#6fcfff}
+#live-effects .petal{background:#ff4b72;width:.2em;height:.26em}
+@keyframes reaction-scatter{
+  0%{opacity:0;transform:rotate(var(--angle)) translateY(-.4em) scale(.4)}
+  18%,60%{opacity:1}
+  100%{opacity:0;transform:rotate(var(--angle)) translateY(-1.45em) rotate(120deg) scale(.7)}
+}
 @media(prefers-reduced-motion:reduce){
+  #live-effects i{display:none;animation:none}
   #live-effects span{bottom:40%;transform:translateX(-50%);animation:reaction-fade 1.5s both}
 }
 @keyframes reaction-fade{0%,100%{opacity:0}15%,75%{opacity:1}}
