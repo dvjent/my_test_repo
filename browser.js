@@ -8,6 +8,41 @@ import {capture,deviceControls,deviceSetup} from './devices.js';
 import {publicTopics,topicKey,defaultTopicLimit,countries,genders,languages} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
+// Firefox can expose native media UI even underneath a transparent overlay.
+// Keep playback on the original element, but only paint frames into the stage.
+if(CSS.supports('-moz-appearance','none')){
+  for(const video of document.querySelectorAll('video')){
+    const view=document.createElement('canvas');
+    const ctx=view.getContext('2d',{alpha:false});
+    if(!ctx) continue;
+    view.id=video.id+'-view';
+    view.setAttribute('aria-hidden','true');
+    const sync=()=>{view.className='video-frame '+video.className};
+    sync();
+    new MutationObserver(sync).observe(video,{attributes:true,attributeFilter:['class']});
+    video.before(view);
+    let frame;
+    function draw(){
+      if(video.paused || !video.srcObject) return;
+      if(video.readyState>=2 && video.videoWidth && video.videoHeight){
+        if(view.width!==video.videoWidth) view.width=video.videoWidth;
+        if(view.height!==video.videoHeight) view.height=video.videoHeight;
+        ctx.drawImage(video,0,0);
+      }
+      frame=video.requestVideoFrameCallback ? video.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
+    }
+    function stop(){
+      if(video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frame);
+      else cancelAnimationFrame(frame);
+      ctx.clearRect(0,0,view.width,view.height);
+    }
+    video.addEventListener('playing',()=>{stop();draw()});
+    video.addEventListener('emptied',stop);
+  }
+}
+$('stage').addEventListener('contextmenu',event=>{
+  if(!event.target.closest('button')) event.preventDefault();
+});
 const contacts=connections();
 fetch('/guest').then(r=>r.json()).then(profile=>contacts.init(profile)).catch(()=>{});
 const next=$('next');
@@ -1411,6 +1446,7 @@ async function begin(){
     $('badge').classList.remove('recovering');
     old?.stopSampling?.();
     clearTimeout(old?.timer);
+    clearTimeout(old?.playPrompt);
     old?.pc?.close();
     old?.send?.close();
     old?.recv?.close();
@@ -1625,9 +1661,11 @@ async function begin(){
   function playRemote(call){
     if(call.stream.getTracks().length!==2 || call!==current) return;
     const video=$('remote');
+    if(video.srcObject===call.stream) return;
     video.srcObject=call.stream;
     video.onplaying=()=>{
       if(current!==call) return;
+      clearTimeout(call.playPrompt);
       $('play-remote').hidden=true;
       clearTimeout(call.timer);
       if(!call.stopSampling){
@@ -1639,11 +1677,15 @@ async function begin(){
       connectionBadge(call,!!call.reconnecting);
     };
     video.hidden=false;
-    video.play().catch(()=>{
-      if(current!==call) return;
-      $('play-remote').hidden=false;
-      $('stage').classList.add('paired');
-      $('intro').textContent='Press Play video to hear your partner.';
+    video.play().catch(error=>{
+      if(error.name!=='NotAllowedError' || current!==call) return;
+      // Track negotiation can race autoplay. Only prompt if playback stays paused.
+      const check=()=>{
+        if(current!==call || video.srcObject!==call.stream || !video.paused) return;
+        $('play-remote').hidden=false;
+        $('stage').classList.add('paired');
+      };
+      call.playPrompt=setTimeout(check,750);
     });
   }
   try{
