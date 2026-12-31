@@ -366,7 +366,7 @@ function messageReactions(log,send){
   }
   function later(){clearTimeout(leave);leave=setTimeout(close,280);}
   listen(log,'pointerover',e=>{
-    const bubble=e.target.closest('.bubble');
+    const bubble=e.target.closest('.bubble:not(.mine)');
     if(menu.contains(document.activeElement) || !$('emoji-picker').hidden || !$('live-menu').hidden) return;
     if(e.pointerType==='mouse' && bubble && !bubble.contains(e.relatedTarget)) open(bubble);
   });
@@ -378,7 +378,7 @@ function messageReactions(log,send){
   listen(document,'pointerdown',e=>{if(!menu.contains(e.target) && !log.contains(e.target)) close();});
   listen(log,'pointerdown',e=>{
     close();
-    const bubble=e.target.closest('.bubble');
+    const bubble=e.target.closest('.bubble:not(.mine)');
     if(!bubble || e.pointerType==='mouse' || !e.isPrimary) return;
     origin=e;
     hold=setTimeout(()=>open(bubble),450);
@@ -387,9 +387,9 @@ function messageReactions(log,send){
     if(origin && Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)>10) cancelHold();
   });
   for(const type of ['pointercancel','pointerup']) listen(document,type,cancelHold);
-  listen(log,'contextmenu',e=>{if((origin || active) && e.target.closest('.bubble')) e.preventDefault();});
+  listen(log,'contextmenu',e=>{if((origin || active) && e.target.closest('.bubble:not(.mine)')) e.preventDefault();});
   listen(log,'keydown',e=>{
-    if(e.target.matches('.bubble') && ['Enter',' '].includes(e.key)){
+    if(e.target.matches('.bubble:not(.mine)') && ['Enter',' '].includes(e.key)){
       e.preventDefault();
       open(e.target,true);
     }
@@ -1251,8 +1251,10 @@ async function begin(video){
     const bubble=document.createElement('div');
     bubble.className=mine?'bubble mine':'bubble';
     bubble.dataset.sequence=sequence;
-    bubble.tabIndex=0;
-    bubble.setAttribute('aria-keyshortcuts','Enter Space');
+    if(!mine){
+      bubble.tabIndex=0;
+      bubble.setAttribute('aria-keyshortcuts','Enter Space');
+    }
     bubble.dir='auto';
     appendChatText(bubble,text);
     if(!mine && target && target===translationTarget()){

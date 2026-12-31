@@ -424,7 +424,7 @@ function tryMatch(peer){
 function connectPair(peer,other,shared,language,friendship=null){
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
   const p2p=mediaMode()==='p2p' && turnConfigured();
-  const match = {friendship,controller:new AbortController(),sequence:0,id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
+  const match = {friendship,controller:new AbortController(),sequence:0,authors:[],id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
   match.sameCountry=Boolean(peer.country && peer.country===other.country);
   match.metrics=connections.start(match.mode);
   activity.pair(match);
@@ -641,6 +641,7 @@ sockets.on('connection', (ws,req) => {
         // Only the current pair can react to messages still in the 100-message history.
         else requireState(Number.isSafeInteger(sequence) && sequence>Math.max(0,match.sequence-100) &&
           sequence<=match.sequence && (emoji==='' || reactions.includes(emoji)));
+        if(!live && match.authors[sequence%100]!==partner.id) return {sent:false};
         const now=Date.now();
         if(now-reactionWindow>=5000){reactionWindow=now;reactionCount=0;}
         if(++reactionCount>15) return {limited:true};
@@ -659,6 +660,8 @@ sockets.on('connection', (ws,req) => {
         if(++chatCount>10) return {limited:true};
         requireState(partner.ws.readyState===1);
         const message={event:'chat',match:id,sequence:++match.sequence,text:d.trim()};
+        // Keep sender IDs only for the last 100 messages, without storing their text.
+        match.authors[message.sequence%100]=peer.id;
         const target=match.sameCountry?'':partner.reading;
         partner.send({...message,target});
         send({...message,mine:true});

@@ -457,15 +457,19 @@ with sync_playwright() as pw:
                 last.textContent==='🥳🥲🫣😶‍🌫️' && last.getBoundingClientRect().top>=
                 last.previousElementSibling.getBoundingClientRect().bottom;
         }""")
-    target=a.locator('#messages .bubble').last
+    own=a.locator('#messages .mine').last
+    target=a.locator('#messages .bubble:not(.mine)').last
     a.click('#emoji-toggle')
     a.locator('#messages .bubble').first.dispatch_event('pointerover',{'pointerType':'mouse'})
     assert a.is_visible('#emoji-picker') and a.is_hidden('#reactions')
     a.click('#emoji-toggle')
     a.hover('#stage')
+    own.hover()
+    assert a.is_hidden('#reactions')
+    assert own.get_attribute('aria-keyshortcuts') is None
     target.hover()
     a.locator('#reactions button').first.click()
-    b.locator('#messages .bubble').last.locator('.reaction-strip').filter(has_text='❤️').wait_for()
+    b.locator('#messages .mine').last.locator('.reaction-strip').filter(has_text='❤️').wait_for()
     target.locator('.reaction-strip .own').wait_for()
     a.hover('#stage')
     target.press('Enter')
