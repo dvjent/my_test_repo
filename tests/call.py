@@ -358,8 +358,16 @@ with sync_playwright() as pw:
                 assert stage['width']>width*.55 and stage['height']>height*.65,stage
                 if width>=1800:
                     assert fixed[0]["width"]>=590, fixed[0]
-                assert a.is_visible('#backdrop')
                 assert a.evaluate('document.documentElement.scrollHeight<=innerHeight')
+            assert a.is_hidden('#backdrop')
+            for feed in ['#remote','#local']:
+                assert a.eval_on_selector(feed,"v=>getComputedStyle(v).backgroundColor") == 'rgb(239, 237, 248)'
+            if desktop:
+                a.evaluate("document.documentElement.classList.add('dark')")
+                try:
+                    assert a.is_visible('#backdrop')
+                finally:
+                    a.evaluate("document.documentElement.classList.remove('dark')")
             for selector in ['#message','#send','#stop','#next','#mic','#cam','#safety']:
                 assert a.eval_on_selector(selector,'b=>{const r=b.getBoundingClientRect();return r.height>0 && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth}'),(width,height,selector,a.locator(selector).bounding_box())
             box=a.locator('#chat').bounding_box()
