@@ -197,7 +197,8 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   };
   function updateVideo(next){
     const previous=video;
-    video=next;
+    // The active matching tab handles priority invitations in its video panel.
+    video=next?.priority?null:next;
     clearInterval(clock);
     if(!video){
       if(previous){

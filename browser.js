@@ -792,7 +792,7 @@ function syncTrends(){
     button.title=selected?'Already in your topics':'Add to your topics';
     button.disabled=!selected && full();
   }
-  if(searching) $('intro').textContent=[$('selected').textContent,topics.size?'Shared topics first.':''].filter(Boolean).join(' ');
+  if(searching && $('priority-invite').hidden) $('intro').textContent=[$('selected').textContent,topics.size?'Shared topics first.':''].filter(Boolean).join(' ');
 }
 function showTrends(items){
   const list=$('trend-list');
@@ -1398,6 +1398,7 @@ async function begin(video){
     waitInterval=setInterval(elapsedWait,1000);
   }
   function clearMatch(){
+    hidePriority();
     clearInterval(waitInterval);
     waitLabel.hidden=true;
     cancelEscape();
@@ -1439,6 +1440,41 @@ async function begin(video){
     shield(false);
     $('stage').classList.remove('paired');
   }
+  const card=$('priority-invite');
+  let invitation,countdown;
+  function hidePriority(){
+    clearInterval(countdown);
+    invitation=null;
+    card.hidden=true;
+    $('priority-avatar').replaceChildren();
+  }
+  function presentInvite(m){
+    search();
+    invitation=m;
+    $('priority-name').textContent=contacts.inviteIdentity(m.contact,$('priority-avatar'));
+    $('priority-accept').disabled=$('priority-decline').disabled=false;
+    $('intro').textContent='Random matching paused for a friend invitation.';
+    card.hidden=false;
+    const until=Date.now()+m.remaining;
+    function tick(){
+      const left=Math.max(0,Math.ceil((until-Date.now())/1000));
+      $('priority-time').textContent=left+'s';
+      if(!left) $('priority-accept').disabled=true;
+    }
+    tick();
+    countdown=setInterval(tick,500);
+  }
+  async function answer(accept){
+    const offer=invitation;
+    if(!offer || ended) return;
+    $('priority-accept').disabled=$('priority-decline').disabled=true;
+    try{
+      await rpc('answerInvite',{invite:offer.invite,accept});
+    }catch{if(invitation===offer) failed()}
+    if(invitation===offer) $('priority-accept').disabled=$('priority-decline').disabled=false;
+  }
+  $('priority-accept').onclick=()=>answer(true);
+  $('priority-decline').onclick=()=>answer(false);
   function search(){
     offersVisible(false);
     clearMatch();
@@ -1713,12 +1749,23 @@ async function begin(video){
     ws.onmessage=({data})=>{
       if(ended) return;
       const m=JSON.parse(data);
+      if(m.event==='friendInvite') return presentInvite(m);
+      if(m.event==='friendAccepted'){
+        if(invitation?.invite!==m.invite) return failed();
+        video={invite:m.invite,id:m.id};
+        clearMatch();
+        next.hidden=true;
+        $('stage').classList.add('private-call');
+        toggle.querySelector('span').textContent='End call';
+        status('Private call','Waiting for your friend…','Connecting…');
+        return;
+      }
       if(m.event==='forgetContact') return contacts.forget(m.key);
       // Automatic Next can rematch immediately. Local skips already cleared startedAt.
       if(startedAt!==undefined && (m.event==='waiting' || m.event==='matched')) notifySound('disconnect');
       if(m.event==='waiting'){
         search();
-        waitingSince=performance.now();
+        waitingSince=performance.now()-(m.elapsed||0);
         showEstimate(m.seconds);
       }else if(m.event==='estimate'){
         if(!$('search-label').hidden) showEstimate(m.seconds);
@@ -1792,7 +1839,7 @@ async function begin(video){
     };
     if(ended) return ws.close();
     capabilities=rpc(video?'joinPrivate':'join',{
-      video,autoNext:video?false:autoNext(),topics:activeTopics(),reading:translationTarget(),...choices()
+      video,priorityEnabled:true,autoNext:video?false:autoNext(),topics:activeTopics(),reading:translationTarget(),...choices()
     });
     await capabilities;
   }catch(error){

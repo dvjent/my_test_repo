@@ -170,3 +170,17 @@ test('decline, expiry, cancellation and removal invalidate invitations',t=>{
     assert.equal(invite('b',{action:'video-accept',invite:v.invite,key:'b'.repeat(36)}),false);
   }
 });
+
+test('a suspended search resumes exactly once on invitation expiry',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:2000000000});
+  const {f,send}=videoFixture();
+  let resumed=0;
+  assert.ok(f.video.change('a',send,id=>id==='b',()=>()=>resumed++));
+  assert.equal(f.read('a').video.priority,false);
+  assert.equal(f.read('b').video.priority,true);
+  t.mock.timers.tick(59999);
+  assert.equal(resumed,0);
+  t.mock.timers.tick(1);
+  assert.equal(f.read('b').video,null);
+  assert.equal(resumed,1);
+});

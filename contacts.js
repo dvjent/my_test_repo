@@ -479,6 +479,11 @@ export function connections(startVideo){
   return {
     sync,
     videoEnded:mail.videoEnded,
+    inviteIdentity(row,node){
+      const data=read(),saved=data.saved[row.key];
+      avatar(node,row,saved?.photo?saved:data.recent.find(r=>r.key===row.key));
+      return saved?.alias||row.name;
+    },
     init(profile){
       if(scope!==profile.scope) mail.init();
       scope=profile.scope;

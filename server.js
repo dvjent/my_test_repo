@@ -115,7 +115,7 @@ const server = createServer((req,res) => {
           return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));
         }
         if(typeof data?.action==='string' && data.action.startsWith('video-')){
-          if(banned(user) || !friends.video.change(user,data,id=>[...online].some(p=>p.user===id)))
+          if(banned(user) || !friends.video.change(user,data,isBusy,reserveSearch))
             return res.writeHead(409).end();
           return reply();
         }
@@ -250,9 +250,9 @@ const server = createServer((req,res) => {
 });
 const waiting = new Set();
 const history=recentPairs(),waits=waitHistory();
-function updateEstimate(peer,event='estimate'){
+function updateEstimate(peer,event='estimate',elapsed){
   const seconds=waits.estimate(peer,Date.now());
-  if(event==='waiting' || seconds!==peer.estimate) peer.send({event,seconds});
+  if(event==='waiting' || seconds!==peer.estimate) peer.send({event,seconds,elapsed});
   peer.estimate=seconds;
 }
 setInterval(()=>{
@@ -301,6 +301,38 @@ function refreshFilters(){
   for(const peer of waiting) tryMatch(peer);
   broadcast();
 }
+const isBusy=user=>[...online].some(p=>p.user===user);
+function reserveSearch(user,v,remaining){
+  const sessions=[...online].filter(p=>p.user===user);
+  const [peer]=sessions;
+  if(sessions.length!==1 || !peer.priorityEnabled || peer.privateCall || peer.ws.readyState!==1 ||
+     peer.match?.playing || peer.match?.friendship || (!waiting.has(peer) && !peer.match)) return;
+  // Suspend this queue entry without recording a failed search or resetting its age.
+  const pausedAt=Date.now();
+  const wasConnecting=!!peer.match;
+  if(wasConnecting) separate(peer,false);
+  else dequeue(peer,false,true);
+  peer.held=v.invite;
+  peer.send({event:'friendInvite',invite:v.invite,id:v.id,remaining,
+    contact:{key:contactKey(user,v.from),name:guestName(v.from)}});
+  broadcast();
+  return ()=>{
+    if(peer.held!==v.invite) return;
+    peer.held=null;
+    if(peer.ws.readyState!==1) return;
+    peer.queuedAt+=Date.now()-pausedAt;
+    if(wasConnecting) activity.search(peer);
+    waiting.add(peer);
+    peer.queued=true;
+    if(!tryMatch(peer)){
+      const elapsed=Date.now()-peer.queuedAt;
+      updateEstimate(peer,'waiting',elapsed);
+      scheduleFallback(peer,elapsed);
+    }
+    broadcast();
+  };
+}
+
 function enqueue(peer) {
   if (peer.ws.readyState !== 1) return;
   activity.search(peer);
@@ -314,19 +346,19 @@ function enqueue(peer) {
   scheduleFallback(peer);
 }
 
-function scheduleFallback(peer){
+function scheduleFallback(peer,elapsed=0){
   if(peer.fallback || peer.flexible) return;
   if(peer.topics.length || (peer.destinations.length && peer.worldwide) || (peer.languages.length && peer.anyLanguage)){
     peer.fallback=setTimeout(()=>{
       if(!waiting.has(peer)) return;
       peer.flexible=true;
       if(tryMatch(peer)) broadcast();
-    },fallbackSeconds*1000);
+    },Math.max(0,fallbackSeconds*1000-elapsed));
   }
 }
 
-function dequeue(peer,matched=false){
-  if(waiting.has(peer)) waits.record(peer,Date.now(),matched);
+function dequeue(peer,matched=false,paused=false){
+  if(!paused && waiting.has(peer)) waits.record(peer,Date.now(),matched);
   clearTimeout(peer.retry);
   peer.retry=null;
   clearTimeout(peer.fallback);
@@ -467,6 +499,10 @@ sockets.on('connection', (ws,req) => {
   ws.on('close',()=>{
     clearTimeout(timeout);
     clearInterval(heartbeat);
+    if(peer.held){
+      friends.video.cancel(user);
+      activity.abandon(peer);
+    }
     separate(peer,false);
     peer.leave?.();
     if(online.delete(peer)) broadcast();
@@ -484,6 +520,7 @@ sockets.on('connection', (ws,req) => {
       peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))].slice(0,personalCap || Infinity):[];
       peer.autoNext=data.autoNext!==false;
       peer.reading=readingLanguages().includes(data.reading)?data.reading:'';
+      peer.priorityEnabled=data.priorityEnabled===true;
       const privateCall=op==='joinPrivate';
       requireState(privateCall===Object.hasOwn(data,'video'));
       if(privateCall){
@@ -491,7 +528,7 @@ sockets.on('connection', (ws,req) => {
         requireState(friends.video.join(peer,data.video,(a,b,id)=>connectPair(a,b,[],'',id)));
         peer.privateCall=true;
       }else{
-        requireState(![...online].some(p=>p.user===user && p.privateCall));
+        requireState(![...online].some(p=>p.user===user && (p.privateCall || p.held)));
         friends.video.cancel(user);
       }
       joined=true;
@@ -501,6 +538,24 @@ sockets.on('connection', (ws,req) => {
       if(!privateCall) enqueue(peer);
       broadcast();
       return router.rtpCapabilities;
+    }
+    if(op==='answerInvite'){
+      if(!joined || !peer.held || peer.held!==d?.invite || typeof d.accept!=='boolean') return false;
+      const key=randomUUID();
+      if(!d.accept) return friends.video.change(user,{action:'video-close',invite:d.invite},isBusy);
+      const v=friends.video.read(user);
+      if(!v || !friends.video.change(user,{action:'video-accept',invite:d.invite,key},
+          id=>id!==user && isBusy(id))) return false;
+      // Reserve the existing media socket as the first private participant.
+      peer.held=null;
+      activity.abandon(peer);
+      peer.privateCall=true;
+      if(!friends.video.join(peer,{invite:d.invite,key},(a,b,id)=>connectPair(a,b,[],'',id))){
+        ws.close(4004,'Invitation closed');
+        return false;
+      }
+      peer.send({event:'friendAccepted',invite:v.invite,id:v.id});
+      return true;
     }
     if(op==='topics'){
       requireState(joined && Array.isArray(d));
@@ -663,6 +718,7 @@ sockets.on('connection', (ws,req) => {
     if(message?.op==='metrics'){
       const match=peer.match;
       if(match && message.match===match.id && raw.length<=256){
+        if(message.data==='playing') match.playing=true;
         match.metrics.report(match.peers.indexOf(peer),message.data);
         activity.report(match,peer,message.data);
       }

@@ -179,6 +179,7 @@ function videoInvites(db,mutual,notify){
     clearTimeout(v.timer);
     pending.delete(v.from);
     pending.delete(v.to);
+    if(!connected && !v.receiver) v.resume?.();
     if(!connected) v.first?.ws.close(4004,'Invitation closed');
     update(v);
   }
@@ -201,11 +202,11 @@ function videoInvites(db,mutual,notify){
   function read(user){
     const v=current(user);
     if(!v) return null;
-    return {id:v.id,invite:v.invite,incoming:user===v.to,accepted:!!v.receiver,
+    return {id:v.id,invite:v.invite,incoming:user===v.to,priority:!!v.resume && user===v.to,accepted:!!v.receiver,
       remaining:Math.max(0,v.until-Date.now())};
   }
   const validKey=k=>typeof k==='string' && /^[a-f0-9-]{36}$/.test(k);
-  function change(user,{action,id,invite,key,value},busy){
+  function change(user,{action,id,invite,key,value},busy,reserve){
     if(action==='video-setting' && typeof value==='boolean'){
       db.prepare(value?'DELETE FROM video_opt_out WHERE owner=?':
         'INSERT OR IGNORE INTO video_opt_out VALUES(?)').run(user);
@@ -221,13 +222,18 @@ function videoInvites(db,mutual,notify){
     if(!validKey(key) || busy(user)) return false;
     if(action==='video-send'){
       const to=mutual(user,id);
-      if(v || !to || (recent.get(user)||0)>=5 || current(to) || busy(to) || !enabled(to)) return false;
+      if(v || !to || (recent.get(user)||0)>=5 || current(to) || !enabled(to)) return false;
+      const duration=60000;
       const next={from:user,to,id,invite:randomUUID(),sender:key};
+      if(busy(to)){
+        next.resume=reserve?.(to,next,duration);
+        if(!next.resume) return false;
+      }
       if(!recent.has(user)) setTimeout(()=>recent.delete(user),60000).unref();
       recent.set(user,(recent.get(user)||0)+1);
       pending.set(user,next);
       pending.set(to,next);
-      arm(next,60000);
+      arm(next,duration);
       return true;
     }
     if(action!=='video-accept'||!v||v.to!==user||v.invite!==invite||v.receiver||busy(v.from)) return false;
