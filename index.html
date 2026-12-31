@@ -405,7 +405,7 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
     background:#151420bf;padding:6px 10px;border-radius:20px;font-size:13px;pointer-events:none}
   #stage:has(>#local:not([hidden]))[data-layout=pip]:after{bottom:24px;left:24px}
   #stage:has(>#local:not([hidden]))[data-layout=split]:after{left:calc(50% + 14px)}
-  #stage.paired canvas{display:block;width:100%;height:100%;position:absolute;inset:0;filter:blur(30px) brightness(.55);transform:scale(1.1)}
+  #stage.paired > #backdrop{display:block;width:100%;height:100%;position:absolute;inset:0;filter:blur(30px) brightness(.55);transform:scale(1.1)}
   #actions{flex:none}
   #controls > button{width:48px;height:48px;border:1px solid #dedce6}
   #actions #stop{width:170px}
