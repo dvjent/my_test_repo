@@ -10,7 +10,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     (c.incoming?'Incoming':'Outgoing')+' · '+duration(c.seconds);
   const find=id=>rows.find(row=>row.id===id);
   const bottom=()=>log.scrollHeight-log.scrollTop-log.clientHeight<24;
-  const visible=t=>t===current && panel.open && !document.hidden && bottom();
+  const visible=t=>t===current && panel.open && !options.open && !document.hidden && bottom();
   const error=text=>{$('book-error').textContent=text};
   const stamp=ms=>new Date(ms).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   async function request(t,op,data={}){
@@ -21,6 +21,14 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     return res.json();
   }
   function reset(){
+    if(current){
+      stopTyping(current);
+      clearTimeout(current.expireTyping);
+      setReply(current);
+    }
+    typing.hidden=true;
+    typing.lastElementChild.textContent='';
+    if(options.open) options.close();
     current=null;
     selected=null;
     historyOpen=false;
@@ -130,6 +138,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     $('dm-back').focus();
     if(row){
       current={id,items:[],last:0,read:0};
+      showTyping(row);
       send.disabled=false;
       load(current);
     }else renderList();
@@ -142,7 +151,151 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     try{await request(t,'read',{through:t.read});sync()}
     catch{if(current===t) t.read=0}
   }
+  const options=$('dm-options'),replyBar=$('dm-reply'),typing=$('dm-typing');
+  const acknowledging=new Map();
+  // An inbox update arriving in this browser is delivery. Opening the thread
+  // at the latest message while visible is a separate read acknowledgement.
+  function acknowledge(row){
+    if(!row.pending || acknowledging.get(row.id)>=row.pending) return;
+    acknowledging.set(row.id,row.pending);
+    request(row,'delivered',{through:row.pending}).catch(()=>{
+      if(acknowledging.get(row.id)===row.pending) acknowledging.delete(row.id);
+    });
+  }
+  function stopTyping(t){
+    if(!t?.typingAt) return;
+    clearTimeout(t.idle);
+    t.typingAt=0;
+    request(t,'typing',{active:false}).catch(()=>{});
+  }
+  input.oninput=()=>{
+    const t=current;
+    if(!t || !input.value.trim() || document.hidden) return stopTyping(t);
+    if(!t.typingAt || Date.now()-t.typingAt>=2000){
+      t.typingAt=Date.now();
+      request(t,'typing',{active:true}).catch(()=>{});
+    }
+    clearTimeout(t.idle);
+    t.idle=setTimeout(()=>stopTyping(t),2400);
+  };
+  input.onblur=()=>stopTyping(current);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) stopTyping(current)});
+  function showTyping(row){
+    clearTimeout(current.expireTyping);
+    typing.hidden=!row.typing;
+    if(row.typing){
+      typing.lastElementChild.textContent=name(row)+' is typing…';
+      current.expireTyping=setTimeout(()=>{typing.hidden=true},row.typing);
+    }
+  }
+  const exact=ms=>new Date(ms).toLocaleString();
+  const clockTime=ms=>new Date(ms).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  function setReply(t,msg){
+    const pinned=bottom();
+    t.reply=msg?.seq;
+    replyBar.hidden=!msg;
+    $('dm-quote-name').textContent=msg?'Replying to '+(msg.mine?'yourself':name(find(t.id))):'';
+    $('dm-quote-text').textContent=msg?.body||'';
+    if(pinned) log.scrollTop=log.scrollHeight;
+  }
+  $('dm-unquote').onclick=()=>{setReply(current);input.focus()};
+  function inspect(t,msg){
+    if(t!==current) return;
+    t.inspect=msg.seq;
+    const remove=$('dm-remove'),reply=$('dm-reply-action');
+    $('dm-action-title').textContent=msg.mine?'Your message':name(find(t.id));
+    const details=$('dm-details');
+    details.textContent='Sent '+exact(msg.created);
+    if(msg.mine && !msg.deleted){
+      if(msg.delivered) details.textContent+='\nDelivered '+exact(msg.delivered);
+      if(msg.seen) details.textContent+=msg.readAt?'\nRead '+exact(msg.readAt):'\nRead';
+    }
+    reply.hidden=!!msg.deleted;
+    reply.onclick=()=>{options.close();setReply(t,msg);input.focus()};
+    remove.hidden=!msg.mine||!!msg.deleted;
+    remove.disabled=false;
+    remove.textContent='Delete';
+    remove.onclick=()=>{
+      $('dm-action-title').textContent='Delete this message?';
+      details.textContent='This removes the text for both friends, including in quoted replies. You can’t undo this.';
+      reply.hidden=true;
+      remove.textContent='Delete message';
+      remove.onclick=async()=>{
+        remove.disabled=true;
+        try{
+          await request(t,'delete',{through:msg.seq});
+          if(t===current){options.close();load(t);sync()}
+        }catch{
+          if(t===current){options.close();error('Could not delete the message. Please try again.')}
+        }
+      };
+    };
+    options.showModal();
+  }
+  $('dm-cancel').onclick=()=>options.close();
+  options.onclose=()=>{
+    $('dm-reply-action').onclick=$('dm-remove').onclick=null;
+    $('dm-action-title').textContent=$('dm-details').textContent='';
+    if(current) mark(current);
+  };
+  function jump(t,seq){
+    const target=$('dm-msg-'+seq);
+    if(target){
+      t.jump=null;
+      target.scrollIntoView({block:'nearest'});
+      if(t.highlight) $('dm-msg-'+t.highlight)?.classList.remove('dm-highlight');
+      clearTimeout(t.highlightTimer);
+      t.highlight=seq;
+      target.classList.add('dm-highlight');
+      t.highlightTimer=setTimeout(()=>{
+        t.highlight=null;
+        if(t===current) $('dm-msg-'+seq)?.classList.remove('dm-highlight');
+      },1800);
+    }else if(t.more && t.items[0]?.seq>seq){
+      t.jump=seq;
+      load(t,true);
+    }else{
+      t.jump=null;
+      error('Original message unavailable.');
+    }
+  }
+  function messageRow(t,msg){
+    const row=document.createElement('div'),bubble=document.createElement('p');
+    const time=document.createElement('time'),more=document.createElement('button');
+    row.className='dm-row'+(msg.mine?' dm-mine':'');
+    row.id='dm-msg-'+msg.seq;
+    if(t.highlight===msg.seq) row.classList.add('dm-highlight');
+    if(msg.mine) bubble.className='outgoing';
+    if(msg.deleted) bubble.classList.add('dm-deleted');
+    if(msg.replyTo){
+      const q=msg.quote,quote=document.createElement('button');
+      quote.className='dm-quote';
+      const who=document.createElement('strong'),excerpt=document.createElement('span');
+      who.textContent=q?(q.mine?'You':name(find(t.id))):'Original message';
+      excerpt.textContent=!q?'Unavailable':q.deleted?'Message deleted':q.body;
+      quote.append(who,excerpt);
+      quote.disabled=!q;
+      quote.onclick=e=>{e.stopPropagation();jump(t,msg.replyTo)};
+      bubble.append(quote);
+    }
+    const body=document.createElement('span');
+    body.dir='auto';
+    body.textContent=msg.deleted?'Message deleted':msg.body;
+    time.dateTime=new Date(msg.created).toISOString();
+    time.title=exact(msg.created);
+    time.textContent=clockTime(msg.created);
+    if(msg.mine&&!msg.deleted) time.textContent+=msg.seen?'  ✓✓ Read':msg.delivered?'  ✓✓ Delivered':'  ✓ Sent';
+    bubble.append(body,time);
+    more.className='dm-more';
+    more.textContent='•••';
+    more.setAttribute('aria-label','Message options · '+time.title);
+    more.setAttribute('aria-haspopup','dialog');
+    more.onclick=bubble.onclick=()=>inspect(t,msg);
+    row.append(bubble,more);
+    return row;
+  }
   function render(t,pin,offset){
+    const position=log.scrollTop;
     log.replaceChildren();
     if(t.more){
       const older=document.createElement('button');
@@ -151,17 +304,21 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       log.append(older);
     }
     if(!t.items.length) log.textContent='Say hello to '+name(find(t.id))+'.';
+    let day;
     for(const msg of t.items){
-      const bubble=document.createElement('p'),time=document.createElement('time');
-      if(msg.mine) bubble.className='outgoing';
-      bubble.dir='auto';
-      bubble.textContent=msg.body;
-      time.textContent=stamp(msg.created);
-      bubble.append(time);
-      log.append(bubble);
+      const date=new Date(msg.created);
+      if(day!==date.toDateString()){
+        day=date.toDateString();
+        const divider=document.createElement('div');
+        divider.className='dm-day';
+        divider.textContent=day===new Date().toDateString()?'Today':date.toLocaleDateString();
+        log.append(divider);
+      }
+      log.append(messageRow(t,msg));
     }
+    if(t.reply && !t.items.some(m=>m.seq===t.reply&&!m.deleted)) setReply(t);
     if(pin) log.scrollTop=log.scrollHeight;
-    else if(offset) log.scrollTop=log.scrollHeight-offset;
+    else log.scrollTop=offset?log.scrollHeight-offset:position;
     mark(t);
   }
   async function load(t,older=false){
@@ -169,11 +326,26 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     t.loading=true;
     const before=older?t.items[0].seq:undefined;
     try{
-      const page=await request(t,'thread',{before});
+      const page=await request(t,'thread',{before,since:t.revision,first:t.items.reduce((n,m)=>m.replyTo?Math.min(n,m.replyTo):n,t.items[0]?.seq)});
       if(t!==current) return;
       const pin=!older && (!t.last||bottom()||t.pin);
       const offset=older?log.scrollHeight-log.scrollTop:0;
       const first=page.messages[0]?.seq;
+      if(!older){
+        t.revision=page.revision;
+        if(page.delta.length>100) t.items=[];
+        else{
+          const changes=new Map(page.delta.map(m=>[m.seq,m]));
+          t.items=t.items.filter(m=>m.created>page.cutoff);
+          for(const m of t.items){
+            const change=changes.get(m.seq);
+            if(change) Object.assign(m,change);
+            if(m.deleted){m.body='';m.replyTo=null;m.quote=null}
+            if(m.quote?.created<=page.cutoff) m.quote=null;
+            if(m.quote && changes.get(m.replyTo)?.deleted) m.quote={mine:m.quote.mine,created:m.quote.created,deleted:true};
+          }
+        }
+      }
       // Keep earlier pages when the latest page overlaps them.
       if(older) t.items.unshift(...page.messages);
       else if(t.items.some(m=>m.seq===first) && page.more)
@@ -182,25 +354,31 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       if(older) t.more=page.more;
       t.pin=false;
       t.last=t.items.at(-1)?.seq||0;
+      if(options.open && t.inspect && !t.items.some(m=>m.seq===t.inspect&&!m.deleted)) options.close();
       render(t,pin,offset);
     }catch{
+      t.jump=null;
       if(t===current) error('Could not load messages. Reopen the inbox to retry.');
     }finally{
       t.loading=false;
       if(t===current && t.again){t.again=false;load(t)}
+      else if(t===current && t.jump) jump(t,t.jump);
     }
   }
   $('dm-form').onsubmit=async e=>{
     e.preventDefault();
     const t=current,body=input.value.trim();
     if(!t||!body||send.disabled) return;
-    if(t.retry?.body!==body) t.retry={body,token:crypto.randomUUID()};
+    if(t.retry?.body!==body || t.retry.replyTo!==t.reply)
+      t.retry={body,replyTo:t.reply,token:crypto.randomUUID()};
+    stopTyping(t);
     send.disabled=true;
     error('');
     try{
       await request(t,'post',t.retry);
       if(current!==t) return;
       if(input.value.trim()===body) input.value='';
+      if(t.reply===t.retry.replyTo) setReply(t);
       t.retry=null;
       t.pin=true;
       load(t);
@@ -309,6 +487,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     if(state) updateVideo(state.video);
     const total=next.reduce((sum,r)=>sum+(r.unread||0),0);
     rows=next;
+    for(const row of rows) acknowledge(row);
     calls=(state?.calls||[]).filter(c=>find(c.id));
     const unseen=missed();
     $('calls-tab').textContent='Calls'+(unseen?' · '+unseen:'');
@@ -327,8 +506,11 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     if(!row){
       reset();
       panel.close();
-    }else if((row.last||0)!==current.last) load(current);
-    else mark(current);
+    }else{
+      showTyping(row);
+      if((row.last||0)!==current.last || (row.revision||0)!==current.revision) load(current);
+      else mark(current);
+    }
   }
   $('inbox-open').onclick=()=>open(null,missed()>0);
   $('messages-tab').onclick=()=>open();
@@ -355,6 +537,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   log.onscroll=()=>{if(current) mark(current)};
   function init(){
     reset();
+    acknowledging.clear();
     rows=[];
     calls=[];
   }
