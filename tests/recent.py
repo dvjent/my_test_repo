@@ -20,7 +20,8 @@ with sync_playwright() as pw:
         p.click('#open-book')
         p.check('#remember')
         p.click('#book-close')
-    desktop.click('#snapshot-settings')
+    desktop.click('#open-book')
+    desktop.click('#privacy-book')
     with desktop.expect_response(lambda r:r.url.endswith('/friends') and r.request.method=='POST') as res:
         desktop.uncheck('#allow-snapshots')
     assert res.value.ok

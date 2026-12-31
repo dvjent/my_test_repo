@@ -131,7 +131,7 @@ const server = createServer((req,res) => {
     }
     const secure=!!env.ANNOUNCED_ADDRESS || req.headers['x-forwarded-proto']==='https';
     const id=browserId(req);
-    if(req.method!=='POST' || !id || req.headers['x-age-declaration']!=='18+' ||
+    if(req.method!=='POST' || !id || req.headers['x-age-declaration']!=='18+' || req.headers['x-terms-read']!=='yes' ||
        req.headers.origin!==(secure?'https://':'http://')+req.headers.host) return res.writeHead(403).end();
     res.setHeader('Set-Cookie','adult_session='+declaration(id)+'; Path=/; HttpOnly; SameSite=Strict'+(secure?'; Secure':''));
     return res.writeHead(204).end();

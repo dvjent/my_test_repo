@@ -28,7 +28,6 @@ export function connections(){
     $('requests').textContent='Requests'+(count?' '+count:'');
     $('allow-snapshots').checked=!!social?.snapshots;
     $('allow-snapshots').disabled=!social||busy;
-    $('snapshot-notice').hidden=social?.snapshots===false;
     $('allow-requests').checked=!!social?.requests;
     $('share-online').checked=!!social?.visible;
     $('allow-requests').disabled=$('share-online').disabled=!social||busy;
@@ -137,7 +136,6 @@ export function connections(){
       actionButton(box,'Send friend request','send',match,true);
     }else text.textContent='Match again to send a request.';
   }
-  $('snapshot-settings').onclick=()=>directory('privacy');
   $('allow-snapshots').onchange=e=>sync({action:'snapshots',value:e.target.checked});
   $('allow-requests').onchange=e=>sync({action:'requests',value:e.target.checked});
   $('share-online').onchange=e=>sync({action:'visible',value:e.target.checked});

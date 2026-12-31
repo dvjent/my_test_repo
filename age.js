@@ -1,6 +1,7 @@
 // Load the chat application only after the server confirms this browser session.
 const gate=document.getElementById('age-gate');
 const confirmAge=document.getElementById('confirm-age');
+const terms=document.getElementById('read-terms');
 const error=document.getElementById('age-error');
 gate.addEventListener('cancel',event=>event.preventDefault());
 function enter(){
@@ -14,11 +15,13 @@ function enter(){
   document.body.append(script);
 }
 async function checkAge(declare){
+  if(declare && !terms.checked) return;
+  terms.disabled=true;
   confirmAge.disabled=true;
   error.textContent='';
   try{
     if(declare){
-      const response=await fetch('/age',{method:'POST',headers:{'X-Age-Declaration':'18+'}});
+      const response=await fetch('/age',{method:'POST',headers:{'X-Age-Declaration':'18+','X-Terms-Read':'yes'}});
       if(!response.ok) throw Error();
     }
     const status=await fetch('/age',{cache:'no-store'});
@@ -29,8 +32,10 @@ async function checkAge(declare){
     error.textContent='Unable to check your session. Please try again.';
   }
   if(!gate.open) gate.showModal();
-  confirmAge.disabled=false;
+  terms.disabled=false;
+  confirmAge.disabled=!terms.checked;
 }
+terms.onchange=()=>{confirmAge.disabled=!terms.checked};
 confirmAge.onclick=()=>checkAge(true);
 document.getElementById('leave-site').onclick=()=>location.replace('about:blank');
 checkAge(false);

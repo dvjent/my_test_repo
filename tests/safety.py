@@ -27,6 +27,18 @@ with sync_playwright() as pw:
             p.click('#leave-site')
             p.wait_for_url('about:blank')
             p.goto(url)
+        assert p.is_disabled('#confirm-age') and not p.is_checked('#read-terms')
+        assert p.request.post(url+'/age',headers={'Origin':url,'X-Age-Declaration':'18+'}).status==403
+        with p.expect_popup() as popup:
+            p.click('#age-gate a[href="/privacy#terms"]')
+        popup.value.wait_for_selector('#terms')
+        popup.value.close()
+        assert not p.is_checked('#read-terms')
+        p.check('#read-terms')
+        assert p.is_enabled('#confirm-age')
+        p.uncheck('#read-terms')
+        assert p.is_disabled('#confirm-age')
+        p.check('#read-terms')
         p.click('#confirm-age')
         p.wait_for_selector('main:not([inert])')
         p.reload()
