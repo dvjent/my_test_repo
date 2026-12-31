@@ -36,7 +36,9 @@ test('matched guests only, explicit consent, privacy, restart and removal',()=>{
   assert.equal(g.read('a').items[0].online,false);
   assert.ok(g.change('a',{action:'remove',id}));
   assert.equal(g.read('b').items.length,0);
-  assert.equal(g.change('a',send),false);
+  assert.ok(g.change('a',send));
+  assert.equal(g.read('b').items[0].state,'incoming');
+  assert.notEqual(g.read('b').items[0].id,id);
 });
 test('cancel, decline, expiry, rate limits, bans and blocks',()=>{
   const {db,f}=setup();
@@ -50,7 +52,10 @@ test('cancel, decline, expiry, rate limits, bans and blocks',()=>{
     else assert.ok(f.change(action==='cancel'?'a':action,{action,id}));
     assert.equal(f.change(action,{action:'accept',id}),false);
     assert.equal(f.read('a').items.length,0);
-    if(action==='decline') assert.equal(f.change('a',send),false);
+    if(action==='decline'||action==='cancel'){
+      assert.ok(f.change('a',send));
+      assert.ok(f.change('a',{action:'cancel',id:f.read('a').items[0].id}));
+    }
   }
   for(let i=0;i<11;i++) assert.equal(f.change('s',{action:'send',ticket:f.ticket('s','n'+i)}),i<10);
   const restricted=friendStore(db,(_,to)=>to==='blocked',u=>u==='banned');
@@ -88,14 +93,22 @@ test('send conflicts expose actionable limits without revealing blocks or accept
   assert.ok(f.change('a',send));
   rejected(f,send,'existing');
   assert.equal(f.read('b').items[0].state,'incoming');
-  const {id,key}=f.read('a').items[0];
+  const {id}=f.read('a').items[0];
   assert.ok(f.change('a',{action:'cancel',id}));
-  rejected(f,send,'cooldown');
-  assert.ok(f.read('a').cooldowns[key]>Date.now());
-  assert.deepEqual(f.read('c').cooldowns,{});
-  db.exec('UPDATE friendships SET changed=0');
   assert.ok(f.change('a',send));
   for(let i=0;i<8;i++) assert.ok(f.change('a',{action:'send',ticket:f.ticket('a','p'+i)}));
   rejected(f,{action:'send',ticket:f.ticket('a','more')},'limit');
   assert.ok(f.read('a').limitUntil>Date.now());
+});
+
+test('previously paused matches can request again with a valid ticket',()=>{
+  const {db,f,start}=setup();
+  const send={action:'send',ticket:f.ticket('a','b')};
+  assert.ok(f.change('a',send));
+  db.exec("UPDATE friendships SET state='closed'");
+  const g=start();
+  assert.deepEqual(g.read('a').items,[]);
+  assert.ok(g.change('a',send));
+  assert.equal(g.read('b').items[0].state,'incoming');
+  assert.equal(g.change('a',send),false);
 });

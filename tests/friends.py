@@ -84,11 +84,19 @@ with sync_playwright() as pw:
     a.click('#back-book')
     a.click('#saved')
     expect(a.locator('.person')).to_contain_text('Test nickname')
-    expect(a.locator('#people')).to_contain_text('Requests paused until')
-    expect(a.locator('#people [data-action=send]')).to_have_count(0)
+    expect(a.locator('#people [data-action=send]')).to_be_visible()
+    b.tap('#privacy-book')
+    with b.expect_response(lambda r:r.url.endswith('/friends') and r.request.method=='POST') as change:
+        b.tap('#allow-requests')
+    assert change.value.ok
+    b.tap('#requests')
     a.click('#people .person')
-    expect(a.locator('#friend-action')).to_contain_text('Requests paused until')
-    expect(a.locator('#friend-action [data-action=send]')).to_have_count(0)
+    a.click('#friend-action [data-action=send]')
+    b.tap('#people [data-action=decline]')
+    a.click('#back-book')
+    a.click('#people [data-action=send]')
+    b.tap('#people [data-action=accept]')
+    expect(a.locator('#people .primary')).to_have_text('Message')
     assert not errors,errors
     browser.close()
     print('Desktop and mobile friend checks passed')

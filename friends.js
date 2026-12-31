@@ -38,7 +38,7 @@ export function friendStore(db,blocked,banned){
   }
   const key=(a,b)=>[a,b].sort().join(':');
   const options=db.prepare('SELECT requests,visible FROM friend_options WHERE owner=?');
-  const rows=db.prepare("SELECT * FROM friendships WHERE (sender=? OR recipient=?) AND (state='friends' OR changed>?) ORDER BY changed DESC");
+  const rows=db.prepare("SELECT * FROM friendships WHERE (sender=? OR recipient=?) AND (state='friends' OR (state='pending' AND changed>?)) ORDER BY changed DESC");
   const lookup=db.prepare('SELECT * FROM friendships WHERE id=? AND (sender=? OR recipient=?)');
   const erase=db.prepare('DELETE FROM friendships WHERE pair=?');
   const partner=(row,user)=>row.sender===user?row.recipient:row.sender;
@@ -60,19 +60,15 @@ export function friendStore(db,blocked,banned){
   }
   function snapshot(user,isOnline){
     const prefs=preferences(user);
-    const items=[],cooldowns={};
+    const items=[];
     for(const row of rows.all(user,user,Date.now()-week)){
       const other=partner(row,user);
       if(banned(other)||blocked(user,other)) continue;
-      if(row.state==='closed'){
-        cooldowns[contactKey(user,other)]=row.changed+week;
-        continue;
-      }
       const state=row.state==='friends'?'friends':user===row.sender?'sent':'incoming';
       items.push({...(state==='friends'?dm.summary(row.id,other):{}),id:row.id,key:contactKey(user,other),name:guestName(other),state,time:row.changed,
         online:state==='friends' && !!preferences(other).visible && isOnline(other)});
     }
-    return {cooldowns,limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
+    return {limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
   }
   const listeners=new Map();
   function notify(user){
@@ -128,8 +124,8 @@ export function friendStore(db,blocked,banned){
       const pair=key(user,other);
       const old=db.prepare('SELECT state,changed FROM friendships WHERE pair=?').get(pair);
       // A duplicate or simultaneous request only refreshes the caller's view.
-      if(old && (old.state==='friends'||old.changed>now-week)){
-        return reject(old.state==='closed'?'cooldown':'existing');
+      if(old && (old.state==='friends'||(old.state==='pending' && old.changed>now-week))){
+        return reject('existing');
       }
       if(!preferences(other).requests) return reject('unavailable');
       const quota=limits.get(user);
@@ -149,7 +145,8 @@ export function friendStore(db,blocked,banned){
         if(user===row.sender?action!=='cancel':!['accept','decline'].includes(action)) return false;
         if(action==='accept' && (blocked(user,other)||banned(other))) return false;
       }
-      db.prepare('UPDATE friendships SET state=?,changed=? WHERE id=?').run(action==='accept'?'friends':'closed',now,id);
+      if(action==='accept') db.prepare("UPDATE friendships SET state='friends',changed=? WHERE id=?").run(now,id);
+      else erase.run(row.pair);
     }
     notify(user);
     notify(other);

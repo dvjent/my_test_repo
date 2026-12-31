@@ -64,7 +64,6 @@ export function connections(){
         if(panel.open) $('book-error').textContent={
           match:'This match has expired. Match again to send a friend request.',
           unavailable:'This person is not available for friend requests.',
-          cooldown:'Requests pause for seven days after a request closes or a friendship ends.',
           limit:'You’ve sent 10 friend requests in an hour. Please wait before sending another.'
         }[reason]||'Friend request unavailable.';
         return;
@@ -107,13 +106,12 @@ export function connections(){
       .filter(r=>r?.key===row.key && r.ticket && r.time>Date.now()-7*86400000)
       .sort((a,b)=>b.time-a.time)[0];
   }
-  function requestWait({key,ticket}){
+  function requestWait({ticket}){
     if(unavailable.has(ticket)) return unavailable.get(ticket);
-    const pair=social?.cooldowns?.[key]||0;
-    const until=Math.max(pair,social?.limitUntil||0);
+    const until=social?.limitUntil||0;
     if(until<=Date.now()) return '';
     const date=new Date(until).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    return (until===pair?'Requests paused until ':'Hourly limit until ')+date;
+    return 'Hourly limit until '+date;
   }
   function actions(row){
     const match=invitation(row,read());
