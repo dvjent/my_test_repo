@@ -3,7 +3,7 @@ import {inbox} from './inbox.js';
 // Local address book. Names can collide, so every lookup uses the pair key.
 export function connections(){
   const $=id=>document.getElementById(id);
-  let canCapture;
+  let canCapture,captureVersion=0;
   function avatar(node,row,saved){
     node.textContent=(row.name.match(/[A-Z]/g)||[]).join('');
     if(typeof saved?.photo!=='string' || !saved.photo.startsWith('data:image/jpeg;base64,')) return;
@@ -15,6 +15,7 @@ export function connections(){
   const panel=$('book'),pill=$('partner-name'),search=$('book-search'),remember=$('remember');
   let storage,active,timer,editing,fromList,tab='recent',seen;
   let scope,social,busy=false,version=0;
+  const unavailable=new Map();
   const relationship=key=>social?.items.find(item=>item.key===key);
   const incoming=()=>social?.items.filter(item=>item.state==='incoming').length||0;
   const mail=inbox({$,sync,avatar,saved:()=>read().saved,scope:()=>scope,back:()=>directory(tab),
@@ -52,6 +53,22 @@ export function connections(){
     }
     try{
       const res=await fetch('/friends',options);
+      if(res.status===409 && change?.action==='send'){
+        const {reason}=await res.json();
+        if(seq!==version) return;
+        if(panel.open && (reason==='unavailable' || reason==='match')){
+          unavailable.set(change.ticket,reason==='match'?'Match again to send a request':'Friend requests unavailable');
+        }
+        busy=false;
+        await sync();
+        if(panel.open) $('book-error').textContent={
+          match:'This match has expired. Match again to send a friend request.',
+          unavailable:'This person is not available for friend requests.',
+          cooldown:'Requests pause for seven days after a request closes or a friendship ends.',
+          limit:'You’ve sent 10 friend requests in an hour. Please wait before sending another.'
+        }[reason]||'Friend request unavailable.';
+        return;
+      }
       if(!res.ok) throw Error();
       const next=await res.json();
       if(seq!==version) return;
@@ -63,7 +80,7 @@ export function connections(){
       busy=false;
       display(change?social:null);
       if(panel.open) $('book-error').textContent=change?.action==='send'?
-        'Request unavailable. Check for an existing request or try again after a new match.':
+        'Could not confirm the request. Check Requests before trying again.':
         'Could not update friends. Reopen Connections to refresh.';
       if(change) sync();
     }
@@ -90,6 +107,14 @@ export function connections(){
       .filter(r=>r?.key===row.key && r.ticket && r.time>Date.now()-7*86400000)
       .sort((a,b)=>b.time-a.time)[0];
   }
+  function requestWait({key,ticket}){
+    if(unavailable.has(ticket)) return unavailable.get(ticket);
+    const pair=social?.cooldowns?.[key]||0;
+    const until=Math.max(pair,social?.limitUntil||0);
+    if(until<=Date.now()) return '';
+    const date=new Date(until).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    return (until===pair?'Requests paused until ':'Hourly limit until ')+date;
+  }
   function actions(row){
     const match=invitation(row,read());
     const box=$('friend-action'),state=relationship(row.key);
@@ -107,6 +132,8 @@ export function connections(){
     }else if(state?.state==='sent'){
       text.textContent='Request sent';
       actionButton(box,'Cancel request','cancel',state);
+    }else if(match && requestWait(match)){
+      text.textContent=requestWait(match);
     }else if(match){
       text.textContent='Separate from saving privately';
       actionButton(box,'Send friend request','send',match,true);
@@ -124,8 +151,10 @@ export function connections(){
     let data;
     try{data=JSON.parse(localStorage.getItem(storage))}catch{}
     const cutoff=Date.now()-7*86400000;
-    return {enabled:!!data?.enabled,saved:data?.saved||{},
-      recent:data?.enabled?data.recent.filter(p=>p.time>cutoff).slice(0,50):[]};
+    const recent=data?.enabled?data.recent.filter(p=>p.time>cutoff).slice(0,50):[];
+    // A missed capture must not extend the life of an earlier Recent photo.
+    for(const row of recent) if(row.photoTime<=cutoff) delete row.photo;
+    return {enabled:!!data?.enabled,saved:data?.saved||{},recent};
   }
   function write(data){
     try{localStorage.setItem(storage,JSON.stringify(data))}
@@ -245,7 +274,9 @@ export function connections(){
         else details.textContent+=' · Request pending';
       }else if(social){
         const match=invitation(row,data);
-        if(match) actionButton(card,'Add friend','send',match,true);
+        const wait=match && requestWait(match);
+        if(wait) details.textContent+=' · '+wait;
+        else if(match) actionButton(card,'Add friend','send',match,true);
         else details.textContent+=' · Match again to send a request';
       }
       if(recent){
@@ -312,7 +343,7 @@ export function connections(){
   }
   $('open-book').onclick=()=>!$('dm-total').hidden?mail.open():directory(incoming()?'requests':'recent');
   $('book-close').onclick=()=>panel.close();
-  panel.onclose=()=>{if(panel.open) return;mail.reset();editing=null;$('contact-form').reset();search.value=''};
+  panel.onclose=()=>{if(panel.open) return;unavailable.clear();mail.reset();editing=null;$('contact-form').reset();search.value=''};
   $('recent').onclick=()=>directory('recent');
   $('saved').onclick=()=>directory('saved');
   search.oninput=list;
@@ -345,7 +376,10 @@ export function connections(){
       if(!keep) delete recent.photo;
     }
     data.saved[key]={key,name,time,ticket,photo,alias:$('alias').value.trim(),memo:$('memo').value.trim()};
-    if(write(data)) done();
+    if(write(data)){
+      if(!keep && active?.key===key) cancelPhoto();
+      done();
+    }
   };
   $('remove-contact').onclick=()=>{
     if(!confirm('Remove this saved connection and its private note?')) return;
@@ -353,7 +387,10 @@ export function connections(){
     delete data.saved[editing.key];
     const recent=data.recent.find(r=>r.key===editing.key);
     if(recent){delete recent.memo;delete recent.alias;delete recent.photo}
-    if(write(data)) done();
+    if(write(data)){
+      if(active?.key===editing.key) cancelPhoto();
+      done();
+    }
   };
   $('clear-recent').onclick=()=>{
     if(confirm('Clear recent history? Saved connections will remain.')) write({...read(),recent:[]});
@@ -366,6 +403,9 @@ export function connections(){
     if(!write(data)) list();
     else schedule();
   };
+  function cancelPhoto(){
+    captureVersion++;
+  }
   function schedule(){
     clearTimeout(timer);
     if(!active || !storage) return;
@@ -377,28 +417,43 @@ export function connections(){
       write(data);
     }
     if(!data.enabled) return;
-    const session=active;
-    timer=setTimeout(async()=>{
-      if(active!==session || !read().enabled) return;
-      const entry={...session};
+    const session=active,version=++captureVersion;
+    const current=()=>active===session && version===captureVersion;
+    async function capture(attempt){
+      if(!current() || !read().enabled) return;
       try{
-        if(await canCapture?.() && active===session && read().enabled &&
-            !$('stage').classList.contains('shielded')) entry.photo=thumbnail($('remote'));
+        // Only an explicit approval permits capture. A denial ends retries.
+        const allowed=await canCapture?.();
+        if(allowed===false || !current()) return;
+        const data=read();
+        const entry=data.recent.find(r=>r.key===session.key && r.time===session.time);
+        if(!entry) return;
+        const photo=allowed===true && !$('stage').classList.contains('shielded') && thumbnail($('remote'));
+        if(photo){
+          entry.photo=photo;
+          delete entry.photoTime;
+          const saved=data.saved[entry.key];
+          if(saved) saved.photo=photo;
+          write(data);
+          return;
+        }
       }catch{
-        // Unavailable video or a failed privacy check leaves initials.
+        // Keep the earlier photo when the video or permission check fails.
       }
+      if(current() && attempt<5) timer=setTimeout(()=>capture(attempt+1),2000);
+    }
+    timer=setTimeout(()=>{
       const data=read();
       if(active!==session || !data.enabled) return;
-      const saved=data.saved[entry.key];
-      if(saved && !saved.photo && entry.photo) saved.photo=entry.photo;
-      data.recent=[entry,...data.recent.filter(r=>r.key!==entry.key)].slice(0,50);
-      if(!write(data) && entry.photo){
-        // A full address book should still be able to record a name.
-        if(saved && saved.photo===entry.photo && !read().saved[entry.key]?.photo) delete saved.photo;
-        delete entry.photo;
-        if(write(data)) $('book-error').textContent='';
+      const prior=data.recent.find(r=>r.key===session.key);
+      const entry={...session};
+      if(prior?.photo){
+        entry.photo=prior.photo;
+        entry.photoTime=prior.photoTime??prior.time;
       }
-    },Math.max(0,active.time+10000-Date.now()));
+      data.recent=[entry,...data.recent.filter(r=>r.key!==entry.key)].slice(0,50);
+      if(write(data)) capture(0);
+    },Math.max(0,session.time+10000-Date.now()));
   }
   function end(){
     canCapture=null;

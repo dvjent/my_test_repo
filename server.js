@@ -114,7 +114,10 @@ const server = createServer((req,res) => {
           if(!result) return res.writeHead(409).end();
           return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));
         }
-        if(!friends.change(user,data)) return res.writeHead(409).end();
+        const result={};
+        if(!friends.change(user,data,result) && result.reason!=='existing'){
+          return res.writeHead(409,{'Content-Type':'application/json'}).end(JSON.stringify(result));
+        }
         reply();
       }catch{res.writeHead(400).end()}
     });

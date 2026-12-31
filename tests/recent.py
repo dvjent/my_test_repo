@@ -9,10 +9,13 @@ with sync_playwright() as pw:
     desktop=browser.new_page(viewport=dict(width=1280,height=800))
     mobile=browser.new_page(viewport=dict(width=360,height=760),has_touch=True,is_mobile=True)
     errors=[]
+    def unexpected(d):
+        errors.append(d.message)
+        d.dismiss()
     for p in (desktop,mobile):
         p.set_default_timeout(15000)
         p.on('pageerror',lambda e:errors.append(str(e)))
-        p.on('dialog',lambda d:(errors.append(d.message),d.dismiss()))
+        p.on('dialog',unexpected)
         enter_chat_site(p,os.environ['APP_URL'])
         p.click('#open-book')
         p.check('#remember')
@@ -43,6 +46,28 @@ with sync_playwright() as pw:
         expect(p.locator('#people img')).to_have_count(1 if p==desktop else 0)
         p.click('#requests')
         expect(p.locator('#people .person')).to_have_count(0)
+    # First request after a new match. Privacy changes must still apply.
+    desktop.click('#privacy-book')
+    def toggle_requests():
+        with desktop.expect_response(lambda r:r.url.endswith('/friends') and r.request.method=='POST') as changed:
+            desktop.click('#allow-requests')
+        assert changed.value.ok
+    toggle_requests()
+    mobile.remove_listener('dialog',unexpected)
+    mobile.on('dialog',lambda d:d.accept())
+    mobile.tap('#recent')
+    mobile.tap('#people [data-action=send]')
+    expect(mobile.locator('#people')).to_contain_text('Friend requests unavailable')
+    expect(mobile.locator('#people [data-action=send]')).to_have_count(0)
+    mobile.tap('#saved')
+    expect(mobile.locator('#people [data-action=send]')).to_have_count(0)
+    mobile.tap('#book-close')
+    toggle_requests()
+    mobile.tap('#open-book')
+    mobile.tap('#people [data-action=send]')
+    expect(mobile.locator('#people')).to_contain_text('Request pending')
+    desktop.click('#requests')
+    expect(desktop.locator('#people .person')).to_have_count(1)
     assert not errors,errors
     browser.close()
     print('Automatic history, opt-out and private stars passed')

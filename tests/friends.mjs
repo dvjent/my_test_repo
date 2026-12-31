@@ -71,3 +71,31 @@ test('snapshot opt-out persists independently of online and request preferences'
   assert.equal(g.allowsSnapshot('b'),true);
   assert.equal(g.read('b').visible,true);
 });
+
+test('send conflicts expose actionable limits without revealing blocks or accepting requests',()=>{
+  const {f,db}=setup();
+  const send={action:'send',ticket:f.ticket('a','b')};
+  function rejected(store,change,reason){
+    const result={};
+    assert.equal(store.change('a',change,result),false);
+    assert.equal(result.reason,reason);
+  }
+  rejected(f,{action:'send',ticket:'invalid'},'match');
+  f.change('b',{action:'requests',value:false});
+  rejected(f,send,'unavailable');
+  f.change('b',{action:'requests',value:true});
+  rejected(friendStore(db,()=>true,()=>false),send,'unavailable');
+  assert.ok(f.change('a',send));
+  rejected(f,send,'existing');
+  assert.equal(f.read('b').items[0].state,'incoming');
+  const {id,key}=f.read('a').items[0];
+  assert.ok(f.change('a',{action:'cancel',id}));
+  rejected(f,send,'cooldown');
+  assert.ok(f.read('a').cooldowns[key]>Date.now());
+  assert.deepEqual(f.read('c').cooldowns,{});
+  db.exec('UPDATE friendships SET changed=0');
+  assert.ok(f.change('a',send));
+  for(let i=0;i<8;i++) assert.ok(f.change('a',{action:'send',ticket:f.ticket('a','p'+i)}));
+  rejected(f,{action:'send',ticket:f.ticket('a','more')},'limit');
+  assert.ok(f.read('a').limitUntil>Date.now());
+});

@@ -1523,7 +1523,7 @@ async function begin(){
     }
     showQuality(call,call.level||0);
     if(startedAt===undefined){
-      contacts.begin(call.contact,()=>!call.reconnecting && rpc('snapshot',null,call));
+      contacts.begin(call.contact,()=>call.reconnecting?undefined:rpc('snapshot',null,call));
       startedAt=performance.now();
       notifySound('connect');
     }

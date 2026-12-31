@@ -38,7 +38,7 @@ export function friendStore(db,blocked,banned){
   }
   const key=(a,b)=>[a,b].sort().join(':');
   const options=db.prepare('SELECT requests,visible FROM friend_options WHERE owner=?');
-  const rows=db.prepare("SELECT * FROM friendships WHERE (sender=? OR recipient=?) AND (state='friends' OR (state='pending' AND changed>?)) ORDER BY changed DESC");
+  const rows=db.prepare("SELECT * FROM friendships WHERE (sender=? OR recipient=?) AND (state='friends' OR changed>?) ORDER BY changed DESC");
   const lookup=db.prepare('SELECT * FROM friendships WHERE id=? AND (sender=? OR recipient=?)');
   const erase=db.prepare('DELETE FROM friendships WHERE pair=?');
   const partner=(row,user)=>row.sender===user?row.recipient:row.sender;
@@ -54,17 +54,25 @@ export function friendStore(db,blocked,banned){
   const optedOut=db.prepare('SELECT 1 FROM snapshot_opt_out WHERE owner=?');
   const allowsSnapshot=user=>!optedOut.get(user);
   const preferences=user=>options.get(user)??{requests:1,visible:0};
+  const limits=db.prepare('SELECT * FROM friend_limits WHERE owner=?');
+  function limitUntil(quota){
+    return quota?.sent>=10 ? quota.since+3600000 : 0;
+  }
   function snapshot(user,isOnline){
     const prefs=preferences(user);
-    const items=[];
+    const items=[],cooldowns={};
     for(const row of rows.all(user,user,Date.now()-week)){
       const other=partner(row,user);
       if(banned(other)||blocked(user,other)) continue;
+      if(row.state==='closed'){
+        cooldowns[contactKey(user,other)]=row.changed+week;
+        continue;
+      }
       const state=row.state==='friends'?'friends':user===row.sender?'sent':'incoming';
       items.push({...(state==='friends'?dm.summary(row.id,other):{}),id:row.id,key:contactKey(user,other),name:guestName(other),state,time:row.changed,
         online:state==='friends' && !!preferences(other).visible && isOnline(other)});
     }
-    return {snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
+    return {cooldowns,limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
   }
   const listeners=new Map();
   function notify(user){
@@ -91,7 +99,8 @@ export function friendStore(db,blocked,banned){
     if(erase.run(key(a,b)).changes){notify(a);notify(b)}
   }
   // All checks and transitions run synchronously on the single SQLite writer.
-  function change(user,{action,id,ticket:token,value}){
+  function change(user,{action,id,ticket:token,value},result={}){
+    const reject=reason=>{result.reason=reason;return false};
     const now=Date.now();
     if(banned(user)) return false;
     if(action==='snapshots'){
@@ -112,15 +121,20 @@ export function friendStore(db,blocked,banned){
     }
     let other;
     if(action==='send'){
-      if(typeof token!=='string') return false;
+      if(typeof token!=='string') return reject('match');
       other=resolve(user,token);
-      if(!other || other===user || banned(other) || blocked(user,other) || !preferences(other).requests) return false;
+      if(!other || other===user) return reject('match');
+      if(banned(other) || blocked(user,other)) return reject('unavailable');
       const pair=key(user,other);
       const old=db.prepare('SELECT state,changed FROM friendships WHERE pair=?').get(pair);
-      if(old && (old.state==='friends'||old.changed>now-week)) return false;
-      const quota=db.prepare('SELECT * FROM friend_limits WHERE owner=?').get(user);
+      // A duplicate or simultaneous request only refreshes the caller's view.
+      if(old && (old.state==='friends'||old.changed>now-week)){
+        return reject(old.state==='closed'?'cooldown':'existing');
+      }
+      if(!preferences(other).requests) return reject('unavailable');
+      const quota=limits.get(user);
       const fresh=!quota || quota.since<=now-3600000;
-      if(!fresh && quota.sent>=10) return false;
+      if(limitUntil(quota)>now) return reject('limit');
       db.prepare('INSERT OR REPLACE INTO friend_limits VALUES(?,?,?)').run(user,fresh?now:quota.since,fresh?1:quota.sent+1);
       db.prepare("INSERT OR REPLACE INTO friendships VALUES(?,?,?,?,'pending',?)").run(pair,randomUUID(),user,other,now);
     }else{
