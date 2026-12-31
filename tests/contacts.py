@@ -15,8 +15,16 @@ with sync_playwright() as pw:
         p.set_default_timeout(12000)
         enter_chat_site(p,url)
         p.click('#open-book')
-        assert not p.is_checked('#remember')
-        if p==a: p.check('#remember')
+        expect(p.locator('#remember')).to_be_checked()
+        p.click('#privacy-book')
+        for setting in ('allow-snapshots','allow-requests','allow-video','share-online'):
+            expect(p.locator('#'+setting)).to_be_checked()
+        if p==b:
+            p.click('#recent')
+            p.uncheck('#remember')
+            p.reload()
+            p.click('#open-book')
+            expect(p.locator('#remember')).not_to_be_checked()
         p.click('#book-close')
     name=b.text_content('#my-name').split(' · ')[1]
     for p in (a,b): p.click('#stop')

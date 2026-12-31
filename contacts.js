@@ -157,10 +157,11 @@ export function connections(startVideo){
     let data;
     try{data=JSON.parse(localStorage.getItem(storage))}catch{}
     const cutoff=Date.now()-7*86400000;
-    const recent=data?.enabled?data.recent.filter(p=>p.time>cutoff).slice(0,50):[];
+    const enabled=data?.enabled??true;
+    const recent=enabled?(data?.recent||[]).filter(p=>p.time>cutoff).slice(0,50):[];
     // A missed capture must not extend the life of an earlier Recent photo.
     for(const row of recent) if(row.photoTime<=cutoff) delete row.photo;
-    return {enabled:!!data?.enabled,saved:data?.saved||{},recent};
+    return {enabled,saved:data?.saved||{},recent};
   }
   function write(data){
     try{localStorage.setItem(storage,JSON.stringify(data))}

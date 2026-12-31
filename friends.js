@@ -59,7 +59,7 @@ export function friendStore(db,blocked,banned){
   }
   const optedOut=db.prepare('SELECT 1 FROM snapshot_opt_out WHERE owner=?');
   const allowsSnapshot=user=>!optedOut.get(user);
-  const preferences=user=>options.get(user)??{requests:1,visible:0};
+  const preferences=user=>options.get(user)??{requests:1,visible:1};
   const limits=db.prepare('SELECT * FROM friend_limits WHERE owner=?');
   function limitUntil(quota){
     return quota?.sent>=10 ? quota.since+3600000 : 0;

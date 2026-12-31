@@ -27,7 +27,10 @@ test('matched guests only, explicit consent, privacy, restart and removal',()=>{
   assert.ok(f.change('b',{action:'accept',id}));
   const g=start();
   const disconnect=g.subscribe('b',()=>{});
+  assert.equal(g.read('a').items[0].online,true);
+  g.change('b',{action:'visible',value:false});
   assert.equal(g.read('a').items[0].online,false);
+  assert.equal(start().read('b').visible,false);
   g.change('b',{action:'visible',value:true});
   assert.equal(g.read('a').items[0].online,true);
   assert.equal(g.read('a').items[0].key,contactKey('a','b'));

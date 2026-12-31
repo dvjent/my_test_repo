@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     a.wait_for_selector('[data-action=remove]')
     a.click('#back-book')
     a.click('#friends-tab')
-    expect(a.locator('#people')).to_contain_text('Mutual friends')
+    a.wait_for_selector('.friend-online')
     for p in (a,b):
         p.click('#book-close')
     a.click('#stop')
