@@ -58,13 +58,14 @@ const files = new Map([
 const online = new Set();
 const subscribers = new Set();
 let offerVersion=randomUUID();
-let trendTimer;
-const trends=topicPresence(()=>{
+let presenceTimer;
+function schedulePresence(){
   // Coalesce bursts of edits across tabs into one presence update.
-  trendTimer??=setTimeout(()=>{trendTimer=null;broadcast()},100);
-},restrictions,()=>personalCap);
+  presenceTimer??=setTimeout(()=>{presenceTimer=null;broadcast()},100);
+}
+const trends=topicPresence(schedulePresence,restrictions,()=>personalCap);
 function snapshot(){
-  return 'data: '+JSON.stringify({offerVersion,splash,personalCap,trending:filters.topics?trends.ranking(trendCap || Infinity):[],online:online.size,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
+  return 'data: '+JSON.stringify({offerVersion,splash,personalCap,trending:filters.topics?trends.ranking(trendCap || Infinity):[],online:activity.online,waiting:waiting.size,mode:turnConfigured()?mediaMode():'mediasoup',filters,translation:readingLanguages()})+'\n\n';
 }
 function broadcast(data=snapshot()){
   for(const res of subscribers){
@@ -216,12 +217,14 @@ const server = createServer((req,res) => {
   if(req.method==='GET' && req.url==='/presence'){
     res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform',
       'X-Accel-Buffering':'no'});
-    res.write(snapshot());
-    subscribers.add(res);
     const id=browserId(req);
     const disconnect=id && trends.connect(id);
     const viewer=createHash('sha256').update(id||randomUUID()).digest('hex');
+    const before=activity.online;
     const leave=activity.enter(viewer);
+    res.write(snapshot());
+    subscribers.add(res);
+    if(activity.online!==before) schedulePresence();
     const unsubscribe=declared(req) && !banned(viewer) ? friends.subscribe(viewer,()=>{
       if(!res.write('event: friends\ndata: update\n\n')) res.destroy();
     }):null;
@@ -229,7 +232,9 @@ const server = createServer((req,res) => {
     res.once('close',()=>{
       subscribers.delete(res);
       disconnect?.();
+      const previous=activity.online;
       leave();
+      if(activity.online!==previous) schedulePresence();
     });
     return;
   }

@@ -85,6 +85,7 @@ export function engagement(db){
   }
   return {
     enter,
+    get online(){return browsers.size},
     search(peer){
       roll();
       count(peer.user,2);
