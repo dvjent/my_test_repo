@@ -919,7 +919,10 @@ dialog #topics #topic-count{margin-right:auto}
 #book .carousel button.history-star[aria-pressed=true]{color:#ffce48}
 #book .carousel button:focus-visible{outline:3px solid #a899ff;outline-offset:-3px}
 @media(max-width:540px){#book:has(#directory:not([hidden]) .carousel:not([hidden])){width:100%}}
-/* Soft lavender while searching and connected */
+/* Soft lavender on the splash, while searching and when connected */
+:root:not(.dark) #video-panel #stage:not(.paired):has(>#local[hidden]){background:#ded8f5}
+:root:not(.dark) #art g[fill="none"] > circle:not([stroke="none"]){stroke:#bbaee4}
+:root:not(.dark) #art :is([fill="#fff"],[fill="white"]){fill:#785bd6}
 :root:not(.dark) #stage #local + #orb{background:#efedf8}
 :root:not(.dark) #orb #search-label{color:#282437}
 :root:not(.dark) #orb i{border-color:#7057d9}
