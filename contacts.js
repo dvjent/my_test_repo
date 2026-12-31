@@ -1,7 +1,7 @@
 import {thumbnail} from './snapshot.js';
 import {inbox} from './inbox.js';
 // Local address book. Names can collide, so every lookup uses the pair key.
-export function connections(){
+export function connections(startVideo){
   const $=id=>document.getElementById(id);
   let canCapture,captureVersion=0;
   function avatar(node,row,saved){
@@ -18,7 +18,7 @@ export function connections(){
   const unavailable=new Map();
   const relationship=key=>social?.items.find(item=>item.key===key);
   const incoming=()=>social?.items.filter(item=>item.state==='incoming').length||0;
-  const mail=inbox({$,sync,avatar,saved:()=>read().saved,scope:()=>scope,back:()=>directory(tab),
+  const mail=inbox({$,sync,startVideo,avatar,saved:()=>read().saved,scope:()=>scope,back:()=>directory(tab),
     name:row=>read().saved[row.key]?.alias||row.name});
   function display(state){
     social=state;
@@ -31,6 +31,8 @@ export function connections(){
     $('allow-requests').checked=!!social?.requests;
     $('share-online').checked=!!social?.visible;
     $('allow-requests').disabled=$('share-online').disabled=!social||busy;
+    $('allow-video').disabled=!social||busy;
+    $('allow-video').checked=!!social?.videoEnabled;
     mail.update(state);
     refresh();
     if(editing) actions(editing);
@@ -52,6 +54,12 @@ export function connections(){
     }
     try{
       const res=await fetch('/friends',options);
+      if(res.status===409 && change?.action.startsWith('video-')){
+        busy=false;
+        await sync();
+        $('book-error').textContent='Video invitation unavailable. Please try again later.';
+        return;
+      }
       if(res.status===409 && change?.action==='send'){
         const {reason}=await res.json();
         if(seq!==version) return;
@@ -71,6 +79,7 @@ export function connections(){
       const next=await res.json();
       if(seq!==version) return;
       busy=false;
+      if(change?.key && next.video) mail.authorize(next.video,change.key);
       display(next);
       if(change) sync();
     }catch{
@@ -136,6 +145,7 @@ export function connections(){
       actionButton(box,'Send friend request','send',match,true);
     }else text.textContent='Match again to send a request.';
   }
+  $('allow-video').onchange=e=>sync({action:'video-setting',value:e.target.checked});
   $('allow-snapshots').onchange=e=>sync({action:'snapshots',value:e.target.checked});
   $('allow-requests').onchange=e=>sync({action:'requests',value:e.target.checked});
   $('share-online').onchange=e=>sync({action:'visible',value:e.target.checked});
@@ -337,7 +347,7 @@ export function connections(){
     if(fromList) directory(tab);
     else panel.close();
   }
-  $('open-book').onclick=()=>!$('dm-total').hidden?mail.open():directory(incoming()?'requests':'recent');
+  $('open-book').onclick=()=>mail.pending()?mail.open(mail.pending()):!$('dm-total').hidden?mail.open():directory(incoming()?'requests':'recent');
   $('book-close').onclick=()=>panel.close();
   panel.onclose=()=>{if(panel.open) return;unavailable.clear();mail.reset();editing=null;$('contact-form').reset();search.value=''};
   $('recent').onclick=()=>directory('recent');
@@ -468,6 +478,7 @@ export function connections(){
   });
   return {
     sync,
+    videoEnded:mail.videoEnded,
     init(profile){
       if(scope!==profile.scope) mail.init();
       scope=profile.scope;

@@ -937,6 +937,18 @@ dialog #topics #topic-count{margin-right:auto}
 :root:not(.dark) #stage.paired #partner-name.saved svg{color:#dc9304}
 :root:not(.dark) #stage.paired #block-skip{color:#b72540;border-color:#edc5cf}
 :root:not(.dark) #stage:is(.paired,:where(:has(>#local:not([hidden])))) #controls > button.off{box-shadow:0 2px 9px #21184216}
+#book .video-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+#book #video-invite,#book #review-invite{color:var(--accent,#5740ce);font-size:14px;padding:9px 12px}
+#book #review-invite{width:100%;margin-top:10px}
+#book #video-card{background:var(--raised,#f2f1fa);border-radius:16px;padding:14px;text-align:center;margin-bottom:10px}
+#invite-avatar{margin:2px auto 12px;display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:var(--panel,#fff);color:var(--accent,#5740ce);box-shadow:0 0 0 4px #9376ff30;font-weight:bold;overflow:hidden}
+#invite-avatar img{width:100%;height:100%;object-fit:cover}
+#book #video-card button:not(.primary){background:var(--panel,white)}
+#book #video-card button{flex:1}
+#book #video-status:empty{display:none}
+#dm-thread:has(#video-card:not([hidden])) #dm-log{height:clamp(90px,calc(85dvh - 430px),205px)}
+#stage.private-call #local:not([hidden]) + #orb{display:none}
+#stage.private-call:not(.paired)::before{content:'Connecting private call…';position:absolute;z-index:2;top:12%;left:50%;transform:translateX(-50%);background:#24232eed;color:white;border-radius:16px;padding:7px 12px;font-size:14px;white-space:nowrap}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button><button hidden id="open-book" title="Connections" aria-label="Connections" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 5v1"/></svg><span>Connections</span><b hidden id="dm-total"></b></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -1181,10 +1193,18 @@ dialog #topics #topic-count{margin-right:auto}
 </dialog>
 <dialog id="book" aria-labelledby="book-title">
   <div class="book-head"><h2 id="book-title">Connections</h2><button id="inbox-open">Inbox</button><button id="book-close" aria-label="Close connections">×</button></div>
+  <button id="review-invite" hidden>Review video invitation</button>
   <section id="dm" hidden>
-    <button id="dm-back">‹ Connections</button>
+    <div class="video-bar"><button id="dm-back">‹ Connections</button><button id="video-invite" hidden>Video invite</button></div>
     <div id="dm-list"></div>
     <div id="dm-thread" hidden>
+      <div id="video-card" hidden>
+        <div id="invite-avatar"></div>
+        <b id="video-heading"></b>
+        <small id="video-detail"></small>
+        <div class="video-bar"><button id="video-cancel">Cancel</button><button id="video-confirm" class="primary">Send invite</button></div>
+      </div>
+      <small id="video-status" role="status"></small>
       <div id="dm-log" role="log" aria-label="Direct messages" tabindex="0"></div>
       <form id="dm-form"><input id="dm-input" maxlength="500" autocomplete="off" aria-label="Direct message" placeholder="Write a message…" dir="auto" required><button class="primary">Send</button></form>
     </div>
@@ -1199,6 +1219,8 @@ dialog #topics #topic-count{margin-right:auto}
       <small>Partners can keep one small frame on their device when saving you or automatically after 10 seconds with Recent enabled. Turning this off prevents new snapshots in the app. Existing copies remain.</small>
       <label>Allow friend requests<input type="checkbox" role="switch" id="allow-requests" disabled></label>
       <small>Only people you matched with in the last 7 days can ask. Turning this off stops new requests. Existing requests can still be answered.</small>
+      <label>Allow video invitations<input type="checkbox" role="switch" id="allow-video" disabled></label>
+      <small>Mutual friends only. Invitations expire after 60 seconds. Turning this off leaves messages available.</small>
       <label>Show friends when I’m online<input type="checkbox" role="switch" id="share-online" disabled></label>
       <small>Only mutual friends can see when this browser is on the site. Your private saves and notes stay on this device.</small>
     </div>

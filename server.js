@@ -114,9 +114,19 @@ const server = createServer((req,res) => {
           if(!result) return res.writeHead(409).end();
           return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));
         }
+        if(typeof data?.action==='string' && data.action.startsWith('video-')){
+          if(banned(user) || !friends.video.change(user,data,id=>[...online].some(p=>p.user===id)))
+            return res.writeHead(409).end();
+          return reply();
+        }
         const result={};
         if(!friends.change(user,data,result) && result.reason!=='existing'){
           return res.writeHead(409,{'Content-Type':'application/json'}).end(JSON.stringify(result));
+        }
+        if(data.action==='remove'){
+          for(const peer of online){
+            if(peer.user===user && peer.match?.friendship===data.id) peer.ws.close(4004,'Call ended');
+          }
         }
         reply();
       }catch{res.writeHead(400).end()}
@@ -376,9 +386,13 @@ function tryMatch(peer){
   const {other,shared,language}=choices[randomInt(choices.length)];
   dequeue(peer,true);
   dequeue(other,true);
+  return connectPair(peer,other,shared,language);
+}
+
+function connectPair(peer,other,shared,language,friendship=null){
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
   const p2p=mediaMode()==='p2p' && turnConfigured();
-  const match = {controller:new AbortController(),sequence:0,id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
+  const match = {friendship,controller:new AbortController(),sequence:0,id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
   match.sameCountry=Boolean(peer.country && peer.country===other.country);
   match.metrics=connections.start(match.mode);
   activity.pair(match);
@@ -415,6 +429,11 @@ function separate(peer, skip, next=false) {
     member.transports.clear();
     member.producers.clear();
     member.consumers.clear();
+  }
+  if(match.friendship){
+    other.ws.close(4004,'Call ended');
+    if(skip) peer.ws.close(4004,'Call ended');
+    return;
   }
   if (skip) enqueue(peer);
   // Respect the remaining partner's choice before any immediate rematch.
@@ -453,7 +472,7 @@ sockets.on('connection', (ws,req) => {
     if(online.delete(peer)) broadcast();
   });
   async function handle({op,data:d,match:id}){
-    if(op==='join'){
+    if(op==='join' || op==='joinPrivate'){
       requireState(!joined);
       const data=Array.isArray(d)?{topics:d}:d??{};
       const topics=data.topics??[];
@@ -465,11 +484,21 @@ sockets.on('connection', (ws,req) => {
       peer.topics=filters.topics?[...new Set(topics.map(topicKey).filter(Boolean))].slice(0,personalCap || Infinity):[];
       peer.autoNext=data.autoNext!==false;
       peer.reading=readingLanguages().includes(data.reading)?data.reading:'';
+      const privateCall=op==='joinPrivate';
+      requireState(privateCall===Object.hasOwn(data,'video'));
+      if(privateCall){
+        requireState(![...online].some(p=>p.user===user));
+        requireState(friends.video.join(peer,data.video,(a,b,id)=>connectPair(a,b,[],'',id)));
+        peer.privateCall=true;
+      }else{
+        requireState(![...online].some(p=>p.user===user && p.privateCall));
+        friends.video.cancel(user);
+      }
       joined=true;
       clearTimeout(timeout);
       peer.leave=activity.enter(user);
       online.add(peer);
-      enqueue(peer);
+      if(!privateCall) enqueue(peer);
       broadcast();
       return router.rtpCapabilities;
     }

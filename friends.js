@@ -5,6 +5,7 @@ import {contactKey,guestName} from './guest.js';
 const week=7*86400000;
 export function friendStore(db,blocked,banned){
   db.exec(`
+    CREATE TABLE IF NOT EXISTS video_opt_out(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS snapshot_opt_out(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS friend_options(
       owner TEXT PRIMARY KEY, requests INTEGER NOT NULL, visible INTEGER NOT NULL);
@@ -43,12 +44,17 @@ export function friendStore(db,blocked,banned){
   const erase=db.prepare('DELETE FROM friendships WHERE pair=?');
   const partner=(row,user)=>row.sender===user?row.recipient:row.sender;
   const dm=directMessages(db,notify);
-  function message(user,data){
-    if(typeof data?.id!=='string'||banned(user)) return null;
-    const row=lookup.get(data.id,user,user);
-    if(row?.state!=='friends') return null;
+  function mutual(user,id){
+    if(typeof id!=='string' || banned(user)) return;
+    const row=lookup.get(id,user,user);
+    if(row?.state!=='friends') return;
     const other=partner(row,user);
-    if(blocked(user,other)||banned(other)) return null;
+    if(!blocked(user,other) && !banned(other)) return other;
+  }
+  const video=videoInvites(db,mutual,notify);
+  function message(user,data){
+    const other=mutual(user,data?.id);
+    if(!other) return null;
     return dm.handle(user,other,data);
   }
   const optedOut=db.prepare('SELECT 1 FROM snapshot_opt_out WHERE owner=?');
@@ -68,7 +74,7 @@ export function friendStore(db,blocked,banned){
       items.push({...(state==='friends'?dm.summary(row.id,other):{}),id:row.id,key:contactKey(user,other),name:guestName(other),state,time:row.changed,
         online:state==='friends' && !!preferences(other).visible && isOnline(other)});
     }
-    return {limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
+    return {videoEnabled:video.enabled(user),video:video.read(user),limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
   }
   const listeners=new Map();
   function notify(user){
@@ -92,7 +98,7 @@ export function friendStore(db,blocked,banned){
     };
   }
   function remove(a,b){
-    if(erase.run(key(a,b)).changes){notify(a);notify(b)}
+    if(erase.run(key(a,b)).changes){video.removed(a,b);notify(a);notify(b)}
   }
   // All checks and transitions run synchronously on the single SQLite writer.
   function change(user,{action,id,ticket:token,value},result={}){
@@ -146,7 +152,7 @@ export function friendStore(db,blocked,banned){
         if(action==='accept' && (blocked(user,other)||banned(other))) return false;
       }
       if(action==='accept') db.prepare("UPDATE friendships SET state='friends',changed=? WHERE id=?").run(now,id);
-      else erase.run(row.pair);
+      else {erase.run(row.pair);video.removed(user,other)}
     }
     notify(user);
     notify(other);
@@ -158,5 +164,94 @@ export function friendStore(db,blocked,banned){
     db.prepare('DELETE FROM friend_limits WHERE since<=?').run(Date.now()-3600000);
   }
   prune();
-  return {allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+  return {video,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+}
+
+// A single short-lived invitation per guest. Only the two tabs that agreed
+// have the separate join keys. No invitation or call history is persisted.
+function videoInvites(db,mutual,notify){
+  const disabled=db.prepare('SELECT 1 FROM video_opt_out WHERE owner=?');
+  const enabled=user=>!disabled.get(user);
+  const pending=new Map(),recent=new Map();
+  function update(v){notify(v.from);notify(v.to)}
+  function close(v,connected=false){
+    if(!v || pending.get(v.from)!==v) return;
+    clearTimeout(v.timer);
+    pending.delete(v.from);
+    pending.delete(v.to);
+    if(!connected) v.first?.ws.close(4004,'Invitation closed');
+    update(v);
+  }
+  function arm(v,ms){
+    clearTimeout(v.timer);
+    v.until=Date.now()+ms;
+    v.timer=setTimeout(()=>close(v),ms);
+    v.timer.unref();
+    update(v);
+  }
+  function current(user){
+    const v=pending.get(user);
+    if(!v) return;
+    if(v.until<=Date.now() || !enabled(v.to) || mutual(v.from,v.id)!==v.to){
+      close(v);
+      return;
+    }
+    return v;
+  }
+  function read(user){
+    const v=current(user);
+    if(!v) return null;
+    return {id:v.id,invite:v.invite,incoming:user===v.to,accepted:!!v.receiver,
+      remaining:Math.max(0,v.until-Date.now())};
+  }
+  const validKey=k=>typeof k==='string' && /^[a-f0-9-]{36}$/.test(k);
+  function change(user,{action,id,invite,key,value},busy){
+    if(action==='video-setting' && typeof value==='boolean'){
+      db.prepare(value?'DELETE FROM video_opt_out WHERE owner=?':
+        'INSERT OR IGNORE INTO video_opt_out VALUES(?)').run(user);
+      if(!value && pending.get(user)?.to===user) close(pending.get(user));
+      notify(user);
+      return true;
+    }
+    const v=current(user);
+    if(action==='video-close' && v && v.invite===invite){
+      close(v);
+      return true;
+    }
+    if(!validKey(key) || busy(user)) return false;
+    if(action==='video-send'){
+      const to=mutual(user,id);
+      if(v || !to || (recent.get(user)||0)>=5 || current(to) || busy(to) || !enabled(to)) return false;
+      const next={from:user,to,id,invite:randomUUID(),sender:key};
+      if(!recent.has(user)) setTimeout(()=>recent.delete(user),60000).unref();
+      recent.set(user,(recent.get(user)||0)+1);
+      pending.set(user,next);
+      pending.set(to,next);
+      arm(next,60000);
+      return true;
+    }
+    if(action!=='video-accept'||!v||v.to!==user||v.invite!==invite||v.receiver||busy(v.from)) return false;
+    v.receiver=key;
+    arm(v,45000);
+    return true;
+  }
+  function join(peer,data,connect){
+    const v=current(peer.user);
+    if(!v?.receiver || data?.invite!==v.invite ||
+       data.key!==(peer.user===v.from?v.sender:v.receiver)) return false;
+    if(!v.first){
+      v.first=peer;
+      peer.ws.once('close',()=>close(v));
+    }else{
+      if(v.first.user===peer.user || v.first.ws.readyState!==1) return false;
+      close(v,true);
+      connect(peer,v.first,v.id);
+    }
+    return true;
+  }
+  return {enabled,change,read,join,cancel:user=>close(pending.get(user)),
+    removed(a,b){
+      const v=pending.get(a);
+      if(v && (v.to===b || v.from===b)) close(v);
+    }};
 }

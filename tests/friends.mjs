@@ -112,3 +112,61 @@ test('previously paused matches can request again with a valid ticket',()=>{
   assert.equal(g.read('b').items[0].state,'incoming');
   assert.equal(g.change('a',send),false);
 });
+
+function videoFixture(){
+  const {f,start}=setup();
+  f.change('a',{action:'send',ticket:f.ticket('a','b')});
+  const {id}=f.read('b').items[0];
+  const send={action:'video-send',id,key:'a'.repeat(36)};
+  const invite=(user,data,busy=()=>false)=>f.video.change(user,data,busy);
+  assert.equal(invite('a',send),false);
+  assert.ok(f.change('b',{action:'accept',id}));
+  return {f,start,id,invite,send};
+}
+test('video invitations require an idle mutual friend and respect persistent opt-out',()=>{
+  const {f,start,invite,send}=videoFixture();
+  assert.equal(invite('c',send),false);
+  assert.equal(invite('a',send,u=>u==='b'),false);
+  assert.ok(invite('b',{action:'video-setting',value:false}));
+  assert.equal(start().read('b').videoEnabled,false);
+  assert.equal(invite('a',send),false);
+  assert.ok(invite('b',{action:'video-setting',value:true}));
+  assert.ok(invite('a',send));
+  assert.equal(f.read('b').video.incoming,true);
+  assert.ok(invite('b',{action:'video-setting',value:false}));
+  assert.equal(f.read('a').video,null);
+});
+test('both consenting tabs must join once, no third party or replay',()=>{
+  const {f,invite,send}=videoFixture();
+  assert.ok(invite('a',send));
+  const {invite:token}=f.read('a').video;
+  const accept={action:'video-accept',invite:token,key:'b'.repeat(36)};
+  assert.equal(invite('a',accept),false);
+  assert.equal(invite('c',accept),false);
+  const join=(user,key)=>f.video.join({user,ws:{readyState:1,once(){}}},{invite:token,key},(a,b)=>paired.push(a.user,b.user));
+  const paired=[];
+  assert.equal(join('a',send.key),false);
+  assert.ok(invite('b',accept));
+  assert.equal(invite('b',accept),false);
+  assert.equal(join('a',accept.key),false);
+  assert.ok(join('a',send.key));
+  assert.equal(join('a',send.key),false);
+  assert.ok(join('b',accept.key));
+  assert.deepEqual(paired,['b','a']);
+  assert.equal(join('a',send.key),false);
+  assert.equal(f.read('b').video,null);
+});
+test('decline, expiry, cancellation and removal invalidate invitations',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:2000000000});
+  for(const op of ['decline','cancel','expire','remove']){
+    const {f,id,invite,send}=videoFixture();
+    assert.ok(invite('a',send));
+    const v=f.read('b').video;
+    assert.equal(v.remaining,60000);
+    if(op==='expire') t.mock.timers.tick(60000);
+    else if(op==='remove') f.change('a',{action:'remove',id});
+    else assert.ok(invite(op==='decline'?'b':'a',{action:'video-close',invite:v.invite}));
+    assert.equal(f.read('a').video,null);
+    assert.equal(invite('b',{action:'video-accept',invite:v.invite,key:'b'.repeat(36)}),false);
+  }
+});

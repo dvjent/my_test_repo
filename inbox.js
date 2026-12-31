@@ -1,5 +1,5 @@
 // Messages stay in memory only while their thread is open.
-export function inbox({$,name,avatar,saved,scope,sync,back}){
+export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   const panel=$('book'),view=$('dm'),log=$('dm-log'),list=$('dm-list');
   const input=$('dm-input'),send=$('dm-form').querySelector('button');
   const badge=$('dm-total');
@@ -18,6 +18,10 @@ export function inbox({$,name,avatar,saved,scope,sync,back}){
   }
   function reset(){
     current=null;
+    $('invite-avatar').replaceChildren();
+    delete $('invite-avatar').dataset.user;
+    confirming=false;
+    $('video-invite').hidden=true;
     view.hidden=true;
     list.replaceChildren();
     log.replaceChildren();
@@ -65,6 +69,7 @@ export function inbox({$,name,avatar,saved,scope,sync,back}){
       send.disabled=false;
       load(current);
     }else renderList();
+    renderVideo();
     sync();
   }
   async function mark(t){
@@ -140,14 +145,104 @@ export function inbox({$,name,avatar,saved,scope,sync,back}){
       if(current===t) error('Could not confirm delivery. Wait a moment and try again.');
     }finally{if(current===t) send.disabled=false}
   };
+  let video,authorization,confirming=false,expires,clock,outcome;
+  const pending=()=>video?.incoming && !video.accepted && video.id;
+  const idle=()=>!$('setup').hidden && !$('stop').disabled;
+  function renderVideo(){
+    const here=current && video?.id===current.id;
+    $('review-invite').hidden=!video || !!here || video.accepted;
+    $('review-invite').textContent=pending()?'Review video invitation':'View sent invitation';
+    $('video-invite').hidden=!current || !!video || confirming || !idle();
+    $('video-status').textContent=current && outcome?.id===current.id?outcome.text:'';
+    const card=$('video-card');
+    card.hidden=!current || !(here || confirming);
+    if(card.hidden) return;
+    const row=find(current.id);
+    if(row && $('invite-avatar').dataset.user!==row.id){
+      avatar($('invite-avatar'),row,saved()[row.key]);
+      $('invite-avatar').dataset.user=row.id;
+    }
+    const accept=$('video-confirm'),cancel=$('video-cancel');
+    const seconds=Math.max(0,Math.ceil((expires-Date.now())/1000));
+    $('video-heading').textContent=confirming?'Invite to a private video call?':
+      video.accepted?'Connecting…':video.incoming?'Private video invitation':'Waiting for a reply';
+    $('video-detail').textContent=confirming?'Expires in 60 seconds. Video and audio are shared only after acceptance.':
+      video.accepted?'Joining on the devices that agreed.':
+      seconds+'s left · '+(video.incoming?'Join to share your camera and microphone.':'You can cancel at any time.');
+    accept.hidden=!confirming && (!video.incoming || video.accepted);
+    accept.textContent=confirming?'Send invite':'Join video';
+    cancel.textContent=!confirming && video.incoming?'Decline':'Cancel';
+  }
+  $('review-invite').onclick=()=>{if(video) open(video.id)};
+  $('video-invite').onclick=()=>{
+    if(!current || video || !idle()) return;
+    error('');
+    confirming=true;
+    outcome=null;
+    renderVideo();
+    $('video-confirm').focus();
+  };
+  $('video-cancel').onclick=()=>{
+    authorization=null;
+    if(confirming){confirming=false;renderVideo()}
+    else if(video) sync({action:'video-close',invite:video.invite});
+  };
+  $('video-confirm').onclick=async()=>{
+    if(!idle() || !current || (!confirming && !video)) return;
+    const change=confirming?{action:'video-send',id:current.id}:
+      {action:'video-accept',invite:video?.invite};
+    $('video-confirm').disabled=$('video-cancel').disabled=true;
+    try{await sync({...change,key:crypto.randomUUID()})}
+    finally{$('video-confirm').disabled=$('video-cancel').disabled=false}
+  };
+  function updateVideo(next){
+    const previous=video;
+    video=next;
+    clearInterval(clock);
+    if(!video){
+      if(previous){
+        authorization=null;
+        outcome={id:previous.id,text:Date.now()>=expires-500?'Invitation expired.':'Invitation closed.'};
+      }
+      return;
+    }
+    outcome=null;
+    confirming=false;
+    expires=Date.now()+video.remaining;
+    clock=setInterval(()=>{
+      if(Date.now()>=expires){clearInterval(clock);sync()}
+      else renderVideo();
+    },1000);
+    if(video.accepted && authorization?.invite===video.invite && !document.hidden){
+      const session={...authorization,id:video.id};
+      authorization=null;
+      if(idle()){
+        panel.close();
+        startVideo(session);
+      }else sync({action:'video-close',invite:video.invite});
+    }
+  }
+  function videoEnded(session,text){
+    if(video?.invite===session.invite && video.accepted){
+      video=null;
+      clearInterval(clock);
+      sync({action:'video-close',invite:session.invite});
+    }
+    outcome={id:session.id,text};
+    if(find(session.id) && !document.hidden) open(session.id);
+  }
   function update(state){
     const next=(state?.items||[]).filter(r=>r.state==='friends').sort((a,b)=>(b.updated||0)-(a.updated||0));
+    if(state) updateVideo(state.video);
     const total=next.reduce((sum,r)=>sum+(r.unread||0),0);
     rows=next;
-    badge.hidden=!total;
-    badge.textContent=total>99?'99+':String(total);
+    const count=total+(pending()?1:0);
+    badge.hidden=!count;
+    badge.textContent=count>99?'99+':String(count);
     $('inbox-open').textContent='Inbox'+(total?' · '+total:'');
     if(total) $('open-book').setAttribute('aria-label',$('open-book').getAttribute('aria-label')+', '+total+' unread messages');
+    if(pending()) $('open-book').setAttribute('aria-label',$('open-book').getAttribute('aria-label')+', video invitation');
+    renderVideo();
     if(view.hidden) return;
     if(!current) return renderList();
     const row=find(current.id);
@@ -164,5 +259,5 @@ export function inbox({$,name,avatar,saved,scope,sync,back}){
     reset();
     rows=[];
   }
-  return {update,open,reset,init};
+  return {update,open,reset,init,pending,videoEnded,authorize(v,key){authorization={invite:v.invite,key}}};
 }

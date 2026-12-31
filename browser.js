@@ -16,7 +16,7 @@ if(CSS.supports('-moz-appearance','none')){
 $('stage').addEventListener('contextmenu',event=>{
   if(!event.target.closest('button')) event.preventDefault();
 });
-const contacts=connections();
+const contacts=connections(session=>begin(session));
 fetch('/guest').then(r=>r.json()).then(profile=>contacts.init(profile)).catch(()=>{});
 const next=$('next');
 const layouts=[...$('layouts').querySelectorAll('button[data-layout]')];
@@ -1155,10 +1155,11 @@ if(stopped){
   setStopped(true);
   renderOffers();
 }
-toggle.onclick=begin;
-async function begin(){
+toggle.onclick=()=>begin();
+async function begin(video){
   enableAudio();
   if(!isSecureContext || !navigator.mediaDevices){
+    if(video) contacts.videoEnded(video,'Camera access unavailable.');
     $('alert').textContent='Open this page over HTTPS or localhost to use your camera and microphone.';
     return;
   }
@@ -1169,7 +1170,16 @@ async function begin(){
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
   let local,releaseDevices,ws,current,pending,deviceReady,ended=false;
-  let device,capabilities;
+  let device,capabilities,joinTimer;
+  if(video){
+    next.hidden=true;
+    $('stage').classList.add('private-call');
+    status('Private call','Waiting for both cameras…','Connecting…');
+    joinTimer=setTimeout(()=>finish('Call could not connect.'),45000);
+    toggle.disabled=false;
+    toggle.querySelector('span').textContent='Cancel';
+    toggle.onclick=()=>finish('Call cancelled.');
+  }
 
   const input=$('message'), log=$('messages');
   function sendReaction(op,data){
@@ -1441,6 +1451,12 @@ async function begin(){
   function finish(message,displayAds=true){
     if(ended) return;
     ended=true;
+    clearTimeout(joinTimer);
+    if(video){
+      next.hidden=false;
+      $('stage').classList.remove('private-call');
+      displayAds=false;
+    }
     updateSearchTopics=undefined;
     review.close();
     clearTimeout(noticeTimer);
@@ -1458,11 +1474,12 @@ async function begin(){
     $('local').hidden=true;
     controls.classList.add('idle');
     offersVisible(displayAds);
-    status('Chat ended',message,'Camera off');
+    status(video?'Private call ended':'Chat ended',video?'Back to messages.':message,'Camera off');
     lobbyDevices.show();
     syncTrends();
     setStopped(true);
-    toggle.onclick=begin;
+    toggle.onclick=()=>begin();
+    if(video) contacts.videoEnded(video,message);
   }
   function report(call,data){
     if(call && current===call && ws?.readyState===WebSocket.OPEN)
@@ -1470,7 +1487,7 @@ async function begin(){
   }
   function failed(){
     report(current,'failed');
-    finish('Connection lost. Start a new chat to try again.');
+    finish(video?'Private call disconnected.':'Connection lost. Start a new chat to try again.');
   }
   function broken(){
     report(current,'failed');
@@ -1493,6 +1510,7 @@ async function begin(){
     return task;
   }
   function skip(){
+    if(video) return failed();
     if(!current) return;
     const id=current.id;
     search();
@@ -1663,12 +1681,15 @@ async function begin(){
   }
   try{
     local=await capture();
+    if(ended){local.getTracks().forEach(track=>track.stop());return}
     $('local').srcObject=local;
     $('local').hidden=false;
     hideControls();
     controls.classList.remove('idle');
     setStopped(false);
+    if(video) toggle.querySelector('span').textContent='End call';
     toggle.onclick=()=>{
+      if(video) return finish('Private call ended.');
       if(current && askBeforeStop && !confirmingStop) return showConfirmation(true);
       finish('You stopped matching. Press Start to match again.');
     };
@@ -1684,7 +1705,7 @@ async function begin(){
       if(ended) return;
       if(e.code===4004){
         if(startedAt!==undefined) notifySound('disconnect');
-        finish('Your partner left. Press Start to match again.');
+        finish(video?'Private call ended.':'Your partner left. Press Start to match again.');
       }
       else if(e.code===4003) finish('This browser has been banned from matching.');
       else failed();
@@ -1706,7 +1727,8 @@ async function begin(){
         clearMatch();
         status('Connecting…','We found a partner. Setting up video…','Connecting…');
         quickBlock.hidden=false;
-        next.disabled=false;
+        clearTimeout(joinTimer);
+        next.disabled=!!video;
         resetChat(true);
         reactions.configure(m.reactions);
         live.configure(m.liveReactions,emoji=>sendReaction('liveReaction',{emoji}));
@@ -1768,9 +1790,14 @@ async function begin(){
     syncAutoNext=enabled=>{
       if(ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({op:'autoNext',data:enabled}));
     };
-    capabilities=rpc('join',{autoNext:autoNext(),topics:activeTopics(),reading:translationTarget(),...choices()});
+    if(ended) return ws.close();
+    capabilities=rpc(video?'joinPrivate':'join',{
+      video,autoNext:video?false:autoNext(),topics:activeTopics(),reading:translationTarget(),...choices()
+    });
     await capabilities;
   }catch(error){
+    if(ended) return;
+    if(video && !local) return finish('Check camera and microphone permissions and try again.');
     if(!local){
       lobbyDevices.show();
       syncTrends();
