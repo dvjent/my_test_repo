@@ -919,18 +919,21 @@ dialog #topics #topic-count{margin-right:auto}
 #book .carousel button.history-star[aria-pressed=true]{color:#ffce48}
 #book .carousel button:focus-visible{outline:3px solid #a899ff;outline-offset:-3px}
 @media(max-width:540px){#book:has(#directory:not([hidden]) .carousel:not([hidden])){width:100%}}
-/* Soft lavender during light-theme calls */
-:root:not(.dark) #video-panel #stage.paired{background:#d4d2df}
+/* Soft lavender while searching and connected */
+:root:not(.dark) #stage #local + #orb{background:#efedf8}
+:root:not(.dark) #orb #search-label{color:#282437}
+:root:not(.dark) #orb i{border-color:#7057d9}
+:root:not(.dark) #video-panel #stage:is(.paired,:where(:has(>#local:not([hidden])))){background:#d4d2df}
 :root:not(.dark) #stage.paired > #backdrop{display:none}
-:root:not(.dark) #stage.paired > :is(#remote,#local){background:#efedf8}
-:root:not(.dark) #stage.paired :is(#partner-name,#layouts,#controls > :where(button:not(.off)),#safety,#block-skip),
-:root:not(.dark) #stage.paired:has(>#local:not([hidden]))::after{
+:root:not(.dark) #stage:is(.paired,:where(:has(>#local:not([hidden])))) > :is(#remote,#local){background:#efedf8}
+:root:not(.dark) #stage:is(.paired,:where(:has(>#local:not([hidden])))) :is(#partner-name,#layouts,#controls > :where(button:not(.off)),#safety,#block-skip),
+:root:not(.dark) #stage:has(>#local:not([hidden]))::after{
   background:#ffffffef;color:#282437;border:1px solid #25203e1f;box-shadow:0 2px 9px #21184216
 }
 :root:not(.dark) #stage.paired #partner-name em{color:#337143}
 :root:not(.dark) #stage.paired #partner-name.saved svg{color:#dc9304}
 :root:not(.dark) #stage.paired #block-skip{color:#b72540;border-color:#edc5cf}
-:root:not(.dark) #stage.paired #controls > button.off{box-shadow:0 2px 9px #21184216}
+:root:not(.dark) #stage:is(.paired,:where(:has(>#local:not([hidden])))) #controls > button.off{box-shadow:0 2px 9px #21184216}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button><button hidden id="open-book" title="Connections" aria-label="Connections" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 5v1"/></svg><span>Connections</span><b hidden id="dm-total"></b></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>

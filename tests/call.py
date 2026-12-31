@@ -266,6 +266,9 @@ with sync_playwright() as pw:
             a.click('#stage')
             a.click('#layouts [data-layout='+layout+']')
             own=a.locator('#local').bounding_box()
+            for surface in ['#orb','#local']:
+                assert a.eval_on_selector(surface,"el=>getComputedStyle(el).backgroundColor") == 'rgb(239, 237, 248)'
+            assert a.eval_on_selector('#search-label',"el=>getComputedStyle(el).color") == 'rgb(40, 36, 55)'
             core=a.locator('#orb b').bounding_box()
             label=a.locator('#search-label').bounding_box()
             if layout=='pip' and width<=800:
