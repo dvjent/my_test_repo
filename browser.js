@@ -8,37 +8,10 @@ import {capture,deviceControls,deviceSetup} from './devices.js';
 import {publicTopics,topicKey,defaultTopicLimit,countries,genders,languages} from './topics.js';
 import {Device} from 'mediasoup-client';
 const $=id=>document.getElementById(id);
-// Firefox can expose native media UI even underneath a transparent overlay.
-// Keep playback on the original element, but only paint frames into the stage.
+// Ask Firefox to suppress its own hover button. The site's layout picker
+// uses CSS, so it does not need the browser's floating video window.
 if(CSS.supports('-moz-appearance','none')){
-  for(const video of document.querySelectorAll('video')){
-    const view=document.createElement('canvas');
-    const ctx=view.getContext('2d',{alpha:false});
-    if(!ctx) continue;
-    view.id=video.id+'-view';
-    view.setAttribute('aria-hidden','true');
-    const sync=()=>{view.className='video-frame '+video.className};
-    sync();
-    new MutationObserver(sync).observe(video,{attributes:true,attributeFilter:['class']});
-    video.before(view);
-    let frame;
-    function draw(){
-      if(video.paused || !video.srcObject) return;
-      if(video.readyState>=2 && video.videoWidth && video.videoHeight){
-        if(view.width!==video.videoWidth) view.width=video.videoWidth;
-        if(view.height!==video.videoHeight) view.height=video.videoHeight;
-        ctx.drawImage(video,0,0);
-      }
-      frame=video.requestVideoFrameCallback ? video.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
-    }
-    function stop(){
-      if(video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frame);
-      else cancelAnimationFrame(frame);
-      ctx.clearRect(0,0,view.width,view.height);
-    }
-    video.addEventListener('playing',()=>{stop();draw()});
-    video.addEventListener('emptied',stop);
-  }
+  for(const video of document.querySelectorAll('video')) video.setAttribute('disablepictureinpicture','');
 }
 $('stage').addEventListener('contextmenu',event=>{
   if(!event.target.closest('button')) event.preventDefault();

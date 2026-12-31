@@ -21,7 +21,7 @@ button:hover{transform:translateY(-2px)}button:disabled{opacity:.6;cursor:wait}
 button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hint{display:block;line-height:1.5;margin-top:16px}#controls > button{position:relative}
 #stage{position:relative;aspect-ratio:4/3;background:#24232e;border-radius:30px;overflow:hidden;color:white;isolation:isolate}
-#art,video,.video-frame{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+#art,video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
 #layouts{display:flex;justify-content:center;gap:2px;width:fit-content;padding:3px;margin:0;background:#e9e8e6;border-radius:16px}
 #layouts button{padding:0;border-radius:12px;background:transparent;color:#26252d;transform:none}
 #layouts button:hover{background:#fff9}
@@ -62,15 +62,15 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 }
 @keyframes orb-breathe{0%,100%{transform:scale(.88);opacity:.8}50%{transform:scale(1.12);opacity:1}}
 @keyframes orb-wave{0%,100%{transform:scale(.91)}50%{transform:scale(1.08);border-color:#e1dcff}}
-:is(#local,#local-view){transform:scaleX(-1)}
+#local{transform:scaleX(-1)}
 #stage:has(>#local:not([hidden])) #art{display:none}
 #stage.paired{background:#f8f8f3}
-#stage.paired :is(video,.video-frame){background:#24232e}
-#stage[data-layout=stacked] > :is(video,.video-frame,#orb){height:calc(50% - 1px)}
-#stage[data-layout=stacked] :is(#local,#local-view){top:auto}
-#stage[data-layout=split] > :is(video,.video-frame,#orb){width:calc(50% - 1px)}
-#stage[data-layout=split] :is(#local,#local-view){left:auto}
-#stage[data-layout=pip] :is(#local,#local-view){width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
+#stage.paired video{background:#24232e}
+#stage[data-layout=stacked] > :is(video,#orb){height:calc(50% - 1px)}
+#stage[data-layout=stacked] #local{top:auto}
+#stage[data-layout=split] > :is(video,#orb){width:calc(50% - 1px)}
+#stage[data-layout=split] #local{left:auto}
+#stage[data-layout=pip] #local{width:24%;height:26%;inset:auto auto 16px 16px;border-radius:16px;border:2px solid white;z-index:1}
 #controls{margin-right:auto}
 #controls > button{background:#ffffffed;color:#181820;border-radius:50%;width:50px;height:50px;padding:0}
 #controls > button.off{background:#e24155;color:white}
@@ -145,7 +145,7 @@ header{margin-bottom:0}
 #presence.live span:first-child:before{background:#289653;box-shadow:0 0 0 4px #28965316}
 #stage{container-type:inline-size}
 @container (max-width:410px){
-  #stage[data-layout=pip] :is(#local,#local-view){bottom:12px;left:12px;border-radius:12px}
+  #stage[data-layout=pip] #local{bottom:12px;left:12px;border-radius:12px}
 }
 @media(max-width:450px){
   #presence{font-size:13px;gap:8px}
@@ -153,14 +153,12 @@ header{margin-bottom:0}
   header strong{font-size:25px}
   header strong svg{width:30px}
 }
-#stage.shielded :is(#remote,#remote-view){filter:blur(36px) brightness(.52);clip-path:inset(0)}
-video,.video-frame{pointer-events:none}
-.video-frame + video{display:none}
-.video-frame:has(+ video[hidden]){display:none}
+#stage.shielded #remote{filter:blur(36px) brightness(.52);clip-path:inset(0)}
+video{pointer-events:none}
 #video-overlay,:is(#preview,#mini-preview)::after{position:absolute;inset:0;z-index:3;background:transparent}
 :is(#preview,#mini-preview)::after{content:""}
 #play-remote{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#6448e9;height:44px}
-#stage.shielded.clearing :is(#remote,#remote-view){animation:clear-partner 3s ease-in-out forwards}
+#stage.shielded.clearing #remote{animation:clear-partner 3s ease-in-out forwards}
 @keyframes clear-partner{
   0%,15%{filter:blur(36px) brightness(.52)}
   100%{filter:blur(0) brightness(1)}
@@ -210,7 +208,7 @@ video,.video-frame{pointer-events:none}
 /* Keep both camera frames intact in the two equal-pane layouts. */
 #stage[data-layout=stacked]{aspect-ratio:8/9}
 #stage[data-layout=split]{width:100%;aspect-ratio:7/3;min-height:220px}
-#stage:not([data-layout=pip]) :is(video,.video-frame,#art){object-fit:contain}
+#stage:not([data-layout=pip]) :is(video,#art){object-fit:contain}
 @media(min-width:801px){#video-panel{grid-area:1/1}}
 @media(max-width:800px){
   main:has(#stage[data-layout=split]){width:96%;max-width:760px}
@@ -399,8 +397,8 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
   }
   #video-panel{display:flex;flex-direction:column;min-height:0}
   #video-panel #stage{width:100%;flex:1;min-height:0;max-height:none;aspect-ratio:auto;border-radius:22px;background:#24232e}
-  #stage > :is(video,.video-frame){object-fit:contain;background:transparent}
-  #stage[data-layout=pip] :is(#local,#local-view){width:21%;background:#24232e;object-fit:cover}
+  #stage > video{object-fit:contain;background:transparent}
+  #stage[data-layout=pip] #local{width:21%;background:#24232e;object-fit:cover}
   #stage:has(>#local:not([hidden])):after{content:"You";position:absolute;bottom:14px;left:14px;z-index:2;
     background:#151420bf;padding:6px 10px;border-radius:20px;font-size:13px;pointer-events:none}
   #stage:has(>#local:not([hidden]))[data-layout=pip]:after{bottom:24px;left:24px}
@@ -547,7 +545,7 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
 #selected:empty{display:none}
 @media(max-width:400px){#topics label small{display:none}}
 #badge img{vertical-align:middle;width:20px;height:15px;margin-left:8px;border-radius:2px;box-shadow:0 0 0 1px #fff4}
-:is(#local,#local-view).unmirrored{transform:none}
+#local.unmirrored{transform:none}
 :is(#devices,#setup-dialog){width:min(390px,94%);max-height:92dvh;border:0;border-radius:22px;padding:22px;color:#24232e}
 :is(#devices,#setup-dialog)::backdrop{background:#161427a8}
 :is(#devices,#setup-dialog) h2{font-size:22px;margin:0}
@@ -570,7 +568,7 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
 #controls > button{box-shadow:0 2px 10px #0004}
 @media(prefers-reduced-motion:no-preference){#controls{transition:opacity .15s}}
 @media (min-width:801px) and (min-height:521px) and (pointer:fine) and (hover:hover){
-  #stage[data-layout=pip] :is(#local,#local-view){width:min(21%,40dvh);height:auto;aspect-ratio:4/3}
+  #stage[data-layout=pip] #local{width:min(21%,40dvh);height:auto;aspect-ratio:4/3}
   #controls #flip{display:none}
   #stage:hover #controls:not(.touch){
     opacity:1;pointer-events:auto
@@ -655,8 +653,8 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
 #preview{position:relative;overflow:hidden;flex:none;width:min(44%,var(--dock) * 1.5);max-height:100%;aspect-ratio:16/10;border:1px solid #ffffff54;background:#15141e;color:white;flex-direction:column;padding:0;gap:7px;font-size:14px;transform:none;height:auto}
 #preview:hover{border-color:#c3b5ff}
 #preview svg{color:#bcacff;width:27px;height:27px}
-#preview :is(video,.video-frame){object-fit:cover}
-#preview :is(video,.video-frame).mirror{transform:scaleX(-1)}
+#preview video{object-fit:cover}
+#preview video.mirror{transform:scaleX(-1)}
 #preview.active span{position:absolute;bottom:6px;background:#15141eca;padding:5px 8px;border-radius:10px;font-size:12px}
 #sources svg{width:18px;height:18px;stroke:#6448e9;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;margin-right:6px}
 #mic-check{display:flex;align-items:center;gap:12px;min-width:0;margin-top:12px}
@@ -724,8 +722,8 @@ header strong svg,#presence{flex:none}
 @media(max-width:800px){#offers{margin-top:12px;padding:10px}#offer-list a{gap:7px;font-size:14px}#offer-list a::after{padding:8px;font-size:12px}}
 @media(max-width:800px){body:not(.in-call):has(#offers:not([hidden])) #video-panel{min-height:328px}}
 #mini-preview{position:relative;flex:none;overflow:hidden;width:38%;height:auto;aspect-ratio:4/3;min-height:56px;padding:0;background:#24232e;color:white;font-size:13px;transform:none}
-:is(#mini-feed,#mini-feed-view){object-fit:contain}
-:is(#mini-feed,#mini-feed-view).mirror{transform:scaleX(-1)}
+#mini-feed{object-fit:contain}
+#mini-feed.mirror{transform:scaleX(-1)}
 #mini-preview[aria-pressed=true] span{position:absolute;bottom:3px;padding:2px 7px;background:#161427bb;border-radius:8px;font-size:11px}
 #setup-title{min-width:0;overflow-wrap:anywhere}
 @media(max-width:380px){#setup-title{font-size:18px}}
