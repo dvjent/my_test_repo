@@ -904,7 +904,27 @@ dialog #topics #topic-count{margin-right:auto}
 #book #call-detail button{flex:1}
 #book #clear-calls{color:var(--accent,#5740ce);margin:12px auto 0}
 #book #call-hint:empty{display:none}
-#dm-list{max-height:54dvh;overflow:auto}
+#dm-list{max-height:clamp(130px,90dvh - 320px,415px);overflow:auto}
+#book #dm-search{width:100%;font-size:16px;background:var(--raised,#f5f4fa);color:inherit;border-radius:12px;padding:10px;border:1px solid var(--line,#ddddea)}
+#dm-tools>div,#dm-tools label,.dm-entry,#dm-emojis{display:flex;align-items:center;gap:5px}
+#dm-tools>div{margin:8px 0}
+#book #dm-tools button{padding:7px 9px;font-size:13px}
+#dm-tools label{margin:0 0 0 auto;font-size:13px;cursor:pointer}
+#book #dm-previews{appearance:none;width:32px;height:19px;border:0;border-radius:20px;background:radial-gradient(circle at 10px,white 6px,transparent 7px),#a29eb7;margin:0;padding:0;cursor:pointer}
+#book #dm-previews:checked{background:radial-gradient(circle at 22px,white 6px,transparent 7px),#6448e9}
+#book #dm-tools [aria-pressed=true],#book #dm-emojis [aria-pressed=true]{background:#6448e9;color:white}
+.dm-entry{border-bottom:1px solid var(--line,#e6e5ef)}
+#book .dm-entry .person{min-width:0;flex:1;border:0;user-select:none;gap:8px}
+#book .dm-entry .person span,#book .dm-entry small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#book .dm-entry .person b{position:relative}
+.dm-online:after{content:"";position:absolute;right:-1px;bottom:0;width:11px;height:11px;background:#23ae70;border:2px solid var(--panel,white);border-radius:50%}
+#book .dm-entry .dm-menu{padding:3px;background:none;color:inherit;min-width:34px;min-height:44px}
+#book #dm-emojis{gap:1px}
+#book #dm-emojis button{font-size:21px;min-width:0;padding:0;flex:1}
+#book #dm-log .dm-reaction{display:block;width:fit-content;border-radius:16px;margin-top:4px;font-size:17px;padding:3px 8px;background:var(--panel,white);border:1px solid var(--line,#ddddea)}
+#dm-manage h3{margin:0}
+#dm-manage small{margin:10px 0}
+#book .dm-entry .person strong{white-space:nowrap}
 #dm-log{height:clamp(106px,calc(90dvh - 225px),350px);overflow:auto;overscroll-behavior:contain;overflow-anchor:none;border-block:1px solid var(--line,#ddddea);padding:8px 0}
 #book #dm-log p{width:fit-content;max-width:83%;background:var(--raised,#f2f1fa);color:inherit;border-radius:16px 16px 16px 4px;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0;padding:10px 14px;font:16px/1.35 Arial}
 #book #dm-log .outgoing{margin-left:auto;background:#6448e9;color:white;border-radius:16px 16px 4px}
@@ -934,11 +954,11 @@ dialog #topics #topic-count{margin-right:auto}
 }
 @keyframes dm-bounce{45%{transform:translateY(-4px)}}
 #dm-thread:has(#dm-reply:not([hidden])) #dm-log{height:clamp(100px,calc(90dvh - 290px),350px)}
-#dm-options{width:min(340px,92vw);padding:18px;border-radius:18px;background:var(--panel,white);color:inherit;border:1px solid var(--line,#ddddea);margin:auto;overflow-wrap:anywhere}
-#dm-options::backdrop{background:#15102966}
+#dm-options,#dm-manage{width:min(340px,92vw);padding:18px;border-radius:18px;background:var(--panel,white);color:inherit;border:1px solid var(--line,#ddddea);margin:auto;overflow-wrap:anywhere}
+#dm-options::backdrop,#dm-manage::backdrop{background:#15102966}
 #dm-options h3{font-size:18px;margin:0}
 #dm-details{white-space:pre-line;font:14px/1.6 Arial;margin:10px 0;color:var(--muted,#615d77)}
-#book #dm-options button{width:100%;margin-top:6px;height:auto;min-height:42px}
+#book #dm-options button,#book #dm-manage button{width:100%;margin-top:6px;height:auto;min-height:42px}
 #book #dm-remove{background:#ffeef0;color:#ac1c3a}
 .dark #book #dm-remove{background:#442331;color:#ffa8ba}
 #dm-form{display:flex;gap:8px;margin-top:12px}
@@ -1300,6 +1320,15 @@ dialog #topics #topic-count{margin-right:auto}
       <div class="video-bar"><button id="call-message">Message</button><button id="call-back" class="primary">Call back</button></div>
       <small id="call-hint"></small>
     </div>
+    <div id="dm-tools" hidden>
+      <input type="search" id="dm-search" aria-label="Search friends and messages" placeholder="Search friends or messages" maxlength="100" autocomplete="off">
+      <div><button id="dm-all">All</button><button id="dm-unread">Unread</button>
+        <label>Previews <input id="dm-previews" type="checkbox" role="switch"></label></div>
+    </div>
+    <dialog id="dm-manage" aria-labelledby="dm-person">
+      <h3 id="dm-person"></h3><small>Muted chats stay in Unread. Calls are unaffected.</small>
+      <button id="dm-pin" class="primary"></button><button id="dm-mute"></button><button id="dm-dismiss">Cancel</button>
+    </dialog>
     <div id="dm-list"></div>
     <button id="clear-calls" hidden>Clear call history</button>
     <div id="dm-thread" hidden>
@@ -1315,6 +1344,8 @@ dialog #topics #topic-count{margin-right:auto}
       <div id="dm-reply" hidden><div><strong id="dm-quote-name"></strong><span id="dm-quote-text" dir="auto"></span></div><button id="dm-unquote" aria-label="Cancel reply">×</button></div>
       <dialog id="dm-options" aria-labelledby="dm-action-title" aria-describedby="dm-details">
         <h3 id="dm-action-title"></h3><div id="dm-details"></div>
+        <div id="dm-emojis" hidden></div>
+        <button id="dm-edit" hidden>Edit</button>
         <button id="dm-reply-action" class="primary">Reply</button>
         <button id="dm-remove">Delete</button>
         <button id="dm-cancel">Cancel</button>

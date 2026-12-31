@@ -54,6 +54,10 @@ export function friendStore(db,blocked,banned){
   const calls=callHistory(db,mutual,notify);
   const video=videoInvites(db,mutual,notify,calls);
   function message(user,data){
+    if(data?.op==='lookup'){
+      const ids=rows.all(user,user,Date.now()-week).filter(row=>row.state==='friends'&&mutual(user,row.id)).map(row=>row.id);
+      return dm.lookup(ids,data.query);
+    }
     const other=mutual(user,data?.id);
     if(!other) return null;
     return dm.handle(user,other,data);

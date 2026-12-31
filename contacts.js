@@ -269,7 +269,7 @@ export function connections(startVideo){
       if(link?.state==='friends'){
         const send=document.createElement('button');
         send.className='primary';
-        send.textContent='Message'+(link.unread?' · '+link.unread:'');
+        send.textContent='Message'+(link.unread&&!mail.muted(link.id)?' · '+link.unread:'');
         send.onclick=()=>mail.open(link.id);
         card.append(send);
       }else if(link?.state==='incoming'){
@@ -486,7 +486,7 @@ export function connections(startVideo){
       return saved?.alias||row.name;
     },
     init(profile){
-      if(scope!==profile.scope) mail.init();
+      if(scope!==profile.scope) mail.init(profile.scope);
       scope=profile.scope;
       sync();
       storage='hello.contacts.'+profile.scope;

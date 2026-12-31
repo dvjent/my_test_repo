@@ -1,4 +1,4 @@
-// Messages stay in memory only while their thread is open.
+// Drafts stay in this tab. Only Inbox preferences persist locally.
 export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   const panel=$('book'),view=$('dm'),log=$('dm-log'),list=$('dm-list');
   const input=$('dm-input'),send=$('dm-form').querySelector('button');
@@ -10,7 +10,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     (c.incoming?'Incoming':'Outgoing')+' · '+duration(c.seconds);
   const find=id=>rows.find(row=>row.id===id);
   const bottom=()=>log.scrollHeight-log.scrollTop-log.clientHeight<24;
-  const visible=t=>t===current && panel.open && !options.open && !document.hidden && bottom();
+  const visible=t=>t===current && !t.jump && panel.open && !options.open && !document.hidden && bottom();
   const error=text=>{$('book-error').textContent=text};
   const stamp=ms=>new Date(ms).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   async function request(t,op,data={}){
@@ -21,6 +21,14 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     return res.json();
   }
   function reset(){
+    clearTimeout(lookupTimer);
+    lookupVersion++;
+    if(manage.open) manage.close();
+    if(current && find(current.id)){
+      finishEdit(current);
+      if(input.value) drafts.set(current.id,{body:input.value,reply:current.reply});
+      else drafts.delete(current.id);
+    }
     if(current){
       stopTyping(current);
       clearTimeout(current.expireTyping);
@@ -39,6 +47,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     delete $('invite-avatar').dataset.user;
     confirming=false;
     $('video-invite').hidden=true;
+    if(!panel.open){search.value='';onlyUnread=false}
     view.hidden=true;
     list.replaceChildren();
     log.replaceChildren();
@@ -93,34 +102,120 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       sync({action:'calls-read',through:calls[0].seq}).finally(()=>{reading=false;if(selected) renderCalls()});
     }
   }
-  function renderList(){
-    list.replaceChildren();
+  const search=$('dm-search'),previews=$('dm-previews'),manage=$('dm-manage');
+  const drafts=new Map();
+  let prefs={},onlyUnread=false,lookupTimer,lookupVersion=0;
+  const muted=id=>!!prefs.muted?.[id];
+  function savePrefs(){
+    try{localStorage.setItem('hello.inbox.'+scope(),JSON.stringify(prefs))}catch{}
+  }
+  function context(el,fn){
+    let timer;
+    const cancel=()=>clearTimeout(timer);
+    el.oncontextmenu=e=>{e.preventDefault();cancel();fn()};
+    el.onpointerdown=e=>{
+      if(e.pointerType!=='touch') return;
+      cancel();
+      const x=e.clientX,y=e.clientY;
+      el.onpointermove=p=>{if(Math.hypot(p.clientX-x,p.clientY-y)>10) cancel()};
+      timer=setTimeout(()=>{if(el.isConnected) fn()},500);
+    };
+    el.onpointerup=el.onpointercancel=el.onpointerleave=cancel;
+  }
+  function settings(row){
+    if(manage.open) return;
+    $('dm-person').textContent=name(row);
+    const toggle=(key,id,label)=>{
+      const values=prefs[key]??={};
+      const enabled=!!values[row.id];
+      $(id).textContent=(enabled?'Un'+label.toLowerCase():label);
+      $(id).onclick=()=>{
+        manage.close();
+        if(!find(row.id)) return;
+        if(enabled) delete values[row.id];
+        else values[row.id]=Date.now();
+        savePrefs();
+        renderList();
+        sync();
+      };
+    };
+    toggle('pins','dm-pin','Pin conversation');
+    toggle('muted','dm-mute','Mute messages');
+    manage.dataset.id=row.id;
+    manage.showModal();
+  }
+  $('dm-dismiss').onclick=()=>manage.close();
+  $('dm-all').onclick=()=>{onlyUnread=false;renderList()};
+  $('dm-unread').onclick=()=>{onlyUnread=true;renderList()};
+  search.oninput=()=>renderList(true);
+  previews.onchange=()=>{prefs.previews=previews.checked;savePrefs();renderList()};
+  function renderList(debounce=false){
+    clearTimeout(lookupTimer);
+    const version=++lookupVersion;
     $('messages-tab').setAttribute('aria-pressed',String(!historyOpen));
     $('calls-tab').setAttribute('aria-pressed',String(historyOpen));
-    if(historyOpen) return renderCalls();
-    if(!rows.length) list.textContent='Your mutual friends will appear here.';
-    const contacts=saved();
-    for(const row of rows){
-      const button=document.createElement('button');
-      button.className='person';
-      button.innerHTML='<b></b><span></span>';
-      avatar(button.firstChild,row,contacts[row.key]);
-      const label=button.lastChild;
-      label.textContent=contacts[row.key]?.alias||row.name;
-      const sub=document.createElement('small');
-      sub.textContent=row.updated?stamp(row.updated):'Start a conversation';
-      label.append(sub);
-      if(row.unread){
-        const count=document.createElement('strong');
-        count.className='dm-count';
-        count.textContent=row.unread+' new';
-        button.append(count);
+    $('dm-tools').hidden=historyOpen;
+    if(historyOpen){list.replaceChildren();return renderCalls()}
+    $('dm-all').setAttribute('aria-pressed',String(!onlyUnread));
+    $('dm-unread').setAttribute('aria-pressed',String(onlyUnread));
+    const query=search.value.trim().toLowerCase();
+    const contacts=saved(),pins=prefs.pins||{};
+    const sorted=rows.filter(r=>!onlyUnread||r.unread).sort((a,b)=>(pins[b.id]||0)-(pins[a.id]||0));
+    const draw=(results=[],empty='')=>{
+      if(version!==lookupVersion) return;
+      const offset=list.scrollTop;
+      list.replaceChildren();
+      for(const row of sorted){
+        const title=contacts[row.key]?.alias||row.name;
+        const byText=query && ![title,row.name].some(n=>n.toLowerCase().includes(query));
+        const matches=results.filter(m=>m.id===row.id);
+        for(const match of byText?matches:[null]){
+          const entry=document.createElement('div'),button=document.createElement('button');
+          entry.className='dm-entry';
+          button.className='person';
+          button.innerHTML='<b></b><span></span>';
+          avatar(button.firstChild,row,contacts[row.key]);
+          if(row.online){
+            button.firstChild.className='dm-online';
+            button.firstChild.setAttribute('aria-label','Online');
+            button.firstChild.title='Online';
+          }
+          const label=button.lastChild;
+          label.textContent=title+(pins[row.id]?' 📌':'')+(muted(row.id)?' 🔕':'');
+          const sub=document.createElement('small'),draft=drafts.get(row.id)?.body;
+          const preview=!query&&previews.checked&&matches[0]?.seq===row.last?matches[0].body:'';
+          sub.textContent=match?match.body:draft?'Draft'+(previews.checked?' · '+draft:''):
+            preview||(row.updated?stamp(row.updated):'Start a conversation');
+          sub.dir='auto';
+          label.append(sub);
+          if(row.unread&&!muted(row.id)){
+            const count=document.createElement('strong');
+            count.className='dm-count';
+            count.textContent=row.unread+' new';
+            button.append(count);
+          }
+          button.onclick=()=>{if(!manage.open) open(row.id,false,match?.seq)};
+          const more=document.createElement('button');
+          more.className='dm-menu';
+          more.textContent='•••';
+          more.setAttribute('aria-label','Manage '+title);
+          more.onclick=()=>settings(row);
+          context(button,more.onclick);
+          entry.append(button,more);
+          list.append(entry);
+        }
       }
-      button.onclick=()=>open(row.id);
-      list.append(button);
-    }
+      if(!list.childElementCount) list.textContent=empty||(query?'No matches found.':onlyUnread?'You’re all caught up.':'Your mutual friends will appear here.');
+      list.scrollTop=offset;
+    };
+    if(!sorted.length||(!query&&!previews.checked)) return draw();
+    if(debounce||!list.childElementCount||!previews.checked) draw([],'Searching…');
+    lookupTimer=setTimeout(async()=>{
+      try{draw((await request({},'lookup',{query})).results)}
+      catch{if(version===lookupVersion){draw();error('Could not load message text. Try again.')}}
+    },debounce?220:0);
   }
-  function open(id,showCalls=false){
+  function open(id,showCalls=false,target){
     reset();
     error('');
     $('directory').hidden=$('inbox-open').hidden=$('contact-form').hidden=true;
@@ -132,12 +227,15 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     $('inbox-note').textContent=historyOpen?'Mutual friends only · Up to 50 calls for 30 days.':
       'Mutual friends only · Messages expire after 30 days.';
     $('inbox-tabs').hidden=list.hidden=!!row;
+    $('dm-tools').hidden=!!row||historyOpen;
     $('thread-calls').hidden=!row;
     $('dm-thread').hidden=!row;
     if(!panel.open) panel.showModal();
     $('dm-back').focus();
     if(row){
-      current={id,items:[],last:0,read:0};
+      const draft=drafts.get(id);
+      current={id,items:[],last:0,read:0,jump:target,restore:draft?.reply};
+      input.value=draft?.body||'';
       showTyping(row);
       send.disabled=false;
       load(current);
@@ -170,7 +268,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   }
   input.oninput=()=>{
     const t=current;
-    if(!t || !input.value.trim() || document.hidden) return stopTyping(t);
+    if(!t || t.edit || !input.value.trim() || document.hidden) return stopTyping(t);
     if(!t.typingAt || Date.now()-t.typingAt>=2000){
       t.typingAt=Date.now();
       request(t,'typing',{active:true}).catch(()=>{});
@@ -198,10 +296,61 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     $('dm-quote-text').textContent=msg?.body||'';
     if(pinned) log.scrollTop=log.scrollHeight;
   }
-  $('dm-unquote').onclick=()=>{setReply(current);input.focus()};
+  function finishEdit(t){
+    if(!t.edit) return;
+    input.value=t.edit.draft;
+    t.edit=null;
+    send.textContent='Send';
+    $('dm-unquote').setAttribute('aria-label','Cancel reply');
+    setReply(t,t.items.find(m=>m.seq===t.reply&&!m.deleted));
+  }
+  function startEdit(t,msg){
+    finishEdit(t);
+    stopTyping(t);
+    t.edit={msg:{...msg},draft:input.value};
+    input.value=msg.body;
+    send.textContent='Save';
+    replyBar.hidden=false;
+    $('dm-unquote').setAttribute('aria-label','Cancel edit');
+    $('dm-quote-name').textContent='Editing your message';
+    $('dm-quote-text').textContent=msg.body;
+    input.focus();
+    input.select();
+    jump(t,msg.seq);
+  }
+  async function change(t,msg,op,data){
+    try{
+      await request(t,op,{through:msg.seq,...data});
+      if(t!==current) return;
+      if(op==='edit'&&t.edit?.msg===msg) finishEdit(t);
+      load(t);
+      sync();
+    }catch{
+      if(t===current){error('Could not update this message. Check the latest version and try again.');load(t)}
+    }
+  }
+  function reactions(t,msg){
+    const picker=$('dm-emojis');
+    picker.replaceChildren();
+    picker.hidden=!!(msg.mine||msg.deleted);
+    if(picker.hidden) return;
+    for(const emoji of ['❤️','😂','👍','😮','😢','🔥']){
+      const button=document.createElement('button');
+      button.textContent=emoji;
+      button.setAttribute('aria-pressed',String(emoji===msg.reaction));
+      button.onclick=()=>{options.close();change(t,msg,'react',{emoji:emoji===msg.reaction?null:emoji})};
+      picker.append(button);
+    }
+  }
+  $('dm-unquote').onclick=()=>{if(current.edit) finishEdit(current);else setReply(current);input.focus()};
   function inspect(t,msg){
     if(t!==current) return;
+    if(options.open) return;
     t.inspect=msg.seq;
+    reactions(t,msg);
+    const edit=$('dm-edit');
+    edit.hidden=!msg.mine||!!msg.deleted;
+    edit.onclick=()=>{options.close();startEdit(t,msg)};
     const remove=$('dm-remove'),reply=$('dm-reply-action');
     $('dm-action-title').textContent=msg.mine?'Your message':name(find(t.id));
     const details=$('dm-details');
@@ -210,15 +359,16 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       if(msg.delivered) details.textContent+='\nDelivered '+exact(msg.delivered);
       if(msg.seen) details.textContent+=msg.readAt?'\nRead '+exact(msg.readAt):'\nRead';
     }
+    if(msg.edited) details.textContent+='\nEdited '+exact(msg.edited);
     reply.hidden=!!msg.deleted;
-    reply.onclick=()=>{options.close();setReply(t,msg);input.focus()};
+    reply.onclick=()=>{options.close();finishEdit(t);setReply(t,msg);input.focus()};
     remove.hidden=!msg.mine||!!msg.deleted;
     remove.disabled=false;
     remove.textContent='Delete';
     remove.onclick=()=>{
       $('dm-action-title').textContent='Delete this message?';
       details.textContent='This removes the text for both friends, including in quoted replies. You can’t undo this.';
-      reply.hidden=true;
+      edit.hidden=reply.hidden=true;
       remove.textContent='Delete message';
       remove.onclick=async()=>{
         remove.disabled=true;
@@ -234,7 +384,8 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   }
   $('dm-cancel').onclick=()=>options.close();
   options.onclose=()=>{
-    $('dm-reply-action').onclick=$('dm-remove').onclick=null;
+    $('dm-emojis').replaceChildren();
+    $('dm-edit').onclick=$('dm-reply-action').onclick=$('dm-remove').onclick=null;
     $('dm-action-title').textContent=$('dm-details').textContent='';
     if(current) mark(current);
   };
@@ -243,6 +394,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     if(target){
       t.jump=null;
       target.scrollIntoView({block:'nearest'});
+      mark(t);
       if(t.highlight) $('dm-msg-'+t.highlight)?.classList.remove('dm-highlight');
       clearTimeout(t.highlightTimer);
       t.highlight=seq;
@@ -283,9 +435,20 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     body.textContent=msg.deleted?'Message deleted':msg.body;
     time.dateTime=new Date(msg.created).toISOString();
     time.title=exact(msg.created);
-    time.textContent=clockTime(msg.created);
+    time.textContent=(msg.edited?'Edited · ':'')+clockTime(msg.created);
     if(msg.mine&&!msg.deleted) time.textContent+=msg.seen?'  ✓✓ Read':msg.delivered?'  ✓✓ Delivered':'  ✓ Sent';
     bubble.append(body,time);
+    if(msg.reaction&&!msg.deleted){
+      const reaction=document.createElement(msg.mine?'span':'button');
+      reaction.className='dm-reaction';
+      reaction.textContent=msg.reaction;
+      if(!msg.mine){
+        reaction.setAttribute('aria-label','Remove reaction '+msg.reaction);
+        reaction.onclick=e=>{e.stopPropagation();change(t,msg,'react',{emoji:null})};
+      }
+      bubble.append(reaction);
+    }
+    context(bubble,()=>inspect(t,msg));
     more.className='dm-more';
     more.textContent='•••';
     more.setAttribute('aria-label','Message options · '+time.title);
@@ -316,7 +479,12 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       }
       log.append(messageRow(t,msg));
     }
-    if(t.reply && !t.items.some(m=>m.seq===t.reply&&!m.deleted)) setReply(t);
+    if(t.edit && !t.items.some(m=>m.seq===t.edit.msg.seq&&!m.deleted)) finishEdit(t);
+    if(!t.edit && (t.restore||t.reply)){
+      const target=t.items.find(m=>m.seq===(t.restore||t.reply)&&!m.deleted);
+      t.restore=null;
+      setReply(t,target);
+    }
     if(pin) log.scrollTop=log.scrollHeight;
     else log.scrollTop=offset?log.scrollHeight-offset:position;
     mark(t);
@@ -342,7 +510,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
             if(change) Object.assign(m,change);
             if(m.deleted){m.body='';m.replyTo=null;m.quote=null}
             if(m.quote?.created<=page.cutoff) m.quote=null;
-            if(m.quote && changes.get(m.replyTo)?.deleted) m.quote={mine:m.quote.mine,created:m.quote.created,deleted:true};
+            if(m.quote && changes.has(m.replyTo)) Object.assign(m.quote,changes.get(m.replyTo));
           }
         }
       }
@@ -369,6 +537,14 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     e.preventDefault();
     const t=current,body=input.value.trim();
     if(!t||!body||send.disabled) return;
+    if(t.edit){
+      const {msg}=t.edit;
+      send.disabled=true;
+      error('');
+      await change(t,msg,'edit',{body,edited:msg.edited});
+      if(current===t) send.disabled=false;
+      return;
+    }
     if(t.retry?.body!==body || t.retry.replyTo!==t.reply)
       t.retry={body,replyTo:t.reply,token:crypto.randomUUID()};
     stopTyping(t);
@@ -485,7 +661,17 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   function update(state){
     const next=(state?.items||[]).filter(r=>r.state==='friends').sort((a,b)=>(b.updated||0)-(a.updated||0));
     if(state) updateVideo(state.video);
-    const total=next.reduce((sum,r)=>sum+(r.unread||0),0);
+    const total=next.reduce((sum,r)=>sum+(muted(r.id)?0:r.unread||0),0);
+    if(state){
+      const ids=new Set(next.map(row=>row.id));
+      let dirty=false;
+      for(const group of [prefs.pins,prefs.muted]){
+        for(const id of Object.keys(group||{})) if(!ids.has(id)){delete group[id];dirty=true}
+      }
+      if(dirty) savePrefs();
+      for(const id of drafts.keys()) if(!ids.has(id)) drafts.delete(id);
+      if(manage.open && !ids.has(manage.dataset.id)) manage.close();
+    }
     rows=next;
     for(const row of rows) acknowledge(row);
     calls=(state?.calls||[]).filter(c=>find(c.id));
@@ -535,11 +721,17 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   };
   $('dm-back').onclick=()=>selected?open(null,true):current?open():back();
   log.onscroll=()=>{if(current) mark(current)};
-  function init(){
+  function init(key){
     reset();
+    drafts.clear();
+    prefs={};
+    try{prefs=JSON.parse(localStorage.getItem('hello.inbox.'+key))||{}}catch{}
+    previews.checked=!!prefs.previews;
+    search.value='';
+    onlyUnread=false;
     acknowledging.clear();
     rows=[];
     calls=[];
   }
-  return {update,open,reset,init,pending,missed,videoEnded,authorize(v,key){authorization={invite:v.invite,key}}};
+  return {update,open,reset,init,muted,pending,missed,videoEnded,authorize(v,key){authorization={invite:v.invite,key}}};
 }
