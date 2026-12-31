@@ -923,7 +923,7 @@ dialog #topics #topic-count{margin-right:auto}
 :root:not(.dark) #video-panel #stage.paired{background:#d4d2df}
 :root:not(.dark) #stage.paired > #backdrop{display:none}
 :root:not(.dark) #stage.paired > :is(#remote,#local){background:#efedf8}
-:root:not(.dark) #stage.paired :is(#partner-name,#layouts,#controls > button:not(.off),#safety,#block-skip),
+:root:not(.dark) #stage.paired :is(#partner-name,#layouts,#controls > :where(button:not(.off)),#safety,#block-skip),
 :root:not(.dark) #stage.paired:has(>#local:not([hidden]))::after{
   background:#ffffffef;color:#282437;border:1px solid #25203e1f;box-shadow:0 2px 9px #21184216
 }
