@@ -892,6 +892,29 @@ dialog #topics #topic-count{margin-right:auto}
 #dm-form{display:flex;gap:8px;margin-top:12px}
 #book #dm-input{margin:0;min-width:0}
 #book #dm small:last-child{margin-bottom:0}
+#book .person b img,#photo-preview img{width:42px;height:42px;object-fit:cover;border-radius:50%;display:block}
+#book .connection-row .person b:has(img){display:grid}
+#book #photo-option{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:14px}
+#keep-photo{width:17px;height:17px;min-height:0;accent-color:#6448e9;margin:0}
+#snapshot-notice{display:block;font:13px/1.4 Arial;color:var(--muted,#616078);margin:8px 0}
+#snapshot-settings{display:inline;padding:0;background:none;min-height:0;width:auto;height:auto;font:600 13px Arial;text-decoration:underline;color:var(--accent,#573fce)}
+body.in-call #snapshot-notice,#panel.searching #snapshot-notice{display:none}
+#book:has(#directory:not([hidden]) .carousel:not([hidden]) .request-card:nth-child(3)){width:min(816px,96vw)}
+#book #history-nav{display:flex;gap:6px;justify-content:flex-end;margin:8px 0}
+#book #history-nav span{margin-right:auto;align-self:center;font-size:15px;font-weight:600}
+#book #history-nav button{width:38px;height:36px;padding:0;font:24px Arial}
+#history-nav button:disabled{opacity:.45;cursor:default}
+#book #people.carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;max-height:none;padding:6px 0 10px;scrollbar-width:thin}
+#book .carousel .request-card{position:relative;flex:0 0 clamp(142px,calc((100% - 12px) / 2),181px);scroll-snap-align:start;padding:0 0 10px;border:1px solid var(--line,#dedbea);border-radius:16px;overflow:hidden;background:var(--raised,#f6f5fc);display:flex;flex-direction:column}
+#book .carousel .person{flex-direction:column;align-items:stretch;gap:0;padding:0;flex:1}
+#book .carousel .person b{width:100%;height:142px;border-radius:0;font-size:36px}
+#book .carousel .person b img{width:100%;height:142px;border-radius:0;object-fit:cover}
+#book .carousel .person span{padding:10px;font-size:15px;line-height:1.25}
+#book .carousel button.primary{margin:0 10px;min-height:40px}
+#book .carousel button.history-star{position:absolute;top:7px;right:7px;margin:0;width:42px;height:42px;border-radius:50%;padding:0;background:#151522de;color:white;font:26px Arial}
+#book .carousel button.history-star[aria-pressed=true]{color:#ffce48}
+#book .carousel button:focus-visible{outline:3px solid #a899ff;outline-offset:-3px}
+@media(max-width:540px){#book:has(#directory:not([hidden]) .carousel:not([hidden])){width:100%}}
 </style>
 <header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button><button hidden id="open-book" title="Connections" aria-label="Connections" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 5v1"/></svg><span>Connections</span><b hidden id="dm-total"></b></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes people in calls and waiting for a match">
   <span><b id="online">–</b> online</span>
@@ -901,6 +924,7 @@ dialog #topics #topic-count{margin-right:auto}
 <section id="panel">
 <h1 id="title"></h1>
 <p id="intro">Meet someone new on video and text chat.</p>
+<small hidden id="snapshot-notice">Partners with Recent enabled can save a snapshot of you automatically after 10 seconds. <button type="button" id="snapshot-settings">Privacy settings</button></small>
 <p id="wait-estimate" hidden></p>
 <aside id="offers" hidden aria-label="Affiliate links">
   <div id="partner-heading"><small>Sponsored Ads</small><b>Live Chat Partners</b></div>
@@ -1147,22 +1171,30 @@ dialog #topics #topic-count{margin-right:auto}
     <div id="book-tabs"><button id="recent">Recent</button><button id="saved">Saved</button><button id="friends-tab">Friends</button><button id="requests">Requests</button></div>
     <div id="friend-privacy" hidden>
       <h3>Friend privacy</h3>
+      <label>Allow snapshots of me<input type="checkbox" role="switch" id="allow-snapshots" disabled></label>
+      <small>Partners can keep one small frame on their device when saving you or automatically after 10 seconds with Recent enabled. Turning this off prevents new snapshots in the app. Existing copies remain.</small>
       <label>Allow friend requests<input type="checkbox" role="switch" id="allow-requests" disabled></label>
       <small>Only people you matched with in the last 7 days can ask. Turning this off stops new requests. Existing requests can still be answered.</small>
       <label>Show friends when I’m online<input type="checkbox" role="switch" id="share-online" disabled></label>
       <small>Only mutual friends can see when this browser is on the site. Your private saves and notes stay on this device.</small>
     </div>
     <input type="search" id="book-search" placeholder="Search connections" aria-label="Search connections">
+    <div id="history-nav" hidden>
+      <span>Recent connections</span>
+      <button id="history-prev" aria-label="Previous connections" aria-controls="people">‹</button>
+      <button id="history-next" aria-label="Next connections" aria-controls="people">›</button>
+    </div>
     <div id="people"></div>
     <div id="history-options">
       <label><input type="checkbox" id="remember"> Keep recent connections</label>
-      <small>On this browser only · Up to 50 partners for 7 days after chats of 10 seconds or more. Turning this off clears Recent.</small>
+      <small>After 10 seconds, keep up to 50 partners and available snapshots on this browser for 7 days. Star to keep in Saved. Turning this off clears Recent.</small>
       <button id="clear-recent">Clear history</button>
     </div>
   </div>
   <form id="contact-form" hidden>
     <div id="original"></div>
     <div id="friend-action"></div>
+    <label hidden id="photo-option"><span id="photo-preview"></span><input id="keep-photo" type="checkbox"><span id="photo-label"></span></label>
     <label>Private nickname<input id="alias" maxlength="40" placeholder="Add a nickname" autocomplete="off"></label>
     <label>Private note<textarea id="memo" maxlength="240" rows="3" placeholder="What would you like to remember?"></textarea></label>
     <small>Only on this browser. Your partner won’t see your edits or receive a notification.</small>
@@ -1176,7 +1208,7 @@ dialog #topics #topic-count{margin-right:auto}
   <b>18+</b>
   <h2 id="age-heading">Adults only</h2>
   <p id="age-info">You must be 18 or older to use this site. You may encounter explicit content. Never share personal details.</p>
-  <p>Your camera may start a local preview after you continue. Your partner can see and hear you when you match.</p>
+  <p>Your camera may start a local preview after you continue. Your partner can see and hear you when you match. Partners can save a snapshot of you, including automatically after 10 seconds. Turn this off in Connections → Privacy before starting.</p>
   <button id="confirm-age" type="button">I’m 18 or older</button>
   <button id="leave-site" type="button" autofocus>Leave site</button>
   <small id="age-error" role="alert"></small>

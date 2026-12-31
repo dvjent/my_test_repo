@@ -5,6 +5,7 @@ import {contactKey,guestName} from './guest.js';
 const week=7*86400000;
 export function friendStore(db,blocked,banned){
   db.exec(`
+    CREATE TABLE IF NOT EXISTS snapshot_opt_out(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS friend_options(
       owner TEXT PRIMARY KEY, requests INTEGER NOT NULL, visible INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS friendships(
@@ -50,6 +51,8 @@ export function friendStore(db,blocked,banned){
     if(blocked(user,other)||banned(other)) return null;
     return dm.handle(user,other,data);
   }
+  const optedOut=db.prepare('SELECT 1 FROM snapshot_opt_out WHERE owner=?');
+  const allowsSnapshot=user=>!optedOut.get(user);
   const preferences=user=>options.get(user)??{requests:1,visible:0};
   function snapshot(user,isOnline){
     const prefs=preferences(user);
@@ -61,7 +64,7 @@ export function friendStore(db,blocked,banned){
       items.push({...(state==='friends'?dm.summary(row.id,other):{}),id:row.id,key:contactKey(user,other),name:guestName(other),state,time:row.changed,
         online:state==='friends' && !!preferences(other).visible && isOnline(other)});
     }
-    return {requests:!!prefs.requests,visible:!!prefs.visible,items};
+    return {snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
   }
   const listeners=new Map();
   function notify(user){
@@ -91,6 +94,13 @@ export function friendStore(db,blocked,banned){
   function change(user,{action,id,ticket:token,value}){
     const now=Date.now();
     if(banned(user)) return false;
+    if(action==='snapshots'){
+      if(typeof value!=='boolean') return false;
+      db.prepare(value?'DELETE FROM snapshot_opt_out WHERE owner=?':
+        'INSERT OR IGNORE INTO snapshot_opt_out(owner) VALUES(?)').run(user);
+      notify(user);
+      return true;
+    }
     if(action==='requests'||action==='visible'){
       if(typeof value!=='boolean') return false;
       const prefs=preferences(user);
@@ -137,5 +147,5 @@ export function friendStore(db,blocked,banned){
     db.prepare('DELETE FROM friend_limits WHERE since<=?').run(Date.now()-3600000);
   }
   prune();
-  return {ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+  return {allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
 }

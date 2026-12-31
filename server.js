@@ -500,7 +500,7 @@ sockets.on('connection', (ws,req) => {
     if(!match || id!==match.id) return;
     const partner=match.peers.find(p=>p!==peer);
     if(match.mode==='p2p'){
-      requireState(['signal','typing','chat','reaction','liveReaction','next','reading','restart'].includes(op));
+      requireState(['signal','typing','chat','reaction','liveReaction','snapshot','next','reading','restart'].includes(op));
     }
     switch(op){
       case 'restart': {
@@ -542,6 +542,10 @@ sockets.on('connection', (ws,req) => {
       case 'reading':
         peer.reading=readingLanguages().includes(d)?d:'';
         return {reading:peer.reading};
+      case 'snapshot':
+        // Check the partner's current privacy choice even for an ongoing call.
+        return friends.allowsSnapshot(partner.user) && !blocked(user,partner.user) &&
+          !banned(user) && !banned(partner.user);
       case 'liveReaction':
       case 'reaction': {
         const live=op==='liveReaction';

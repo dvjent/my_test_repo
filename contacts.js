@@ -1,13 +1,23 @@
+import {thumbnail} from './snapshot.js';
 import {inbox} from './inbox.js';
 // Local address book. Names can collide, so every lookup uses the pair key.
 export function connections(){
   const $=id=>document.getElementById(id);
+  let canCapture;
+  function avatar(node,row,saved){
+    node.textContent=(row.name.match(/[A-Z]/g)||[]).join('');
+    if(typeof saved?.photo!=='string' || !saved.photo.startsWith('data:image/jpeg;base64,')) return;
+    const img=new Image();
+    img.alt='';
+    img.src=saved.photo;
+    node.replaceChildren(img);
+  }
   const panel=$('book'),pill=$('partner-name'),search=$('book-search'),remember=$('remember');
   let storage,active,timer,editing,fromList,tab='recent',seen;
   let scope,social,busy=false,version=0;
   const relationship=key=>social?.items.find(item=>item.key===key);
   const incoming=()=>social?.items.filter(item=>item.state==='incoming').length||0;
-  const mail=inbox({$,sync,scope:()=>scope,back:()=>directory(tab),
+  const mail=inbox({$,sync,avatar,saved:()=>read().saved,scope:()=>scope,back:()=>directory(tab),
     name:row=>read().saved[row.key]?.alias||row.name});
   function display(state){
     social=state;
@@ -15,6 +25,9 @@ export function connections(){
     $('open-book').classList.toggle('has-requests',count>0);
     $('open-book').setAttribute('aria-label',count?'Connections, '+count+' incoming requests':'Connections');
     $('requests').textContent='Requests'+(count?' '+count:'');
+    $('allow-snapshots').checked=!!social?.snapshots;
+    $('allow-snapshots').disabled=!social||busy;
+    $('snapshot-notice').hidden=social?.snapshots===false;
     $('allow-requests').checked=!!social?.requests;
     $('share-online').checked=!!social?.visible;
     $('allow-requests').disabled=$('share-online').disabled=!social||busy;
@@ -25,7 +38,10 @@ export function connections(){
   async function sync(change){
     if(!scope || busy) return;
     const seq=++version;
-    if(change) busy=true;
+    if(change){
+      busy=true;
+      $('allow-snapshots').disabled=true;
+    }
     const headers={'X-Guest':scope};
     const options={headers,cache:'no-store'};
     if(change){
@@ -96,6 +112,8 @@ export function connections(){
       actionButton(box,'Send friend request','send',match,true);
     }else text.textContent='Match again to send a request.';
   }
+  $('snapshot-settings').onclick=()=>directory('privacy');
+  $('allow-snapshots').onchange=e=>sync({action:'snapshots',value:e.target.checked});
   $('allow-requests').onchange=e=>sync({action:'requests',value:e.target.checked});
   $('share-online').onchange=e=>sync({action:'visible',value:e.target.checked});
   $('privacy-book').onclick=()=>directory(tab==='privacy'?'recent':'privacy');
@@ -130,12 +148,51 @@ export function connections(){
     }
     if(panel.open && !editing && $('dm').hidden) list();
   }
+  const rail=$('people');
+  function navigation(){
+    const remaining=rail.scrollWidth-rail.clientWidth;
+    $('history-prev').disabled=rail.scrollLeft<1;
+    $('history-next').disabled=rail.scrollLeft>=remaining-1;
+    $('history-nav').hidden=tab!=='recent' || remaining<=1;
+  }
+  for(const [id,dir] of [['history-prev',-1],['history-next',1]]){
+    $(id).onclick=()=>rail.scrollBy({left:dir*(rail.firstElementChild.offsetWidth+12),
+      behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+  rail.onscroll=navigation;
+  new ResizeObserver(navigation).observe(rail);
+  function starButton(card,row,contact){
+    const star=document.createElement('button');
+    star.type='button';
+    star.className='history-star';
+    star.textContent=contact?'★':'☆';
+    star.title=(contact?'Unstar ':'Star ')+(contact?.alias||row.name);
+    star.setAttribute('aria-label',star.title);
+    star.setAttribute('aria-pressed',String(!!contact));
+    star.onclick=()=>{
+      const data=read(),entry=data.recent.find(r=>r.key===row.key);
+      if(!entry) return list();
+      const saved=data.saved[row.key];
+      if(saved){
+        // Keep private edits recoverable until this history entry expires.
+        entry.alias=saved.alias;
+        entry.memo=saved.memo;
+        entry.photo??=saved.photo;
+        delete data.saved[row.key];
+      }else data.saved[row.key]={...entry};
+      const index=[...rail.children].indexOf(card);
+      if(write(data)) rail.children[index]?.querySelector('.history-star')?.focus({preventScroll:true});
+    };
+    card.append(star);
+  }
   function list(){
     const data=read(),saved=tab==='saved';
     remember.checked=data.enabled;
     for(const id of ['recent','saved','friends-tab','requests','privacy-book'])
       $(id).setAttribute('aria-pressed',String(id==='privacy-book'?tab==='privacy':tab===id));
     $('history-options').hidden=tab!=='recent';
+    rail.classList.toggle('carousel',tab==='recent' && !!data.recent.length);
+    if(tab!=='recent') $('history-nav').hidden=true;
     $('friend-privacy').hidden=tab!=='privacy';
     $('people').hidden=search.hidden=tab==='privacy';
     if(tab==='privacy') return;
@@ -145,15 +202,17 @@ export function connections(){
     const rows=friends||requests?(social?.items||[]).filter(r=>(r.state==='friends')===friends):
       saved?Object.values(data.saved).sort((a,b)=>b.time-a.time):data.recent;
     const people=$('people');
+    const offset=people.scrollLeft;
     people.replaceChildren();
     for(const row of rows){
       const contact=data.saved[row.key];
-      const alias=contact?.alias;
+      const recent=tab==='recent';
+      const alias=contact?.alias||(recent && row.alias);
       if(!(row.name+' '+(alias||'')).toLowerCase().includes(query)) continue;
       const button=document.createElement('button');
       button.className='person';
       button.innerHTML='<b></b><span></span><i aria-hidden="true"></i>';
-      button.firstChild.textContent=(row.name.match(/[A-Z]/g)||[]).join('');
+      avatar(button.firstChild,row,recent && row.photo?row:contact);
       const title=button.querySelector('span');
       title.textContent=alias||row.name;
       const details=document.createElement('small');
@@ -189,17 +248,24 @@ export function connections(){
         if(match) actionButton(card,'Add friend','send',match,true);
         else details.textContent+=' · Match again to send a request';
       }
-      if(!requests && !friends) card.classList.add('connection-row');
+      if(recent){
+        button.lastChild.remove();
+        starButton(card,row,contact);
+      }else if(saved) card.classList.add('connection-row');
       people.append(card);
     }
+    people.scrollLeft=offset;
     if(!people.childElementCount){
+      people.classList.remove('carousel');
       const empty=document.createElement('p');
       empty.textContent=query?'No matching connections.':(friends||requests)&&!social?'Friends unavailable. Reopen to retry.':
         friends?'Accept a request to become mutual friends.':requests?'No pending requests. Requests expire after 7 days.':saved?'Use the star on a partner’s video to save them here.':data.enabled?'Partners appear here after 10 seconds of connected video.':'Turn on recent connections to find people you met. You can always save a partner with the star.';
       people.append(empty);
     }
+    if(tab==='recent') requestAnimationFrame(navigation);
   }
   function directory(next){
+    if(next!==tab) rail.scrollLeft=0;
     mail.reset();
     editing=null;
     tab=next;
@@ -218,12 +284,21 @@ export function connections(){
     actions(row);
     sync();
     fromList=back;
-    const contact=read().saved[row.key];
+    const data=read(),contact=data.saved[row.key];
+    const recent=data.recent.find(r=>r.key===row.key);
+    const image=contact?.photo?contact:recent;
     $('book-title').textContent=contact?'Edit connection':'Save connection';
+    $('photo-option').hidden=!image?.photo && active?.key!==row.key;
+    $('keep-photo').checked=true;
+    $('photo-label').textContent=image?.photo?'Keep snapshot':'Save a snapshot if allowed';
+    const preview=$('photo-preview');
+    preview.hidden=!image?.photo;
+    if(image?.photo) avatar(preview,row,image);
+    else preview.replaceChildren();
     $('original').textContent=row.name;
     $('book-error').textContent='';
-    $('alias').value=contact?.alias||'';
-    $('memo').value=contact?.memo||'';
+    $('alias').value=contact?.alias??recent?.alias??'';
+    $('memo').value=contact?.memo??recent?.memo??'';
     $('remove-contact').hidden=!contact;
     $('keep').textContent=contact?'Save changes':'Save';
     $('directory').hidden=true;
@@ -243,17 +318,41 @@ export function connections(){
   search.oninput=list;
   pill.onclick=()=>edit(active,false);
   $('back-book').onclick=done;
-  $('contact-form').onsubmit=e=>{
+  $('contact-form').onsubmit=async e=>{
     e.preventDefault();
+    const row=editing,session=active;
+    const {key,name,time,ticket}=row;
+    const keep=$('keep-photo').checked;
+    const initial=read();
+    let photo=keep?(initial.saved[key]?.photo||initial.recent.find(r=>r.key===key)?.photo):undefined;
+    if(keep && !photo && session?.key===key && canCapture){
+      $('keep').disabled=true;
+      try{
+        if(await canCapture() && active===session && editing===row && panel.open &&
+           !$('contact-form').hidden && $('keep-photo').checked && !$('stage').classList.contains('shielded')){
+          photo=thumbnail($('remote'));
+        }
+      }catch{
+        // Missing video or an unavailable permission check still permits a text save.
+      }finally{$('keep').disabled=false}
+      if(editing!==row || !panel.open || $('contact-form').hidden || active!==session) return;
+    }
     const data=read();
-    const {key,name,time,ticket}=editing;
-    data.saved[key]={key,name,time,ticket,alias:$('alias').value.trim(),memo:$('memo').value.trim()};
+    const recent=data.recent.find(r=>r.key===key);
+    if(recent){
+      delete recent.alias;
+      delete recent.memo;
+      if(!keep) delete recent.photo;
+    }
+    data.saved[key]={key,name,time,ticket,photo,alias:$('alias').value.trim(),memo:$('memo').value.trim()};
     if(write(data)) done();
   };
   $('remove-contact').onclick=()=>{
     if(!confirm('Remove this saved connection and its private note?')) return;
     const data=read();
     delete data.saved[editing.key];
+    const recent=data.recent.find(r=>r.key===editing.key);
+    if(recent){delete recent.memo;delete recent.alias;delete recent.photo}
     if(write(data)) done();
   };
   $('clear-recent').onclick=()=>{
@@ -278,14 +377,31 @@ export function connections(){
       write(data);
     }
     if(!data.enabled) return;
-    timer=setTimeout(()=>{
+    const session=active;
+    timer=setTimeout(async()=>{
+      if(active!==session || !read().enabled) return;
+      const entry={...session};
+      try{
+        if(await canCapture?.() && active===session && read().enabled &&
+            !$('stage').classList.contains('shielded')) entry.photo=thumbnail($('remote'));
+      }catch{
+        // Unavailable video or a failed privacy check leaves initials.
+      }
       const data=read();
-      if(!active || !data.enabled) return;
-      data.recent=[active,...data.recent.filter(r=>r.key!==active.key)].slice(0,50);
-      write(data);
+      if(active!==session || !data.enabled) return;
+      const saved=data.saved[entry.key];
+      if(saved && !saved.photo && entry.photo) saved.photo=entry.photo;
+      data.recent=[entry,...data.recent.filter(r=>r.key!==entry.key)].slice(0,50);
+      if(!write(data) && entry.photo){
+        // A full address book should still be able to record a name.
+        if(saved && saved.photo===entry.photo && !read().saved[entry.key]?.photo) delete saved.photo;
+        delete entry.photo;
+        if(write(data)) $('book-error').textContent='';
+      }
     },Math.max(0,active.time+10000-Date.now()));
   }
   function end(){
+    canCapture=null;
     clearTimeout(timer);
     active=null;
     refresh();
@@ -315,8 +431,9 @@ export function connections(){
       write(read());
       recognize();
     },
-    begin(contact){
+    begin(contact,checkSnapshot){
       if(!contact) return;
+      canCapture=checkSnapshot;
       active={key:contact.key,name:contact.name,ticket:contact.ticket,time:Date.now()};
       if(storage) recognize();
     },

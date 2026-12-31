@@ -1,5 +1,5 @@
 // Messages stay in memory only while their thread is open.
-export function inbox({$,name,scope,sync,back}){
+export function inbox({$,name,avatar,saved,scope,sync,back}){
   const panel=$('book'),view=$('dm'),log=$('dm-log'),list=$('dm-list');
   const input=$('dm-input'),send=$('dm-form').querySelector('button');
   const badge=$('dm-total');
@@ -27,13 +27,14 @@ export function inbox({$,name,scope,sync,back}){
   function renderList(){
     list.replaceChildren();
     if(!rows.length) list.textContent='Your mutual friends will appear here.';
+    const contacts=saved();
     for(const row of rows){
       const button=document.createElement('button');
       button.className='person';
       button.innerHTML='<b></b><span></span>';
-      button.firstChild.textContent=(row.name.match(/[A-Z]/g)||[]).join('');
+      avatar(button.firstChild,row,contacts[row.key]);
       const label=button.lastChild;
-      label.textContent=name(row);
+      label.textContent=contacts[row.key]?.alias||row.name;
       const sub=document.createElement('small');
       sub.textContent=row.updated?stamp(row.updated):'Start a conversation';
       label.append(sub);

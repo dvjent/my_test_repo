@@ -56,3 +56,18 @@ test('cancel, decline, expiry, rate limits, bans and blocks',()=>{
   const restricted=friendStore(db,(_,to)=>to==='blocked',u=>u==='banned');
   for(const user of ['blocked','banned']) assert.equal(restricted.change('z',{action:'send',ticket:f.ticket('z',user)}),false);
 });
+
+test('snapshot opt-out persists independently of online and request preferences',()=>{
+  const {f,start}=setup();
+  assert.equal(f.read('b').snapshots,true);
+  assert.equal(f.change('b',{action:'snapshots',value:'false'}),false);
+  assert.ok(f.change('b',{action:'snapshots',value:false}));
+  const g=start();
+  g.change('b',{action:'visible',value:true});
+  assert.equal(g.allowsSnapshot('b'),false);
+  assert.equal(g.allowsSnapshot('a'),true);
+  assert.equal(g.read('b').snapshots,false);
+  assert.ok(g.change('b',{action:'snapshots',value:true}));
+  assert.equal(g.allowsSnapshot('b'),true);
+  assert.equal(g.read('b').visible,true);
+});
