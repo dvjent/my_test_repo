@@ -1,8 +1,11 @@
 name: Hello Video
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      release_sha:
+        description: 'Backup only. Enter the current full main commit after enabling backup on the server'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,8 +14,9 @@ concurrency: hello-world-web
 
 jobs:
   build-and-deploy:
+    if: github.ref == 'refs/heads/main' && inputs.release_sha == github.sha
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       IMAGE: hello-world-web:${{ github.sha }}
     steps:
@@ -22,11 +26,12 @@ jobs:
       - name: Build and test
         shell: bash
         run: |
-          docker build --provenance=false -t "$IMAGE" .
+          docker build --provenance=false --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE" .
           docker run --rm -v "$PWD/tests/trends.mjs:/app/tests/trends.mjs:ro" "$IMAGE" node --test tests/trends.mjs
           docker run --rm -v "$PWD/tests/sessions.mjs:/app/tests/sessions.mjs:ro" "$IMAGE" node --test tests/sessions.mjs
           docker run --rm -v "$PWD/tests/engagement.mjs:/app/tests/engagement.mjs:ro" "$IMAGE" node --test tests/engagement.mjs
           docker run --rm -v "$PWD/quality.js:/app/quality.js:ro" -v "$PWD/tests/quality.mjs:/app/tests/quality.mjs:ro" "$IMAGE" node --test tests/quality.mjs
+          docker run --rm -v "$PWD/tests:/app/tests:ro" "$IMAGE" node --test tests/matching.mjs tests/friends.mjs tests/direct.mjs
           docker run --rm -v "$PWD/tests/turn.mjs:/app/tests/turn.mjs:ro" "$IMAGE" node tests/turn.mjs
           docker run -d --name smoke -p 127.0.0.1:3000:3000 "$IMAGE"
           curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/actual.html" http://127.0.0.1:3000/
@@ -60,6 +65,7 @@ jobs:
           python3 tests/call.py
           python3 tests/topics.py
           python3 tests/flags.py
+          python3 tests/friends.py
           MODERATION_TEST_IMAGE="$IMAGE" python3 tests/moderation.py
           MODERATION_TEST_IMAGE="$IMAGE" python3 tests/recovery.py
           python3 -m playwright install firefox
@@ -81,13 +87,13 @@ jobs:
         if: github.ref == 'refs/heads/main'
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           SERVER: ${{ secrets.HELLO_SERVER }}
           KEY: ${{ secrets.HELLO_KEY }}
         run: |
-          if [[ -z "$SERVER" && -z "$KEY" ]]; then
-            echo "::notice::Build only. Server credentials are not configured."
-            exit 0
-          fi
+          set -euo pipefail
+          test -n "$SERVER" && test -n "$KEY" || exit 1
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           umask 077
           dir=$(mktemp -d)
           trap 'rm -rf "$dir"' EXIT
