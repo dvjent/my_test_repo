@@ -1,9 +1,9 @@
 // Messages stay in memory only while their thread is open.
-export function inbox({$,name,sound,scope,sync,back}){
+export function inbox({$,name,scope,sync,back}){
   const panel=$('book'),view=$('dm'),log=$('dm-log'),list=$('dm-list');
   const input=$('dm-input'),send=$('dm-form').querySelector('button');
-  const alerts=$('dm-alerts'),toast=$('dm-alert'),badge=$('dm-total');
-  let current,rows=[],ready=false,timeout,setting;
+  const badge=$('dm-total');
+  let current,rows=[];
   const find=id=>rows.find(row=>row.id===id);
   const bottom=()=>log.scrollHeight-log.scrollTop-log.clientHeight<24;
   const visible=t=>t===current && panel.open && !document.hidden && bottom();
@@ -49,7 +49,6 @@ export function inbox({$,name,sound,scope,sync,back}){
   }
   function open(id){
     reset();
-    toast.hidden=true;
     error('');
     $('directory').hidden=$('inbox-open').hidden=$('contact-form').hidden=true;
     view.hidden=false;
@@ -143,23 +142,11 @@ export function inbox({$,name,sound,scope,sync,back}){
   function update(state){
     const next=(state?.items||[]).filter(r=>r.state==='friends').sort((a,b)=>(b.updated||0)-(a.updated||0));
     const total=next.reduce((sum,r)=>sum+(r.unread||0),0);
-    const incoming=ready && next.some(r=>r.unread>(find(r.id)?.unread||0) &&
-      !(current?.id===r.id && visible(current)));
     rows=next;
-    ready=!!state;
     badge.hidden=!total;
     badge.textContent=total>99?'99+':String(total);
     $('inbox-open').textContent='Inbox'+(total?' · '+total:'');
     if(total) $('open-book').setAttribute('aria-label',$('open-book').getAttribute('aria-label')+', '+total+' unread messages');
-    if(!total) toast.hidden=true;
-    if(incoming && alerts.checked){
-      sound();
-      if(!panel.open){
-        toast.hidden=false;
-        clearTimeout(timeout);
-        timeout=setTimeout(()=>toast.hidden=true,6000);
-      }
-    }
     if(view.hidden) return;
     if(!current) return renderList();
     const row=find(current.id);
@@ -169,20 +156,12 @@ export function inbox({$,name,sound,scope,sync,back}){
     }else if((row.last||0)!==current.last) load(current);
     else mark(current);
   }
-  $('inbox-open').onclick=toast.onclick=()=>open();
+  $('inbox-open').onclick=()=>open();
   $('dm-back').onclick=()=>current?open():back();
   log.onscroll=()=>{if(current) mark(current)};
-  alerts.onchange=()=>{
-    toast.hidden=true;
-    try{localStorage.setItem(setting,String(alerts.checked))}
-    catch{error('Could not save alerts on this device.')}
-  };
-  function init(key){
+  function init(){
     reset();
-    ready=false;
     rows=[];
-    setting='hello.dm.alerts.'+key;
-    try{alerts.checked=localStorage.getItem(setting)!=='false'}catch{}
   }
   return {update,open,reset,init};
 }

@@ -866,6 +866,10 @@ dialog #topics #topic-count{margin-right:auto}
 #book .request-card .person{border:none}
 #book .request-card button:not(.person),#book #friend-action button{padding:10px 12px;font-size:13px;display:inline-flex}
 #book .request-card button:not(.person){margin-right:6px}
+#book .connection-row{display:flex;align-items:center;gap:6px;padding:0}
+#book .connection-row .person{min-width:0;flex:1;gap:8px}
+#book .connection-row button.primary{flex:none;white-space:nowrap;margin:0;min-height:40px}
+@media(max-width:370px){#book .connection-row .person b{display:none}}
 #book .primary{color:white;background:#6448e9}
 #book #friend-action{padding:10px 0;border-block:1px solid var(--line,#ddddea);margin:-6px 0 16px;flex-wrap:wrap}
 #book #friend-action small{margin:0;flex:1;min-width:85px;font-size:13px}
@@ -879,7 +883,6 @@ dialog #topics #topic-count{margin-right:auto}
 #book #book-close{flex:none}
 #dm-total,#book .dm-count{background:#6448e9;color:white;border-radius:20px;padding:3px 6px;font:700 12px Arial}
 #dm-total{position:absolute;bottom:-4px;right:-5px}
-#dm-alert{position:fixed;top:max(106px,20dvh);height:44px;left:50%;transform:translateX(-50%);z-index:99;background:#6448e9;color:white;border-radius:16px;box-shadow:0 6px 22px #0003;white-space:nowrap;padding:14px;font:600 14px Arial;width:auto;min-height:44px}
 #book #dm-back{color:var(--accent,#5740ce);background:none;padding:10px 0}
 #dm-list{max-height:54dvh;overflow:auto}
 #dm-log{height:clamp(106px,calc(90dvh - 225px),350px);overflow:auto;overscroll-behavior:contain;overflow-anchor:none;border-block:1px solid var(--line,#ddddea);padding:8px 0}
@@ -1128,7 +1131,6 @@ dialog #topics #topic-count{margin-right:auto}
   <div id="language-list"><p id="no-languages" hidden>No languages found.</p></div>
   <div class="row"><span id="language-count" role="status"></span><button id="clear-languages">Clear all</button><button id="apply-languages">Apply</button></div>
 </dialog>
-<button hidden id="dm-alert" aria-live="polite">New direct message · Open inbox →</button>
 <dialog id="book" aria-labelledby="book-title">
   <div class="book-head"><h2 id="book-title">Connections</h2><button id="inbox-open">Inbox</button><button id="book-close" aria-label="Close connections">×</button></div>
   <section id="dm" hidden>
@@ -1145,8 +1147,6 @@ dialog #topics #topic-count{margin-right:auto}
     <div id="book-tabs"><button id="recent">Recent</button><button id="saved">Saved</button><button id="friends-tab">Friends</button><button id="requests">Requests</button></div>
     <div id="friend-privacy" hidden>
       <h3>Friend privacy</h3>
-      <label>Direct message alerts<input type="checkbox" role="switch" id="dm-alerts" checked></label>
-      <small>Show alerts on this device while the site is open. Unread counts stay on. Sound follows your incoming message setting.</small>
       <label>Allow friend requests<input type="checkbox" role="switch" id="allow-requests" disabled></label>
       <small>Only people you matched with in the last 7 days can ask. Turning this off stops new requests. Existing requests can still be answered.</small>
       <label>Show friends when I’m online<input type="checkbox" role="switch" id="share-online" disabled></label>

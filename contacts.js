@@ -1,13 +1,13 @@
 import {inbox} from './inbox.js';
 // Local address book. Names can collide, so every lookup uses the pair key.
-export function connections(sound=()=>{}){
+export function connections(){
   const $=id=>document.getElementById(id);
   const panel=$('book'),pill=$('partner-name'),search=$('book-search'),remember=$('remember');
   let storage,active,timer,editing,fromList,tab='recent',seen;
   let scope,social,busy=false,version=0;
   const relationship=key=>social?.items.find(item=>item.key===key);
   const incoming=()=>social?.items.filter(item=>item.state==='incoming').length||0;
-  const mail=inbox({$,sound,sync,scope:()=>scope,back:()=>directory(tab),
+  const mail=inbox({$,sync,scope:()=>scope,back:()=>directory(tab),
     name:row=>read().saved[row.key]?.alias||row.name});
   function display(state){
     social=state;
@@ -68,7 +68,14 @@ export function connections(sound=()=>{}){
     };
     box.append(button);
   }
+  // A later verified match can renew a saved or recent entry for the same pair.
+  function invitation(row,data){
+    return [active,data.saved[row.key],data.recent.find(r=>r.key===row.key),row]
+      .filter(r=>r?.key===row.key && r.ticket && r.time>Date.now()-7*86400000)
+      .sort((a,b)=>b.time-a.time)[0];
+  }
   function actions(row){
+    const match=invitation(row,read());
     const box=$('friend-action'),state=relationship(row.key);
     box.replaceChildren();
     const text=document.createElement('small');
@@ -84,9 +91,9 @@ export function connections(sound=()=>{}){
     }else if(state?.state==='sent'){
       text.textContent='Request sent';
       actionButton(box,'Cancel request','cancel',state);
-    }else if(row.ticket && row.time>Date.now()-7*86400000){
+    }else if(match){
       text.textContent='Separate from saving privately';
-      actionButton(box,'Send friend request','send',row,true);
+      actionButton(box,'Send friend request','send',match,true);
     }else text.textContent='Match again to send a request.';
   }
   $('allow-requests').onchange=e=>sync({action:'requests',value:e.target.checked});
@@ -160,25 +167,30 @@ export function connections(sound=()=>{}){
       button.lastChild.textContent=contact?'★':'☆';
       button.lastChild.classList.toggle('gold',!!contact);
       button.onclick=()=>edit(active?.key===row.key?active:contact||row,true);
-      if(requests){
-        const card=document.createElement('div');
-        card.className='request-card';
-        card.append(button);
-        if(row.state==='incoming'){
-          actionButton(card,'Accept','accept',row,true);
-          actionButton(card,'Decline','decline',row);
-        }else actionButton(card,'Cancel request','cancel',row);
-        people.append(card);
-      }else if(friends){
-        const card=document.createElement('div');
-        card.className='request-card';
+      const card=document.createElement('div');
+      card.className='request-card';
+      card.append(button);
+      const link=friends||requests?row:relationship(row.key);
+      if(link?.state==='friends'){
         const send=document.createElement('button');
         send.className='primary';
-        send.textContent='Message'+(row.unread?' · '+row.unread:'');
-        send.onclick=()=>mail.open(row.id);
-        card.append(button,send);
-        people.append(card);
-      }else people.append(button);
+        send.textContent='Message'+(link.unread?' · '+link.unread:'');
+        send.onclick=()=>mail.open(link.id);
+        card.append(send);
+      }else if(link?.state==='incoming'){
+        actionButton(card,'Accept','accept',link,true);
+        if(requests) actionButton(card,'Decline','decline',link);
+        else details.textContent+=' · Friend request';
+      }else if(link?.state==='sent'){
+        if(requests) actionButton(card,'Cancel request','cancel',link);
+        else details.textContent+=' · Request pending';
+      }else if(social){
+        const match=invitation(row,data);
+        if(match) actionButton(card,'Add friend','send',match,true);
+        else details.textContent+=' · Match again to send a request';
+      }
+      if(!requests && !friends) card.classList.add('connection-row');
+      people.append(card);
     }
     if(!people.childElementCount){
       const empty=document.createElement('p');
@@ -290,7 +302,7 @@ export function connections(sound=()=>{}){
   return {
     sync,
     init(profile){
-      if(scope!==profile.scope) mail.init(profile.scope);
+      if(scope!==profile.scope) mail.init();
       scope=profile.scope;
       sync();
       storage='hello.contacts.'+profile.scope;
