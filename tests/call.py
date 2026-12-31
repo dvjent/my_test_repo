@@ -288,7 +288,7 @@ with sync_playwright() as pw:
     counts(b,2,0)
     for width in [1100,375,320]:
         a.set_viewport_size({'width':width,'height':740})
-        a.wait_for_selector('#actions #mic')
+        a.wait_for_selector('#video-overlay #mic')
         stage=a.locator('#stage').bounding_box()
         local=a.locator('#local').bounding_box()
         mic=a.locator('#mic').bounding_box()
@@ -336,7 +336,7 @@ with sync_playwright() as pw:
     for width,height in [(2048,1180),(1440,1000),(1366,768),(801,521),(375,812),(320,640),(844,390),(375,430),(667,375)]:
         a.set_viewport_size({'width':width,'height':height})
         desktop=width>800 and height>520
-        a.wait_for_selector('#actions #mic')
+        a.wait_for_selector('#video-overlay #mic')
         anchors=['#chat','#compose','#mic','#cam','#stop','#next','#stage']
         fixed=[a.locator(s).bounding_box() for s in anchors]
         for layout in ['stacked','split','pip'] if desktop else ['stacked','split']:

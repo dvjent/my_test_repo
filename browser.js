@@ -28,6 +28,9 @@ for(const button of layouts){
 
 const desktop=matchMedia('(min-width:801px) and (min-height:521px)');
 const controls=$('controls');
+$('play-remote').onclick=()=>{
+  $('remote').play().catch(()=>{ /* Keep the button available for another attempt. */ });
+};
 const mouseHover=matchMedia('(pointer:fine) and (hover:hover)');
 let controlsTimer;
 function hideControls(){
@@ -1412,7 +1415,7 @@ async function begin(){
     old?.send?.close();
     old?.recv?.close();
     $('remote').srcObject=null;
-    $('remote').controls=false;
+    $('play-remote').hidden=true;
     $('remote').hidden=next.disabled=true;
     shield(false);
     $('stage').classList.remove('paired');
@@ -1625,6 +1628,7 @@ async function begin(){
     video.srcObject=call.stream;
     video.onplaying=()=>{
       if(current!==call) return;
+      $('play-remote').hidden=true;
       clearTimeout(call.timer);
       if(!call.stopSampling){
         if(!call.blocking) clearBlur(call);
@@ -1637,9 +1641,9 @@ async function begin(){
     video.hidden=false;
     video.play().catch(()=>{
       if(current!==call) return;
-      video.controls=true;
+      $('play-remote').hidden=false;
       $('stage').classList.add('paired');
-      $('intro').textContent='Press play on the video to hear your partner.';
+      $('intro').textContent='Press Play video to hear your partner.';
     });
   }
   try{
