@@ -51,7 +51,8 @@ export function friendStore(db,blocked,banned){
     const other=partner(row,user);
     if(!blocked(user,other) && !banned(other)) return other;
   }
-  const video=videoInvites(db,mutual,notify);
+  const calls=callHistory(db,mutual,notify);
+  const video=videoInvites(db,mutual,notify,calls);
   function message(user,data){
     const other=mutual(user,data?.id);
     if(!other) return null;
@@ -74,7 +75,7 @@ export function friendStore(db,blocked,banned){
       items.push({...(state==='friends'?dm.summary(row.id,other):{}),id:row.id,key:contactKey(user,other),name:guestName(other),state,time:row.changed,
         online:state==='friends' && !!preferences(other).visible && isOnline(other)});
     }
-    return {videoEnabled:video.enabled(user),video:video.read(user),limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
+    return {videoEnabled:video.enabled(user),video:video.read(user),calls:calls.list(user,items),limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
   }
   const listeners=new Map();
   function notify(user){
@@ -101,10 +102,11 @@ export function friendStore(db,blocked,banned){
     if(erase.run(key(a,b)).changes){video.removed(a,b);notify(a);notify(b)}
   }
   // All checks and transitions run synchronously on the single SQLite writer.
-  function change(user,{action,id,ticket:token,value},result={}){
+  function change(user,{action,id,ticket:token,value,through},result={}){
     const reject=reason=>{result.reason=reason;return false};
     const now=Date.now();
     if(banned(user)) return false;
+    if(action==='calls-read'||action==='calls-clear') return calls.manage(user,action,through);
     if(action==='snapshots'){
       if(typeof value!=='boolean') return false;
       db.prepare(value?'DELETE FROM snapshot_opt_out WHERE owner=?':
@@ -160,16 +162,65 @@ export function friendStore(db,blocked,banned){
   }
   function prune(){
     dm.prune();
+    calls.prune();
     db.prepare("DELETE FROM friendships WHERE state!='friends' AND changed<=?").run(Date.now()-week);
     db.prepare('DELETE FROM friend_limits WHERE since<=?').run(Date.now()-3600000);
   }
   prune();
-  return {video,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+  return {video,completeCall:calls.record,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
 }
 
-// A single short-lived invitation per guest. Only the two tabs that agreed
-// have the separate join keys. No invitation or call history is persisted.
-function videoInvites(db,mutual,notify){
+// Independent rows let each browser identity read or clear its own history.
+function callHistory(db,mutual,notify){
+  const cutoff=()=>Date.now()-30*86400000;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS private_calls(
+      seq INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, friendship TEXT NOT NULL,
+      started INTEGER NOT NULL, seconds INTEGER, incoming INTEGER NOT NULL, unread INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS calls_owner ON private_calls(owner,seq);
+    CREATE INDEX IF NOT EXISTS calls_friend ON private_calls(friendship);
+    CREATE TRIGGER IF NOT EXISTS clear_friend_calls AFTER DELETE ON friendships
+      BEGIN DELETE FROM private_calls WHERE friendship=OLD.id; END;
+  `);
+  const insert=db.prepare('INSERT INTO private_calls(owner,friendship,started,seconds,incoming,unread) VALUES(?,?,?,?,?,?)');
+  const trim=db.prepare(`DELETE FROM private_calls WHERE owner=? AND seq<=(
+    SELECT seq FROM private_calls WHERE owner=? ORDER BY seq DESC LIMIT 1 OFFSET 50)`);
+  const history=db.prepare(`SELECT seq,friendship AS id,started,seconds,incoming,unread
+    FROM private_calls WHERE owner=? AND started>? ORDER BY seq DESC LIMIT 50`);
+  function record(from,id,started,seconds){
+    const to=mutual(from,id);
+    if(!to) return;
+    db.exec('SAVEPOINT log_call');
+    try{
+      for(const user of [from,to]){
+        insert.run(user,id,started,seconds,Number(user===to),Number(user===to && seconds===null));
+        trim.run(user,user);
+      }
+      db.exec('RELEASE log_call');
+    }catch(error){
+      db.exec('ROLLBACK TO log_call; RELEASE log_call');
+      console.error('Could not save private call history',error.code);
+      return;
+    }
+    notify(from);
+    notify(to);
+  }
+  function list(user,items){
+    const allowed=new Set(items.filter(r=>r.state==='friends').map(r=>r.id));
+    return history.all(user,cutoff()).filter(c=>allowed.has(c.id));
+  }
+  function manage(user,action,through){
+    if(!Number.isSafeInteger(through)||through<1) return false;
+    const sql=action==='calls-clear'?'DELETE FROM private_calls WHERE owner=? AND seq<=?':
+      'UPDATE private_calls SET unread=0 WHERE owner=? AND seq<=? AND unread=1';
+    if(db.prepare(sql).run(user,through).changes) notify(user);
+    return true;
+  }
+  return {record,list,manage,prune:()=>db.prepare('DELETE FROM private_calls WHERE started<=?').run(cutoff())};
+}
+
+// Join keys and pending invitations exist only in memory.
+function videoInvites(db,mutual,notify,calls){
   const disabled=db.prepare('SELECT 1 FROM video_opt_out WHERE owner=?');
   const enabled=user=>!disabled.get(user);
   const pending=new Map(),recent=new Map();
@@ -181,6 +232,9 @@ function videoInvites(db,mutual,notify){
     pending.delete(v.to);
     if(!connected && !v.receiver) v.resume?.();
     if(!connected) v.first?.ws.close(4004,'Invitation closed');
+    if(!connected && !v.receiver && v.until<=Date.now() && enabled(v.to)){
+      calls.record(v.from,v.id,v.started,null);
+    }
     update(v);
   }
   function arm(v,ms){
@@ -224,7 +278,7 @@ function videoInvites(db,mutual,notify){
       const to=mutual(user,id);
       if(v || !to || (recent.get(user)||0)>=5 || current(to) || !enabled(to)) return false;
       const duration=60000;
-      const next={from:user,to,id,invite:randomUUID(),sender:key};
+      const next={from:user,to,id,started:Date.now(),invite:randomUUID(),sender:key};
       if(busy(to)){
         next.resume=reserve?.(to,next,duration);
         if(!next.resume) return false;
@@ -251,7 +305,7 @@ function videoInvites(db,mutual,notify){
     }else{
       if(v.first.user===peer.user || v.first.ws.readyState!==1) return false;
       close(v,true);
-      connect(peer,v.first,v.id);
+      connect(peer,v.first,v.id,v.from);
     }
     return true;
   }

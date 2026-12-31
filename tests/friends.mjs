@@ -138,6 +138,7 @@ test('video invitations require an idle mutual friend and respect persistent opt
   assert.equal(f.read('b').video.incoming,true);
   assert.ok(invite('b',{action:'video-setting',value:false}));
   assert.equal(f.read('a').video,null);
+  assert.deepEqual(f.read('b').calls,[]);
 });
 test('both consenting tabs must join once, no third party or replay',()=>{
   const {f,invite,send}=videoFixture();
@@ -170,6 +171,7 @@ test('decline, expiry, cancellation and removal invalidate invitations',t=>{
     else if(op==='remove') f.change('a',{action:'remove',id});
     else assert.ok(invite(op==='decline'?'b':'a',{action:'video-close',invite:v.invite}));
     assert.equal(f.read('a').video,null);
+    if(op!=='expire') assert.deepEqual(f.read('b').calls,[]);
     assert.equal(invite('b',{action:'video-accept',invite:v.invite,key:'b'.repeat(36)}),false);
   }
 });
@@ -186,4 +188,46 @@ test('a suspended search resumes exactly once on invitation expiry',t=>{
   t.mock.timers.tick(1);
   assert.equal(f.read('b').video,null);
   assert.equal(resumed,1);
+});
+
+test('expired private invitations survive reload and only the recipient has a missed badge',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:4000000000});
+  const {f,start,id,invite,send}=videoFixture();
+  assert.ok(invite('a',send));
+  t.mock.timers.tick(60000);
+  const g=start();
+  const [miss]=g.read('b').calls;
+  assert.equal(miss.id,id);
+  assert.equal(miss.unread,1);
+  assert.equal(miss.incoming,1);
+  assert.equal(miss.seconds,null);
+  assert.equal(g.read('a').calls[0].unread,0);
+  assert.deepEqual(g.read('c').calls,[]);
+  assert.ok(g.change('b',{action:'calls-read',through:miss.seq}));
+  assert.equal(g.read('b').calls[0].unread,0);
+  g.completeCall('b',id,Date.now(),72);
+  assert.ok(g.change('b',{action:'calls-clear',through:miss.seq}));
+  assert.equal(g.read('a').calls.length,2);
+  assert.equal(g.read('a').calls[0].incoming,1);
+  assert.equal(g.read('b').calls.length,1);
+  assert.equal(g.read('b').calls[0].seconds,72);
+  assert.equal(g.read('b').calls[0].incoming,0);
+  g.remove('a','b');
+  assert.deepEqual(g.read('a').calls,[]);
+  assert.deepEqual(g.read('b').calls,[]);
+  assert.ok(g.change('a',{action:'send',ticket:g.ticket('a','b')}));
+  assert.ok(g.change('b',{action:'accept',id:g.read('b').items[0].id}));
+  assert.deepEqual(g.read('b').calls,[]);
+});
+
+test('private call history has a per-browser cap and expiry',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:4000000000});
+  const {f,id}=videoFixture();
+  for(let n=1;n<=55;n++) f.completeCall('a',id,Date.now(),n);
+  assert.equal(f.read('a').calls.length,50);
+  assert.equal(f.read('b').calls.at(-1).seconds,6);
+  t.mock.timers.tick(30*86400000);
+  assert.deepEqual(f.read('a').calls,[]);
+  f.prune();
+  assert.deepEqual(f.read('b').calls,[]);
 });

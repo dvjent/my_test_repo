@@ -891,6 +891,19 @@ dialog #topics #topic-count{margin-right:auto}
 #dm-total,#book .dm-count{background:#6448e9;color:white;border-radius:20px;padding:3px 6px;font:700 12px Arial}
 #dm-total{position:absolute;bottom:-4px;right:-5px}
 #book #dm-back{color:var(--accent,#5740ce);background:none;padding:10px 0}
+#inbox-tabs{display:flex;gap:4px;background:var(--raised,#efeff5);border-radius:14px;padding:4px;margin:0 0 10px}
+#book #inbox-tabs button{flex:1;font-size:14px;padding:9px}
+#book #inbox-tabs [aria-pressed=true]{background:#6448e9;color:white}
+#dm:has(#calls-tab[aria-pressed=true]) #dm-list{max-height:clamp(125px,calc(90dvh - 300px),415px)}
+#book #dm-list h3{font:bold 12px Arial;letter-spacing:1px;text-transform:uppercase;color:var(--accent,#5740ce);margin:17px 0 0}
+#book .person time{font:12px Arial;color:var(--muted,#615d77);white-space:nowrap}
+#book .person .missed{color:#b12440}
+.dark #book .person .missed{color:#ff96aa}
+#book #call-detail{text-align:center;overflow-wrap:anywhere;padding:14px 0}
+#book #call-detail strong{font-size:20px;letter-spacing:normal}
+#book #call-detail button{flex:1}
+#book #clear-calls{color:var(--accent,#5740ce);margin:12px auto 0}
+#book #call-hint:empty{display:none}
 #dm-list{max-height:54dvh;overflow:auto}
 #dm-log{height:clamp(106px,calc(90dvh - 225px),350px);overflow:auto;overscroll-behavior:contain;overflow-anchor:none;border-block:1px solid var(--line,#ddddea);padding:8px 0}
 #book #dm-log p{width:fit-content;max-width:83%;background:var(--raised,#f2f1fa);color:inherit;border-radius:16px 16px 16px 4px;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0;padding:10px 14px;font:16px/1.35 Arial}
@@ -938,11 +951,11 @@ dialog #topics #topic-count{margin-right:auto}
 :root:not(.dark) #stage.paired #block-skip{color:#b72540;border-color:#edc5cf}
 :root:not(.dark) #stage:is(.paired,:where(:has(>#local:not([hidden])))) #controls > button.off{box-shadow:0 2px 9px #21184216}
 #book .video-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
-#book #video-invite,#book #review-invite{color:var(--accent,#5740ce);font-size:14px;padding:9px 12px}
+#book #thread-calls,#book #video-invite,#book #review-invite{color:var(--accent,#5740ce);font-size:14px;padding:9px 12px}
 #book #review-invite{width:100%;margin-top:10px}
 #book #video-card{background:var(--raised,#f2f1fa);border-radius:16px;padding:14px;text-align:center;margin-bottom:10px}
-#invite-avatar{margin:2px auto 12px;display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:var(--panel,#fff);color:var(--accent,#5740ce);box-shadow:0 0 0 4px #9376ff30;font-weight:bold;overflow:hidden}
-#invite-avatar img{width:100%;height:100%;object-fit:cover}
+#call-avatar,#invite-avatar{margin:2px auto 12px;display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:var(--panel,#fff);color:var(--accent,#5740ce);box-shadow:0 0 0 4px #9376ff30;font-weight:bold;overflow:hidden}
+#call-avatar img,#invite-avatar img{width:100%;height:100%;object-fit:cover}
 #book #video-card button:not(.primary){background:var(--panel,white)}
 #book #video-card button{flex:1}
 #book #video-status:empty{display:none}
@@ -1243,8 +1256,20 @@ dialog #topics #topic-count{margin-right:auto}
   <div class="book-head"><h2 id="book-title">Connections</h2><button id="inbox-open">Inbox</button><button id="book-close" aria-label="Close connections">×</button></div>
   <button id="review-invite" hidden>Review video invitation</button>
   <section id="dm" hidden>
-    <div class="video-bar"><button id="dm-back">‹ Connections</button><button id="video-invite" hidden>Video invite</button></div>
+    <div class="video-bar"><button id="dm-back">‹ Connections</button><button id="thread-calls" hidden>Calls</button><button id="video-invite" hidden>Video invite</button></div>
+    <div id="inbox-tabs">
+      <button id="messages-tab">Messages</button>
+      <button id="calls-tab">Calls</button>
+    </div>
+    <div id="call-detail" hidden>
+      <div id="call-avatar"></div>
+      <strong id="call-name"></strong>
+      <small id="call-info"></small>
+      <div class="video-bar"><button id="call-message">Message</button><button id="call-back" class="primary">Call back</button></div>
+      <small id="call-hint"></small>
+    </div>
     <div id="dm-list"></div>
+    <button id="clear-calls" hidden>Clear call history</button>
     <div id="dm-thread" hidden>
       <div id="video-card" hidden>
         <div id="invite-avatar"></div>
@@ -1256,7 +1281,7 @@ dialog #topics #topic-count{margin-right:auto}
       <div id="dm-log" role="log" aria-label="Direct messages" tabindex="0"></div>
       <form id="dm-form"><input id="dm-input" maxlength="500" autocomplete="off" aria-label="Direct message" placeholder="Write a message…" dir="auto" required><button class="primary">Send</button></form>
     </div>
-    <small>Mutual friends only · Messages expire after 30 days.</small>
+    <small id="inbox-note">Mutual friends only · Messages expire after 30 days.</small>
   </section>
   <div id="directory">
     <div id="guest-row"><div id="my-name"></div><button id="privacy-book" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>Privacy</button></div>

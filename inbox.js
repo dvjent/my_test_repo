@@ -3,7 +3,11 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   const panel=$('book'),view=$('dm'),log=$('dm-log'),list=$('dm-list');
   const input=$('dm-input'),send=$('dm-form').querySelector('button');
   const badge=$('dm-total');
-  let current,rows=[];
+  let current,rows=[],calls=[],historyOpen=false,selected,reading=false;
+  const missed=()=>calls.filter(c=>c.unread).length;
+  const duration=seconds=>[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+  const callLabel=c=>c.seconds===null?(c.incoming?'Missed video call':'No answer'):
+    (c.incoming?'Incoming':'Outgoing')+' · '+duration(c.seconds);
   const find=id=>rows.find(row=>row.id===id);
   const bottom=()=>log.scrollHeight-log.scrollTop-log.clientHeight<24;
   const visible=t=>t===current && panel.open && !document.hidden && bottom();
@@ -18,6 +22,11 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
   }
   function reset(){
     current=null;
+    selected=null;
+    historyOpen=false;
+    $('call-avatar').replaceChildren();
+    $('call-name').textContent=$('call-info').textContent='';
+    $('call-detail').hidden=$('clear-calls').hidden=true;
     $('invite-avatar').replaceChildren();
     delete $('invite-avatar').dataset.user;
     confirming=false;
@@ -28,8 +37,59 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     input.value='';
     $('inbox-open').hidden=false;
   }
+  function renderCalls(){
+    const chosen=calls.find(c=>c.seq===selected);
+    $('dm-back').textContent=chosen?'‹ Calls':'‹ Connections';
+    $('call-detail').hidden=!chosen;
+    $('inbox-tabs').hidden=list.hidden=!!chosen;
+    $('clear-calls').hidden=!!chosen||!calls.length;
+    const contacts=saved();
+    if(chosen){
+      const row=find(chosen.id);
+      avatar($('call-avatar'),row,contacts[row.key]);
+      $('call-name').textContent=name(row);
+      $('call-info').textContent=callLabel(chosen)+' · '+stamp(chosen.started);
+      $('call-back').disabled=reading||!!video||!idle();
+      $('call-hint').textContent=video?'An invitation is already pending.':!idle()?'Stop matching to call back.':'Sends a new invitation. Video starts only after acceptance.';
+      return;
+    }
+    selected=null;
+    if(!calls.length) list.textContent='No recent calls';
+    const today=new Date(),yesterday=new Date();
+    yesterday.setDate(today.getDate()-1);
+    let day;
+    for(const call of calls){
+      const row=find(call.id),date=new Date(call.started);
+      if(day!==date.toDateString()){
+        day=date.toDateString();
+        const heading=document.createElement('h3');
+        heading.textContent=day===today.toDateString()?'Today':day===yesterday.toDateString()?'Yesterday':
+          date.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+        list.append(heading);
+      }
+      const button=document.createElement('button');
+      button.className='person';
+      button.innerHTML='<b></b><span></span><time></time>';
+      avatar(button.firstChild,row,contacts[row.key]);
+      const label=button.children[1],sub=document.createElement('small');
+      label.textContent=contacts[row.key]?.alias||row.name;
+      sub.textContent=callLabel(call);
+      if(call.incoming && call.seconds===null) sub.className='missed';
+      label.append(sub);
+      button.lastChild.textContent=date.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+      button.onclick=()=>{selected=call.seq;renderList();$('call-message').focus()};
+      list.append(button);
+    }
+    if(missed() && !reading && !document.hidden){
+      reading=true;
+      sync({action:'calls-read',through:calls[0].seq}).finally(()=>{reading=false;if(selected) renderCalls()});
+    }
+  }
   function renderList(){
     list.replaceChildren();
+    $('messages-tab').setAttribute('aria-pressed',String(!historyOpen));
+    $('calls-tab').setAttribute('aria-pressed',String(historyOpen));
+    if(historyOpen) return renderCalls();
     if(!rows.length) list.textContent='Your mutual friends will appear here.';
     const contacts=saved();
     for(const row of rows){
@@ -52,7 +112,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       list.append(button);
     }
   }
-  function open(id){
+  function open(id,showCalls=false){
     reset();
     error('');
     $('directory').hidden=$('inbox-open').hidden=$('contact-form').hidden=true;
@@ -60,7 +120,11 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     const row=find(id);
     $('book-title').textContent=row?name(row):'Inbox';
     $('dm-back').textContent=row?'‹ Inbox':'‹ Connections';
-    list.hidden=!!row;
+    historyOpen=showCalls && !row;
+    $('inbox-note').textContent=historyOpen?'Mutual friends only · Up to 50 calls for 30 days.':
+      'Mutual friends only · Messages expire after 30 days.';
+    $('inbox-tabs').hidden=list.hidden=!!row;
+    $('thread-calls').hidden=!row;
     $('dm-thread').hidden=!row;
     if(!panel.open) panel.showModal();
     $('dm-back').focus();
@@ -70,7 +134,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       load(current);
     }else renderList();
     renderVideo();
-    sync();
+    if(!historyOpen || !reading) sync();
   }
   async function mark(t){
     if(!visible(t)||!t.last||t.read>=t.last||!find(t.id)?.unread) return;
@@ -145,6 +209,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       if(current===t) error('Could not confirm delivery. Wait a moment and try again.');
     }finally{if(current===t) send.disabled=false}
   };
+  let priorityAfter=0;
   let video,authorization,confirming=false,expires,clock,outcome;
   const pending=()=>video?.incoming && !video.accepted && video.id;
   const idle=()=>!$('setup').hidden && !$('stop').disabled;
@@ -153,7 +218,12 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     $('review-invite').hidden=!video || !!here || video.accepted;
     $('review-invite').textContent=pending()?'Review video invitation':'View sent invitation';
     $('video-invite').hidden=!current || !!video || confirming || !idle();
-    $('video-status').textContent=current && outcome?.id===current.id?outcome.text:'';
+    let status=current && outcome?.id===current.id?outcome.text:'';
+    if(current && outcome?.ended && outcome.id===current.id){
+      const call=calls.find(c=>c.id===current.id && c.seconds!==null && c.seq>outcome.after);
+      if(call) status='Video call ended · '+duration(call.seconds);
+    }
+    $('video-status').textContent=status;
     const card=$('video-card');
     card.hidden=!current || !(here || confirming);
     if(card.hidden) return;
@@ -187,17 +257,19 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     if(confirming){confirming=false;renderVideo()}
     else if(video) sync({action:'video-close',invite:video.invite});
   };
-  $('video-confirm').onclick=async()=>{
+  async function confirmVideo(){
     if(!idle() || !current || (!confirming && !video)) return;
     const change=confirming?{action:'video-send',id:current.id}:
       {action:'video-accept',invite:video?.invite};
     $('video-confirm').disabled=$('video-cancel').disabled=true;
     try{await sync({...change,key:crypto.randomUUID()})}
     finally{$('video-confirm').disabled=$('video-cancel').disabled=false}
-  };
+  }
+  $('video-confirm').onclick=confirmVideo;
   function updateVideo(next){
     const previous=video;
     // The active matching tab handles priority invitations in its video panel.
+    if(next?.priority) priorityAfter=calls[0]?.seq||0;
     video=next?.priority?null:next;
     clearInterval(clock);
     if(!video){
@@ -215,7 +287,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       else renderVideo();
     },1000);
     if(video.accepted && authorization?.invite===video.invite && !document.hidden){
-      const session={...authorization,id:video.id};
+      const session={...authorization,id:video.id,after:calls[0]?.seq||0};
       authorization=null;
       if(idle()){
         panel.close();
@@ -229,7 +301,7 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
       clearInterval(clock);
       sync({action:'video-close',invite:session.invite});
     }
-    outcome={id:session.id,text};
+    outcome={id:session.id,text,ended:true,after:session.after??priorityAfter};
     if(find(session.id) && !document.hidden) open(session.id);
   }
   function update(state){
@@ -237,10 +309,15 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     if(state) updateVideo(state.video);
     const total=next.reduce((sum,r)=>sum+(r.unread||0),0);
     rows=next;
-    const count=total+(pending()?1:0);
+    calls=(state?.calls||[]).filter(c=>find(c.id));
+    const unseen=missed();
+    $('calls-tab').textContent='Calls'+(unseen?' · '+unseen:'');
+    $('messages-tab').textContent='Messages'+(total?' · '+total:'');
+    const count=total+unseen+(pending()?1:0);
     badge.hidden=!count;
     badge.textContent=count>99?'99+':String(count);
-    $('inbox-open').textContent='Inbox'+(total?' · '+total:'');
+    $('inbox-open').textContent='Inbox'+(total+unseen?' · '+(total+unseen):'');
+    if(unseen) $('open-book').setAttribute('aria-label',$('open-book').getAttribute('aria-label')+', '+unseen+' missed calls');
     if(total) $('open-book').setAttribute('aria-label',$('open-book').getAttribute('aria-label')+', '+total+' unread messages');
     if(pending()) $('open-book').setAttribute('aria-label',$('open-book').getAttribute('aria-label')+', video invitation');
     renderVideo();
@@ -253,12 +330,33 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
     }else if((row.last||0)!==current.last) load(current);
     else mark(current);
   }
-  $('inbox-open').onclick=()=>open();
-  $('dm-back').onclick=()=>current?open():back();
+  $('inbox-open').onclick=()=>open(null,missed()>0);
+  $('messages-tab').onclick=()=>open();
+  $('thread-calls').onclick=$('calls-tab').onclick=()=>open(null,true);
+  $('call-message').onclick=()=>{
+    const call=calls.find(c=>c.seq===selected);
+    if(call) open(call.id);
+  };
+  $('call-back').onclick=async()=>{
+    const call=calls.find(c=>c.seq===selected);
+    if(!call || video || !idle()) return;
+    open(call.id);
+    confirming=true;
+    outcome=null;
+    renderVideo();
+    await confirmVideo();
+  };
+  $('clear-calls').onclick=()=>{
+    const through=calls[0]?.seq;
+    if(through && confirm('Clear call history for this browser? Your messages, friendships and your friends’ histories will stay.'))
+      sync({action:'calls-clear',through});
+  };
+  $('dm-back').onclick=()=>selected?open(null,true):current?open():back();
   log.onscroll=()=>{if(current) mark(current)};
   function init(){
     reset();
     rows=[];
+    calls=[];
   }
-  return {update,open,reset,init,pending,videoEnded,authorize(v,key){authorization={invite:v.invite,key}}};
+  return {update,open,reset,init,pending,missed,videoEnded,authorize(v,key){authorization={invite:v.invite,key}}};
 }

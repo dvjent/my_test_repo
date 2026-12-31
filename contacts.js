@@ -348,7 +348,7 @@ export function connections(startVideo){
     if(fromList) directory(tab);
     else panel.close();
   }
-  $('open-book').onclick=()=>mail.pending()?mail.open(mail.pending()):!$('dm-total').hidden?mail.open():directory(incoming()?'requests':'recent');
+  $('open-book').onclick=()=>mail.pending()?mail.open(mail.pending()):!$('dm-total').hidden?mail.open(null,mail.missed()>0):directory(incoming()?'requests':'recent');
   $('book-close').onclick=()=>panel.close();
   panel.onclose=()=>{if(panel.open) return;unavailable.clear();mail.reset();editing=null;$('contact-form').reset();search.value=''};
   $('recent').onclick=()=>directory('recent');

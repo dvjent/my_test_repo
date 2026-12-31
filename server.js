@@ -426,10 +426,11 @@ function tryMatch(peer){
   return connectPair(peer,other,shared,language);
 }
 
-function connectPair(peer,other,shared,language,friendship=null){
+function connectPair(peer,other,shared,language,friendship=null,caller=null){
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
   const p2p=mediaMode()==='p2p' && turnConfigured();
   const match = {friendship,controller:new AbortController(),sequence:0,authors:[],id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
+  if(friendship) match.call={caller,playing:new Set()};
   match.sameCountry=Boolean(peer.country && peer.country===other.country);
   match.metrics=connections.start(match.mode);
   activity.pair(match);
@@ -468,6 +469,8 @@ function separate(peer, skip, next=false) {
     member.consumers.clear();
   }
   if(match.friendship){
+    const {caller,start}=match.call;
+    if(start!==undefined) friends.completeCall(caller,match.friendship,start,Math.max(1,Math.round((Date.now()-start)/1000)));
     other.ws.close(4004,'Call ended');
     if(skip) peer.ws.close(4004,'Call ended');
     return;
@@ -530,7 +533,7 @@ sockets.on('connection', (ws,req) => {
       requireState(privateCall===Object.hasOwn(data,'video'));
       if(privateCall){
         requireState(![...online].some(p=>p.user===user));
-        requireState(friends.video.join(peer,data.video,(a,b,id)=>connectPair(a,b,[],'',id)));
+        requireState(friends.video.join(peer,data.video,(a,b,id,caller)=>connectPair(a,b,[],'',id,caller)));
         peer.privateCall=true;
       }else{
         requireState(![...online].some(p=>p.user===user && (p.privateCall || p.held)));
@@ -555,7 +558,7 @@ sockets.on('connection', (ws,req) => {
       peer.held=null;
       activity.abandon(peer);
       peer.privateCall=true;
-      if(!friends.video.join(peer,{invite:d.invite,key},(a,b,id)=>connectPair(a,b,[],'',id))){
+      if(!friends.video.join(peer,{invite:d.invite,key},(a,b,id,caller)=>connectPair(a,b,[],'',id,caller))){
         ws.close(4004,'Invitation closed');
         return false;
       }
@@ -726,7 +729,10 @@ sockets.on('connection', (ws,req) => {
     if(message?.op==='metrics'){
       const match=peer.match;
       if(match && message.match===match.id && raw.length<=256){
-        if(message.data==='playing') match.playing=true;
+        if(message.data==='playing'){
+          match.playing=true;
+          if(match.call && match.call.playing.add(peer.id).size===2) match.call.start??=Date.now();
+        }
         match.metrics.report(match.peers.indexOf(peer),message.data);
         activity.report(match,peer,message.data);
       }
