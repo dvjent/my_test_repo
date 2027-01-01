@@ -1189,7 +1189,7 @@ $('export-rules').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
 
-// The viewer is opt-in per report. Polling never renews the admin session.
+// Polling never renews the admin session.
 const mod=$('moderation'),body17=$('mod-body'),modNote=$('mod-note');
 let generation=0,lease,queueTimer;
 function button17(label,click,cls=''){
@@ -1201,6 +1201,11 @@ function button17(label,click,cls=''){
 function releaseView(){
   generation++;
   clearTimeout(queueTimer);
+  if(feedGrid){
+    fetch('/admin/api/close-feeds',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({grid:feedGrid}),keepalive:true}).catch(()=>{});
+    feedGrid=null;
+  }
   if(lease){
     const {id,key}=lease;
     clearTimeout(lease.timer);
@@ -1219,7 +1224,7 @@ function closeModeration(){
 }
 mod.oncancel=closeModeration;
 $('mod-close').onclick=closeModeration;
-$('moderate').onclick=()=>{mod.showModal();moderationTab()};
+$('moderate').onclick=()=>{mod.showModal();moderationTab('live-feeds')};
 for(const b of $('mod-tabs').children)b.onclick=()=>moderationTab(b.dataset.mode);
 document.addEventListener('visibilitychange',()=>{if(document.hidden && mod.open)closeModeration()});
 window.addEventListener('pagehide',closeModeration);
@@ -1238,6 +1243,7 @@ async function moderationTab(mode='live-queue',id,notice=''){
   body17.replaceChildren();
   modNote.textContent=notice||'Loading…';
   for(const b of $('mod-tabs').children)b.setAttribute('aria-pressed',b.dataset.mode===mode);
+  if(mode==='live-feeds')return startFeeds(seq);
   const data=await modRequest(mode,{id});
   if(seq!==generation || !mod.open)return;
   if(!data){modNote.textContent='Could not refresh. Try again.';return}
@@ -1286,7 +1292,7 @@ async function moderationTab(mode='live-queue',id,notice=''){
     for(const r of rows){
       if(filter.value!=='All' && (filter.value==='Access')!==(r.action==='Viewer opened'))continue;
       const card=document.createElement('article'),info=element('b',r.action+' · '+r.subject);
-      info.append(element('small','#'+r.report+' · '+reasons[r.reason]+' · '+r.actor+' · '+new Date(r.time).toLocaleString()));
+      info.append(element('small',(r.report?'#'+r.report+' · '+reasons[r.reason]:'Live feeds')+' · '+r.actor+' · '+new Date(r.time).toLocaleString()));
       if(r.detail)info.append(element('small',r.detail));
       card.append(info);
       log.append(card);
@@ -1385,4 +1391,116 @@ function review17(row,chosen){
   if(!row.banned)actions.append(button17('Instant ban',()=>decide('ban'),'instant'));
   hide(row.live?'Reported participant only':'No active feed for this report');
   mod.scrollTop=0;
+}
+
+
+// Keep each participant's controls mounted across frame updates. A rematch
+// always gets new handles, even when the same two users meet again.
+let feedGrid;
+function startFeeds(seq){
+  const grid=feedGrid=crypto.randomUUID();
+  const pairs=new Map();
+  body17.className='feeds';
+  const empty=element('p','Looking for active random chats…');
+  body17.append(empty);
+  let feedbackUntil=0;
+  function feedback(message){
+    feedbackUntil=Date.now()+4000;
+    modNote.textContent=message;
+  }
+  function tile({handle,name}){
+    const node=document.createElement('section'),image=new Image(),status=element('span','Waiting for video');
+    const preview=button17('',()=>{
+      const zoom=node.classList.toggle('zoom');
+      preview.setAttribute('aria-expanded',String(zoom));
+      preview.setAttribute('aria-label',(zoom?'Collapse ':'Expand ')+name);
+      node.scrollIntoView({block:'nearest'});
+    },'feed-preview');
+    preview.setAttribute('aria-label','Expand '+name);
+    preview.setAttribute('aria-expanded','false');
+    image.alt='';
+    image.hidden=true;
+    preview.append(image,status);
+    const actions=document.createElement('div');
+    actions.className='feed-choices';
+    node.append(element('b',name),preview,actions);
+    let pending=false;
+    async function decide(action,extra={}){
+      if(pending||!node.isConnected||seq!==generation)return;
+      pending=true;
+      for(const button of actions.querySelectorAll('button'))button.disabled=true;
+      const result=await modRequest(action,{grid,handle,...extra});
+      if(seq!==generation)return;
+      pending=false;
+      if(result){
+        feedback(name+' · '+({warn:'Warning sent',ban:'Banned until lifted',suspend:'Suspended'})[action]);
+        if(action==='warn')buttons();
+        load();
+      }else{
+        feedback('Action unavailable. Check the current match before retrying.');
+        buttons();
+      }
+    }
+    function buttons(){
+      const cancel=button17('Cancel',buttons);
+      actions.replaceChildren(button17('Warn',()=>{
+        const text=document.createElement('textarea');
+        text.maxLength=240;
+        text.rows=4;
+        text.setAttribute('aria-label','Warning for '+name);
+        text.value='Please follow our community rules. Further violations may result in a ban.';
+        const send=button17('Send warning',()=>decide('warn',{message:text.value}));
+        text.oninput=()=>{send.disabled=!text.value.trim()};
+        actions.replaceChildren(text,send,cancel);
+        text.focus();
+      }),button17('Suspend',()=>{
+        const hours=document.createElement('select');
+        hours.setAttribute('aria-label','Suspension for '+name);
+        for(const [label,value] of [['1 hour',1],['24 hours',24],['7 days',168]])hours.add(new Option(label,value));
+        hours.value='24';
+        actions.replaceChildren(hours,button17('Confirm suspension',()=>decide('suspend',{hours:+hours.value})),cancel);
+      }),button17('Instant ban',()=>decide('ban'),'instant'));
+    }
+    buttons();
+    function update(member){
+      image.hidden=!member.frame;
+      if(member.frame)image.src=member.frame;
+      else image.removeAttribute('src');
+      status.textContent=member.busy?'In review':member.frame?'● Live':'Waiting for video';
+      if(!pending)for(const button of actions.querySelectorAll('button'))button.disabled=!!member.busy;
+    }
+    return {node,update};
+  }
+  async function poll(){
+    if(seq!==generation||document.hidden)return;
+    const result=await modRequest('live-feeds',{grid});
+    if(seq!==generation)return;
+    const rows=result?.rows||[];
+    const present=new Set(rows.map(r=>r.members[0].handle));
+    for(const [key,pair] of pairs)if(!present.has(key)){
+      pair.node.remove();
+      pairs.delete(key);
+    }
+    empty.hidden=rows.length>0;
+    empty.textContent=result?'No active random chats. This view updates automatically.':'Connection lost. Retrying…';
+    if(Date.now()>feedbackUntil)modNote.textContent='Random chats only · Viewing notice shown · No audio or recording';
+    for(const {members,seconds} of rows){
+      const key=members[0].handle;
+      if(!pairs.has(key)){
+        const node=document.createElement('section'),label=element('small',''),tiles=members.map(tile);
+        node.className='feed-pair';
+        const group=document.createElement('div');
+        group.className='feed-members';
+        group.append(...tiles.map(t=>t.node));
+        node.append(label,group);
+        pairs.set(key,{node,label,tiles});
+        body17.append(node);
+      }
+      const {label,tiles}=pairs.get(key);
+      label.textContent='Connected · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+      members.forEach((m,i)=>tiles[i].update(m));
+    }
+    queueTimer=setTimeout(poll,rows.length?350:1500);
+  }
+  poll();
 }

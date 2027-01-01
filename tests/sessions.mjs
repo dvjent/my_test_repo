@@ -30,6 +30,38 @@ async function login(seconds=7200){
   return res.cookie.split(';')[0];
 }
 
+test('live feeds exclude private calls, require admin access and expire with the exact match',async()=>{
+  const {registerFeeds,liveFrame}=await import('../moderation.js');
+  const cookie=await login(),grid='a'.repeat(36);
+  const feeds=async()=> (await post('live-feeds',cookie,{grid})).data.rows;
+  assert.equal((await post('live-feeds',undefined,{grid})).status,401);
+  const peers=['c','d'].map(letter=>({user:letter.repeat(64),ws:{readyState:1},send(m){this.message=m}}));
+  const match={id:11,controller:new AbortController(),peers,friendship:'private'};
+  for(const p of peers)p.match=match;
+  registerFeeds(match);
+  assert.deepEqual(await feeds(),[]);
+  match.friendship=null;
+  registerFeeds(match);
+  const [{members}]=await feeds();
+  assert.equal(members.length,2);
+  assert.ok(peers.every(p=>p.message.on));
+  const data='data:image/jpeg;base64,/9j/AA==';
+  liveFrame(peers[0],{match:11,key:peers[0].message.key,data});
+  assert.equal((await feeds())[0].members[0].frame,data);
+  assert.equal((await post('live-feeds',cookie,{grid:'b'.repeat(36)})).data.rows[0].members[0].frame,undefined);
+  const action={handle:members[0].handle,grid,message:'Warning'};
+  assert.equal((await post('warn',cookie,action)).status,200);
+  assert.equal(peers[0].message.event,'moderatorWarning');
+  assert.equal(peers[1].message.event,'moderating');
+  await post('close-feeds',cookie,{grid});
+  assert.ok(peers.every(p=>p.message.on===false));
+  assert.equal((await post('warn',cookie,action)).status,409);
+  match.controller.abort();
+  assert.deepEqual(await feeds(),[]);
+  assert.equal((await post('ban',cookie,action)).status,409);
+  assert.equal((await post('live-queue',cookie)).data.rows.length,0);
+});
+
 test('review access is session-specific, bound to one random match and never follows a rematch',async()=>{
   const {flagLive,record,liveFrame}=await import('../moderation.js');
   const cookie=await login(),second=await login();

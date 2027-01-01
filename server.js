@@ -7,7 +7,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,peerAddress,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,flagLive,liveFrame,mediaMode,filters} from './moderation.js';
+import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,flagLive,registerFeeds,liveFrame,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
@@ -792,6 +792,10 @@ sockets.on('connection', (ws,req) => {
       if(match && message.match===match.id && raw.length<=256){
         if(message.data==='playing'){
           match.playing=true;
+          if(!match.friendship){
+            match.playback??=new Set();
+            if(match.playback.add(peer).size===2)registerFeeds(match);
+          }
           if(match.call && match.call.playing.add(peer.id).size===2) match.call.start??=Date.now();
         }
         match.metrics.report(match.peers.indexOf(peer),message.data);

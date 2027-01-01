@@ -594,8 +594,70 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   return moderate(path,data,token,disconnect,reply);
 }
 
-// Only a new report on the current random match creates a viewing capability.
-// Never look up a later socket by account, browser or recycled match number.
+// Match-scoped handles expire on separation. A later pairing gets fresh handles.
+const activeFeeds=new Map();
+export function registerFeeds(match){
+  if(match.friendship || match.controller.signal.aborted || activeFeeds.has(match))return;
+  const entries=match.peers.map(peer=>reviewEntry(peer));
+  activeFeeds.set(match,{entries,started:Date.now()});
+  match.controller.signal.addEventListener('abort',()=>activeFeeds.delete(match),{once:true});
+}
+function reviewEntry(peer){
+  const match=peer.match;
+  if(peer.review?.match===match)return peer.review;
+  const entry={peer,match,handle:randomBytes(16).toString('hex')};
+  peer.review=entry;
+  match.controller.signal.addEventListener('abort',()=>{
+    stopView(entry);
+    liveReports.delete(entry.id);
+    if(peer.review===entry)delete peer.review;
+  },{once:true});
+  return entry;
+}
+function eligible(entry){
+  return entry && entry.match===entry.peer.match && !entry.match.friendship &&
+    !entry.match.controller.signal.aborted && entry.peer.ws.readyState===1 && !banned(entry.peer.user);
+}
+function renewView(entry){
+  clearTimeout(entry.view.timer);
+  entry.view.timer=setTimeout(()=>stopView(entry),3000);
+}
+function openView(entry,owner,grid){
+  entry.view={owner,grid,key:randomBytes(16).toString('hex'),time:0};
+  entry.peer.send({event:'moderating',match:entry.match.id,on:true,key:entry.view.key});
+  renewView(entry);
+}
+function gridRequest(path,data,owner,actor,reply){
+  if(typeof data.grid!=='string'||!/^[a-f0-9-]{36}$/.test(data.grid))return reply(400);
+  const rows=[];
+  for(const [match,{entries,started}] of activeFeeds){
+    if(path==='close-feeds'){
+      for(const e of entries)if(e.view?.owner===owner && e.view.grid===data.grid)stopView(e);
+      continue;
+    }
+    if(match.friendship || !entries.every(eligible))continue;
+    const members=entries.map(e=>{
+      const subject=e.peer.user;
+      const member={handle:e.handle,name:accounts.name(subject)};
+      if(!e.view){
+        logFeed(subject,'Viewer opened',actor);
+        openView(e,owner,data.grid);
+      }
+      if(e.view.owner!==owner || e.view.grid!==data.grid)return {...member,busy:true};
+      renewView(e);
+      return {...member,frame:Date.now()-e.view.time<1100?e.view.frame:null};
+    });
+    rows.push({members,seconds:Math.floor((Date.now()-started)/1000)});
+  }
+  return reply(200,{rows});
+}
+function feedTarget(data,owner){
+  for(const {entries} of activeFeeds.values()){
+    const entry=entries.find(e=>e.handle===data.handle);
+    if(entry && entries.every(eligible) && entry.view?.owner===owner &&
+       entry.view.grid && entry.view.grid===data.grid)return entry;
+  }
+}
 const liveReports=new Map();
 function stopView(entry){
   if(!entry?.view) return;
@@ -606,14 +668,9 @@ function stopView(entry){
 export function flagLive(id,peer){
   const match=peer.match;
   if(!id || !match || match.friendship) return;
-  const entry={peer,match,id};
+  const entry=reviewEntry(peer);
+  entry.id=id;
   liveReports.set(id,entry);
-  peer.review=entry;
-  match.controller.signal.addEventListener('abort',()=>{
-    stopView(entry);
-    liveReports.delete(id);
-    delete peer.review;
-  },{once:true});
 }
 export function liveFrame(peer,msg){
   const entry=peer.review,v=entry?.view;
@@ -635,16 +692,27 @@ function expireSuspensions(){
 expireSuspensions();
 setInterval(expireSuspensions,1000).unref();
 const auditRow=db.prepare('INSERT INTO enforcement(report,action,actor,time,detail) VALUES(?,?,?,?,?)');
+// Store only audit metadata. Negative IDs identify direct actions without creating user reports.
+db.exec(`CREATE TABLE IF NOT EXISTS feed_events(id INTEGER PRIMARY KEY,subject TEXT NOT NULL,
+  action TEXT NOT NULL,actor TEXT NOT NULL,time TEXT NOT NULL,detail TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS feed_subject ON feed_events(subject,action);`);
+const feedRow=db.prepare('INSERT INTO feed_events(subject,action,actor,time,detail) VALUES(?,?,?,?,?)');
+function logFeed(subject,action,actor,detail=''){
+  feedRow.run(subject,action,actor,new Date().toISOString(),detail);
+}
 function moderate(path,data,token,disconnect,reply){
   const owner=sessionKey(token);
   const actor='Admin '+owner.slice(0,8);
   const {id}=data;
+  if(path==='live-feeds'||path==='close-feeds')return gridRequest(path,data,owner,actor,reply);
   const audit=(action,detail='')=>auditRow.run(id,action,actor,new Date().toISOString(),detail);
   if(path==='audit-log'){
     if(data.id!==undefined&&!Number.isSafeInteger(id)) return reply(400);
-    return reply(200,{rows:db.prepare(`SELECT e.*,r.reason,substr(r.subject,1,12) subject FROM enforcement e
-      JOIN reports r ON r.id=e.report WHERE ? IS NULL OR r.subject=(SELECT subject FROM reports WHERE id=?)
-      ORDER BY e.id DESC LIMIT 150`).all(id??null,id??null)});
+    return reply(200,{rows:db.prepare(`SELECT report,action,actor,time,detail,reason,substr(subject,1,12) subject FROM (
+      SELECT e.report,e.action,e.actor,e.time,e.detail,r.reason,r.subject FROM enforcement e JOIN reports r ON r.id=e.report
+      UNION ALL SELECT NULL,action,actor,time,detail,'live',subject FROM feed_events)
+      WHERE ? IS NULL OR subject=(SELECT subject FROM reports WHERE id=?)
+      ORDER BY time DESC LIMIT 150`).all(id??null,id??null)});
   }
   if(path==='live-queue'){
     const rows=list.all('open','open','open','open',0);
@@ -656,19 +724,27 @@ function moderate(path,data,token,disconnect,reply){
       const entry=liveReports.get(row.id);
       const subject=db.prepare('SELECT subject FROM reports WHERE id=?').get(row.id).subject;
       return {...row,live:!!entry,name:accounts.name(subject),scope:accounts.publicProfile(subject)?'Account':'Guest browser',
-        warnings:db.prepare("SELECT count(*) n FROM enforcement e JOIN reports r ON e.report=r.id WHERE r.subject=? AND e.action='Warning'").get(subject).n};
+        warnings:db.prepare("SELECT count(*) n FROM feed_events WHERE subject=? AND action='Warning'").get(subject).n + db.prepare("SELECT count(*) n FROM enforcement e JOIN reports r ON e.report=r.id WHERE r.subject=? AND e.action='Warning'").get(subject).n};
     })});
   }
   if(path==='restrictions'){
-    return reply(200,{rows:db.prepare(`SELECT b.subject,b.created,s.until_ms,max(r.id) id FROM bans b
-      JOIN reports r ON r.subject=b.subject LEFT JOIN suspensions s ON s.subject=b.subject
-      GROUP BY b.subject ORDER BY b.created DESC`).all().map(({subject,...r})=>({...r,name:accounts.name(subject),
+    return reply(200,{rows:db.prepare(`SELECT b.subject,b.created,s.until_ms,coalesce(
+        (SELECT -id FROM feed_events WHERE subject=b.subject AND action IN ('Ban','Suspension') AND time=b.created ORDER BY id DESC LIMIT 1),
+        (SELECT max(id) FROM reports WHERE subject=b.subject)) id FROM bans b
+      LEFT JOIN suspensions s ON s.subject=b.subject ORDER BY b.created DESC`).all().map(({subject,...r})=>({...r,name:accounts.name(subject),
         scope:accounts.publicProfile(subject)?'Account':'Guest browser',subject:subject.slice(0,12)}))});
   }
-  if(!Number.isSafeInteger(id)) return reply(400);
-  const report=db.prepare('SELECT subject,reviewed FROM reports WHERE id=?').get(id);
-  if(!report) return reply(404);
-  const entry=liveReports.get(id);
+  const direct=data.handle!==undefined;
+  const lift=path==='unban' && Number.isSafeInteger(id) && id<0;
+  if(direct && (!['warn','ban','suspend'].includes(path)||id!==undefined))return reply(400);
+  if(!direct && !Number.isSafeInteger(id))return reply(400);
+  const entry=direct?feedTarget(data,owner):liveReports.get(id);
+  if(direct && !entry)return reply(409);
+  const report=direct?{subject:entry.peer.user}:lift?
+    db.prepare(`SELECT b.subject FROM feed_events f JOIN bans b ON b.subject=f.subject AND b.created=f.time
+      WHERE f.id=? AND f.action IN ('Ban','Suspension')`).get(-id):
+    db.prepare('SELECT subject,reviewed FROM reports WHERE id=?').get(id);
+  if(!report)return reply(404);
   if(path==='view'||path==='frame'||path==='hide'){
     if(!entry || report.reviewed || entry.peer.user!==report.subject || entry.peer.match!==entry.match ||
        entry.match.friendship || entry.peer.ws.readyState!==1) return reply(200,{ended:true});
@@ -676,37 +752,37 @@ function moderate(path,data,token,disconnect,reply){
       if(entry.view && entry.view.owner!==owner) return reply(200,{busy:true});
       stopView(entry);
       audit('Viewer opened');
-      entry.view={owner,key:randomBytes(16).toString('hex'),time:0};
-      entry.peer.send({event:'moderating',match:entry.match.id,on:true,key:entry.view.key});
+      openView(entry,owner);
     }
     const v=entry.view;
-    if(!v || v.owner!==owner || (path!=='view' && v.key!==data.key)) return reply(200,{ended:true});
+    if(!v || v.grid || v.owner!==owner || (path!=='view' && v.key!==data.key)) return reply(200,{ended:true});
     if(path==='hide'){stopView(entry);return reply(200);}
-    clearTimeout(v.timer);
-    v.timer=setTimeout(()=>stopView(entry),3000);
+    renewView(entry);
     return reply(200,{key:v.key,frame:Date.now()-v.time<1100?v.frame:null});
   }
   if(!['warn','review','ban','suspend','unban'].includes(path)) return reply(404);
   if(path==='warn'&&(!entry||report.reviewed||typeof data.message!=='string'||!data.message.trim()||data.message.length>240))return reply(409);
   if(path==='suspend'&&(![1,24,168].includes(data.hours)||banned(report.subject)))return reply(409);
   if(data.openOnly && report.reviewed) return reply(409);
+  const at=new Date().toISOString();
+  const decision=(action,detail='')=>direct||lift?feedRow.run(report.subject,action,actor,at,detail):audit(action,detail);
   db.exec('BEGIN');
   try{
     if(path==='ban'||path==='suspend'){
-      db.prepare('INSERT OR REPLACE INTO bans VALUES(?,?)').run(report.subject,new Date().toISOString());
+      db.prepare('INSERT OR REPLACE INTO bans VALUES(?,?)').run(report.subject,at);
       if(path==='suspend')db.prepare('INSERT INTO suspensions VALUES(?,?)').run(report.subject,Date.now()+data.hours*3600000);
       else db.prepare('DELETE FROM suspensions WHERE subject=?').run(report.subject);
-      audit(path==='ban'?'Ban':'Suspension',path==='ban'?'Until lifted':data.hours+'h');
+      decision(path==='ban'?'Ban':'Suspension',path==='ban'?'Until lifted':data.hours+'h');
     }else if(path==='unban'){
       db.prepare('DELETE FROM bans WHERE subject=?').run(report.subject);
       db.prepare('DELETE FROM suspensions WHERE subject=?').run(report.subject);
-      audit('Restriction lifted');
-    }else if(path==='warn')audit('Warning',data.message.trim());
+      decision('Restriction lifted');
+    }else if(path==='warn')decision('Warning',data.message.trim());
     else audit('Reviewed');
-    db.prepare('UPDATE reports SET reviewed=1 WHERE id=?').run(id);
+    if(!direct&&!lift)db.prepare('UPDATE reports SET reviewed=1 WHERE id=?').run(id);
     db.exec('COMMIT');
   }catch(err){db.exec('ROLLBACK');throw err}
-  stopView(entry);
+  if(!entry?.view?.grid || path==='ban'||path==='suspend')stopView(entry);
   if(path==='warn') entry.peer.send({event:'moderatorWarning',message:data.message.trim()});
   if(path==='ban'||path==='suspend') disconnect(report.subject,path==='suspend');
   return reply(200);
