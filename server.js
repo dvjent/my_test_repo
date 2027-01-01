@@ -115,6 +115,15 @@ async function accountRequest(req,res){
   }catch{res.writeHead(400).end('{"error":"Could not verify this request. Please try again."}')}
 }
 const server = createServer((req,res) => {
+  if(req.url.startsWith('/profile-photo/')){
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    if(req.method!=='GET'||!declared(req)) return res.writeHead(403).end();
+    const image=accounts.profilePhoto(identity(req),req.url.slice('/profile-photo/'.length),friends.canViewProfile);
+    if(!image) return res.writeHead(404).end();
+    return res.writeHead(200,{'Content-Type':'image/jpeg'}).end(image);
+  }
   if(req.url.startsWith('/account-photo/')){
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('Cross-Origin-Resource-Policy','same-origin');

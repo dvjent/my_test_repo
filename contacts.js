@@ -1,4 +1,4 @@
-import {claim,pet,showProfile} from './claim.js';
+import {claim,profileAvatar,showProfile} from './claim.js';
 import {thumbnail} from './snapshot.js';
 import {inbox} from './inbox.js';
 // Local address book. Names can collide, so every lookup uses the pair key.
@@ -6,7 +6,7 @@ export function connections(startVideo){
   const $=id=>document.getElementById(id);
   let canCapture,captureVersion=0;
   function avatar(node,row,saved){
-    if(row.profile&&!saved?.photo){node.innerHTML=pet(row.profile.pet);return}
+    if(row.profile&&(row.profile.selfie||!saved?.photo)){node.innerHTML=profileAvatar(row.profile);return}
     node.textContent=(row.name.match(/[A-Z]/g)||[]).join('');
     if(typeof saved?.photo!=='string' || !(saved.photo.startsWith('data:image/jpeg;base64,')||/^\/account-photo\/[a-f0-9]{64}$/.test(saved.photo))) return;
     const img=new Image();
@@ -24,6 +24,89 @@ export function connections(startVideo){
   const incoming=()=>social?.items.filter(item=>item.state==='incoming').length||0;
   const mail=inbox({$,sync,startVideo,avatar,saved:()=>read().saved,scope:()=>scope,back:()=>directory(tab),
     name:row=>read().saved[row.key]?.alias||row.name});
+  const menu=$('account-menu'),toggle=$('account-toggle');
+  const icon=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+  function closeAccount(){
+    menu.hidden=true;
+    toggle.setAttribute('aria-expanded','false');
+  }
+  function positionAccount(){
+    if(menu.hidden) return;
+    const r=toggle.getBoundingClientRect(),top=r.bottom+7;
+    menu.style.top=top+'px';
+    menu.style.right=Math.max(7,innerWidth-r.right)+'px';
+    menu.style.maxHeight=Math.max(120,innerHeight-top-10)+'px';
+  }
+  function presence(){
+    const field=$('availability');
+    if(!field) return;
+    const status=social?.status;
+    field.disabled=!status||busy;
+    const visibility=$('claim-online');
+    if(visibility&&social&&!visibility.dataset.edited) visibility.checked=social.visible;
+    field.value=status||'';
+    $('account-label').textContent=status||'–';
+    $('account-label').dataset.status=$('status-choice').dataset.status=status||'';
+  }
+  function accountMenu(profile){
+    const signed=!!profile.profile;
+    const item=(id,text,path)=>'<button id="'+id+'">'+icon(path)+text+'</button>';
+    $('account-actions').innerHTML=(signed?
+      item('claim-profile','Profile','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 6 0 0 1 16 0v2')+
+      '<label>Status<div id="status-choice"><select id="availability" disabled><option>Available</option><option>Away</option><option>Busy</option><option>Invisible</option></select></div></label>':'')+
+      item('menu-history','History','M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2')+
+      item('menu-inbox','Inbox<b id="menu-count" hidden></b>','M3 5h18v14H3zM3 6l9 7 9-7')+
+      item('menu-settings','Settings','M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0')+
+      (signed?item('claim-signout','Logout','M10 3H4v18h6M9 12h12m-5-5 5 5-5 5'):'');
+    $('menu-history').onclick=()=>directory('recent');
+    $('menu-inbox').onclick=()=>mail.open(null,mail.missed()>0);
+    $('menu-settings').onclick=()=>directory('privacy');
+    if(signed){
+      $('availability').onchange=async e=>{
+        const value=e.target.value;
+        e.target.disabled=true;
+        $('account-error').textContent='';
+        await sync({action:'status',value});
+        presence();
+        if(social?.status!==value) $('account-error').textContent='Status could not be saved. Try again.';
+      };
+    }else{
+      $('account-label').textContent='Guest';
+      $('account-avatar').innerHTML=icon('M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 6 0 0 1 16 0v2');
+    }
+    $('account-name').textContent=signed?profile.name:'';
+    toggle.setAttribute('aria-label',signed?'Account menu for '+profile.name:'Guest menu');
+    toggle.hidden=false;
+    presence();
+  }
+  function updateCount(){
+    if(!$('menu-count')) return;
+    $('menu-count').hidden=$('dm-total').hidden;
+    $('menu-count').textContent=$('dm-total').textContent;
+  }
+  toggle.onclick=()=>{
+    if(!menu.hidden) return closeAccount();
+    $('account-error').textContent='';
+    menu.hidden=false;
+    toggle.setAttribute('aria-expanded','true');
+    positionAccount();
+    updateCount();
+    menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+  };
+  menu.addEventListener('click',e=>{
+    if(e.target.closest('button')&&!e.target.closest('#claim-signout')) closeAccount();
+  },true);
+  document.addEventListener('pointerdown',e=>{
+    if(!menu.contains(e.target)&&!toggle.contains(e.target)) closeAccount();
+  });
+  document.addEventListener('focusin',e=>{
+    if(!menu.contains(e.target)&&!toggle.contains(e.target)) closeAccount();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!menu.hidden){e.preventDefault();closeAccount();toggle.focus()}
+  },true);
+  window.addEventListener('resize',positionAccount);
+  window.addEventListener('scroll',positionAccount);
   function display(state){
     social=state;
     const count=incoming();
@@ -36,6 +119,7 @@ export function connections(startVideo){
     $('allow-video').disabled=!social||busy;
     $('allow-video').checked=!!social?.videoEnabled;
     mail.update(state);
+    presence();updateCount();
     refresh();
     if(editing) actions(editing);
   }
@@ -130,7 +214,7 @@ export function connections(startVideo){
     box.append(text);
     if(!social) text.textContent='Friends unavailable. Private saves still work.';
     else if(state?.state==='friends'){
-      text.textContent='✓ Mutual friends'+(state.online?' · Online':'');
+      text.textContent='✓ Mutual friends'+(state.online?' · '+(state.status||'Online'):'');
       actionButton(box,'Remove friend','remove',state);
     }else if(state?.state==='incoming'){
       text.textContent='Wants to be friends';
@@ -254,10 +338,10 @@ export function connections(startVideo){
       const details=document.createElement('small');
       const minutes=Math.floor((Date.now()-row.time)/60000);
       const when=active?.key===row.key?'In this chat':minutes<1?'Just now':minutes<60?minutes+'m ago':minutes<1440?Math.floor(minutes/60)+'h ago':new Date(row.time).toLocaleDateString();
-      const status=friends?(row.online?'Online':'Mutual friends'):requests?
+      const status=friends?(row.online?(row.status||'Online'):'Mutual friends'):requests?
         (row.state==='sent'?'Sent':'Received')+' · '+when:when;
       details.textContent=(alias?row.name+' · ':'')+status;
-      if(friends && row.online) details.className='friend-online';
+      if(friends && row.online){details.className='friend-online';details.dataset.status=row.status}
       title.append(details);
       button.lastChild.textContent=contact?'★':'☆';
       button.lastChild.classList.toggle('gold',!!contact);
@@ -491,6 +575,7 @@ export function connections(startVideo){
           if(key.startsWith('hello.contacts.') && key!==storage) localStorage.removeItem(key);
       }catch{}
       $('my-name').textContent=profile.profile?'@'+profile.name:'Your guest name · '+profile.name;
+      accountMenu(profile);
       accountChanged=claim(profile,read,write,()=>social,sync);
       $('open-book').hidden=false;
       write(read());

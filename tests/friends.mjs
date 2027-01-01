@@ -231,3 +231,26 @@ test('private call history has a per-browser cap and expiry',t=>{
   f.prune();
   assert.deepEqual(f.read('b').calls,[]);
 });
+
+test('availability is visible to mutual friends only while connected and respects Invisible',()=>{
+  const {f,start,db}=setup();
+  f.change('a',{action:'send',ticket:f.ticket('a','b')});
+  const disconnect=f.subscribe('b',()=>{});
+  const read=()=>f.read('a').items[0];
+  assert.equal(read().status,undefined);
+  f.change('b',{action:'accept',id:read().id});
+  assert.equal(read().status,'Available');
+  for(const value of ['Away','Busy','Invisible']){
+    assert.ok(f.change('b',{action:'status',value}));
+    assert.equal(start().read('b').status,value);
+    assert.equal(read().status,value==='Invisible'?undefined:value);
+    assert.equal(read().online,value!=='Invisible');
+  }
+  assert.equal(f.change('b',{action:'status',value:'invalid'}),false);
+  assert.equal(f.read('b').visible,false);
+  f.change('b',{action:'visible',value:true});
+  assert.equal(read().status,'Busy');
+  disconnect();
+  assert.equal(read().status,undefined);
+  db.close();
+});

@@ -823,7 +823,7 @@ dialog #topics #topic-count{margin-right:auto}
   body:not(.in-call) main #video-panel #stage[data-layout]{width:100%;min-height:0;flex:1;aspect-ratio:auto}
   body:not(.in-call) #actions{flex:none}
 }
-#open-book,#partner-name,#book button{transform:none;min-height:0;width:auto;height:auto;margin:0;letter-spacing:normal;font:600 14px Arial,sans-serif}
+#open-book,#partner-name,:is(#book,#claim-dialog) button{transform:none;min-height:0;width:auto;height:auto;margin:0;letter-spacing:normal;font:600 14px Arial,sans-serif}
 #open-book{margin-left:auto;background:var(--tint,#eeeaff);color:var(--accent,#5138d6);padding:9px 13px;border-radius:14px;gap:7px;flex:none}
 #open-book svg,#partner-name svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #partner-name{position:absolute;z-index:3;left:14px;top:14px;background:#151520e6;color:white;padding:9px 13px;max-width:calc(100% - 128px);border-radius:24px;gap:8px}
@@ -832,18 +832,18 @@ dialog #topics #topic-count{margin-right:auto}
 #partner-name em{font:normal 12px Arial;color:#c1f584;white-space:nowrap}
 #book{background:var(--panel,#fff);color:var(--text,#232337);border:1px solid var(--line,#dddbea);padding:21px;border-radius:22px;width:min(418px,94vw);max-height:92dvh;overflow:auto;box-shadow:0 16px 70px #0004;text-align:left}
 #book::backdrop{background:#0c0a226e}
-#book h2{margin:0;font-size:22px}
-#book button{justify-content:center;background:var(--raised,#f2f1fa);color:inherit;border-radius:12px;padding:12px;cursor:pointer}
+:is(#book,#claim-dialog) h2{margin:0;font-size:22px}
+:is(#book,#claim-dialog) button{justify-content:center;background:var(--raised,#f2f1fa);color:inherit;border-radius:12px;padding:12px;cursor:pointer}
 .book-head,#book-tabs,#book .person{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #book #book-close{padding:0;width:34px;height:34px;font-size:22px;font-weight:400;border-radius:50%}
 #my-name,#original{margin:6px 0 18px;font-size:14px;color:var(--accent,#573fce);overflow-wrap:anywhere}
 #book-tabs{background:var(--raised,#efeff5);padding:4px;border-radius:14px;gap:4px}
 #book-tabs button,.book-head #back-book,.book-head #keep{flex:1}
 #book-tabs [aria-pressed=true],#book #keep{background:#6448e9;color:white}
-#book input:not([type=checkbox]),#book textarea{display:block;box-sizing:border-box;width:100%;height:auto;min-height:42px;padding:11px 12px;margin:8px 0 13px;font:16px Arial;color:inherit;background:var(--raised,#f8f8fc);border:1px solid var(--line,#ddddea);border-radius:13px;resize:vertical}
+:is(#book,#claim-dialog) input:not([type=checkbox]),:is(#book,#claim-dialog) textarea{display:block;box-sizing:border-box;width:100%;height:auto;min-height:42px;padding:11px 12px;margin:8px 0 13px;font:16px Arial;color:inherit;background:var(--raised,#f8f8fc);border:1px solid var(--line,#ddddea);border-radius:13px;resize:vertical}
 #book #book-search{margin:13px 0 5px}
-#book label{display:block;font-size:14px;font-weight:600}
-#book small,#people p{display:block;font:14px/1.45 Arial;color:var(--muted,#616078);margin:6px 0 12px}
+:is(#book,#claim-dialog) label{display:block;font-size:14px;font-weight:600}
+:is(#book,#claim-dialog) small,#people p{display:block;font:14px/1.45 Arial;color:var(--muted,#616078);margin:6px 0 12px}
 #book .person{width:100%;text-align:left;padding:13px 2px;background:none;justify-content:flex-start;gap:12px;border-radius:0;border-bottom:1px solid var(--line,#e6e5ef)}
 #book .person:hover{background:var(--raised,#f8f8fc)}
 #book .person b{display:grid;place-items:center;width:42px;height:42px;flex:none;background:var(--tint,#eeeaff);color:var(--accent,#5944ca);border-radius:50%;font-size:16px}
@@ -861,30 +861,27 @@ dialog #topics #topic-count{margin-right:auto}
 #open-book{position:relative}
 #open-book.has-requests:after{content:"";position:absolute;right:-2px;top:-2px;background:#fc526e;width:10px;height:10px;border:2px solid var(--panel,#fff);border-radius:50%}
 #guest-row,#friend-action,#friend-privacy label{display:flex;align-items:center;justify-content:space-between;gap:7px}
-#claim-access,.claim-head,#book .claim-pick,.claim-row{display:flex;align-items:center;gap:9px}
-#claim-access{margin-bottom:12px}
-#book #claim-access button{padding:9px 12px}
-#claim-access .primary{flex:1}
+#claim-access,.claim-head,:is(#book,#claim-dialog) .claim-pick,.claim-row{display:flex;align-items:center;gap:9px}
 #claim-dialog{color:inherit;background:var(--panel,#fff);border:1px solid var(--line,#dddbea);padding:20px;border-radius:22px;width:min(414px,95vw);max-height:92dvh;text-align:left;overflow:auto;overflow-wrap:anywhere;margin:auto}
 #claim-dialog::backdrop{background:#10102480}
-#book #claim-close{border-radius:50%;padding:0;width:36px;height:36px;font-size:22px}
+:is(#book,#claim-dialog) #claim-close{border-radius:50%;padding:0;width:36px;height:36px;font-size:22px}
 #claim-content{margin-top:14px;font:15px/1.4 Arial}
-#book #claim-content>button{width:100%;margin:8px 0 0;min-height:44px}
-#book #claim-content label{margin-top:12px}
-#book #claim-content .claim-pick{padding:8px 0;margin:0;cursor:pointer}
+:is(#book,#claim-dialog) #claim-content>button,#claim-dialog #edit-fields>button{width:100%;margin:8px 0 0;min-height:44px}
+:is(#book,#claim-dialog) #claim-content label{margin-top:12px}
+:is(#book,#claim-dialog) #claim-content .claim-pick{padding:8px 0;margin:0;cursor:pointer}
 #claim-dialog .claim-pick input{width:19px;height:19px;flex:none;accent-color:#6448e9;margin:0}
 #claim-content p{font:14px/1.45 Arial;margin:10px 0}
-#book #claim-error{color:#ba3141}
-.dark #book #claim-error{color:#ff98a6}
+:is(#book,#claim-dialog) #claim-error{color:#ba3141}
+.dark :is(#book,#claim-dialog) #claim-error{color:#ff98a6}
 .claim-row{flex-wrap:wrap;gap:5px}
-#book .claim-row button{padding:8px;font-size:13px}
-#book .claim-avatar{padding:3px;background:transparent;border-radius:50%;border:2px solid transparent}
-#book .claim-avatar[aria-pressed=true]{border-color:#7757ef}
-#book .claim-tag[aria-pressed=true]{background:#6448e9;color:white}
-#book .pet{width:44px;height:44px;flex:none;display:block}
-#book .claim-head .pet{width:62px;height:62px}
-#book .claim-head{padding:12px;background:var(--raised,#f2efff);border-radius:15px;margin:8px 0}
-#book .claim-head small{margin:2px 0}
+:is(#book,#claim-dialog) .claim-row button{padding:8px;font-size:13px}
+:is(#book,#claim-dialog) .claim-avatar{padding:3px;background:transparent;border-radius:50%;border:2px solid transparent}
+:is(#book,#claim-dialog) .claim-avatar[aria-pressed=true]{border-color:#7757ef}
+:is(#book,#claim-dialog) .claim-tag[aria-pressed=true]{background:#6448e9;color:white}
+:is(#book,#claim-dialog) .pet{width:44px;height:44px;flex:none;display:block}
+:is(#book,#claim-dialog) .claim-head .pet{width:62px;height:62px}
+:is(#book,#claim-dialog) .claim-head{padding:12px;background:var(--raised,#f2efff);border-radius:15px;margin:8px 0}
+:is(#book,#claim-dialog) .claim-head small{margin:2px 0}
 #friend-profile,#own-profile{overflow-wrap:anywhere;white-space:pre-wrap}
 #guest-row{margin:7px 0 13px}
 #guest-row #my-name{margin:0;font-size:13px}
@@ -901,7 +898,7 @@ dialog #topics #topic-count{margin-right:auto}
 #book .connection-row .person{min-width:0;flex:1;gap:8px}
 #book .connection-row button.primary{flex:none;white-space:nowrap;margin:0;min-height:40px}
 @media(max-width:370px){#book .connection-row .person b{display:none}}
-#book .primary{color:white;background:#6448e9}
+:is(#book,#claim-dialog) .primary{color:white;background:#6448e9}
 #book #friend-action{padding:10px 0;border-block:1px solid var(--line,#ddddea);margin:-6px 0 16px;flex-wrap:wrap}
 #book #friend-action small{margin:0;flex:1;min-width:85px;font-size:13px}
 #book .friend-online:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#39bb7d;margin-right:6px}
@@ -1080,11 +1077,79 @@ dialog #topics #topic-count{margin-right:auto}
   #stage[data-layout=pip] #priority-name{font-size:13px}
   #stage[data-layout=pip] #priority-invite button{font-size:12px;padding:0}
 }
+/* Account shortcuts are independent of the Connections dialog. */
+#account-toggle,#account-menu button{width:auto;height:auto;min-height:40px;margin:0;padding:6px 10px;border-radius:11px;transform:none;font:600 14px Arial;color:var(--text,#25233c);background:transparent;gap:9px}
+#presence #account-toggle{background:var(--panel,#fff);border:1px solid var(--line,#ded9ef);padding:4px 8px 4px 5px;gap:7px;white-space:nowrap;flex:none}
+#account-toggle[aria-expanded=true]{box-shadow:0 0 0 3px var(--tint,#ebe6ff)}
+#account-avatar{display:flex}
+#account-toggle .pet{width:30px;height:30px}
+#account-toggle .arrow{flex:none}
+#account-toggle{position:relative}
+.in-call #presence #account-label[data-status]{display:flex;position:absolute;bottom:0;right:0;background:var(--panel,white);font-size:0;padding:2px}
+.in-call #account-label[data-status]:before{margin:0}
+#account-toggle .arrow{width:15px;height:15px}
+#account-toggle[aria-expanded=true] .arrow{transform:rotate(180deg)}
+#account-name{max-width:92px;overflow:hidden;text-overflow:ellipsis}
+#account-label{display:flex;align-items:center;padding:5px 8px;border-radius:20px;background:var(--raised,#f3f2fa);font:600 12px Arial}
+[data-status="Available"]{--presence-color:#25ab71}
+[data-status="Away"]{--presence-color:#dfa021}
+[data-status="Busy"]{--presence-color:#de5060}
+[data-status="Invisible"]{--presence-color:#918fa3}
+:root:not(.dark) #account-label[data-status="Available"]{background:#e4f8eb;color:#166545}
+#account-label[data-status]:before,#status-choice:before{content:'';width:9px;height:9px;background:var(--presence-color,#918fa3);border-radius:50%;margin-right:6px}
+#account-menu{position:fixed;z-index:1000;inset:auto;margin:0;border-radius:18px;background:var(--panel,#fff);color:var(--text,#25233c);width:min(292px,95vw);border:1px solid var(--line,#ded9ef);box-shadow:0 12px 44px #1d164136;padding:10px;overflow:auto;overscroll-behavior:contain;text-align:left}
+#account-menu button{width:100%;justify-content:flex-start;min-height:44px;gap:13px}
+#account-menu button:hover,#account-menu #account-id{background:var(--raised,#f2efff)}
+#account-menu button svg:not(.pet){color:var(--accent,#674ad9);width:19px;height:19px}
+#account-menu #account-id{border-radius:12px;padding:10px 12px;margin-bottom:4px}
+#account-menu .pet{width:48px;height:48px;flex:none}
+#account-id div{overflow-wrap:anywhere;min-width:0;font-size:17px;text-align:left}
+#account-id small{display:block;color:var(--muted,#656185);font:13px Arial;margin-top:4px}
+#account-menu label{display:block;font:600 13px Arial;padding:10px 9px 13px;border-block:1px solid var(--line,#e8e5f0);margin:2px 0}
+#status-choice{position:relative;display:block;margin-top:7px}
+#status-choice:before{position:absolute;left:13px;top:16px;pointer-events:none}
+#availability{height:41px;width:100%;padding:0 8px 0 30px;border:1px solid var(--line,#d8d5e6);border-radius:10px;font:16px Arial;color:inherit;background:var(--panel,#fff)}
+#account-menu #claim-signout{color:var(--logout,#bc3048);border-top:1px solid var(--line,#e8e5f0);border-radius:0;margin-top:3px}
+.dark #account-menu{--logout:#ff98a6}
+#account-menu #claim-signout svg{color:inherit}
+#menu-count{margin-left:auto;background:#6448e9;color:white;border-radius:20px;padding:3px 8px;font-size:12px}
+#account-menu #claim-start{background:#6448e9;color:white;justify-content:center}
+#account-error{font-size:13px;color:var(--logout,#bc3048)}
+#account-error:empty{display:none}
+#account-menu #claim-access{display:block;margin:0}
+#claim-dialog{color:var(--text,#232337)}
+button svg.pet{stroke:none}
+img.pet{border-radius:50%;object-fit:cover}
+#claim-dialog .claim-row{display:flex;align-items:center;gap:7px}
+#claim-dialog #selfie-box{display:grid;gap:10px;text-align:center}
+#selfie-box .lens{position:relative;width:min(100%,280px,45dvh);aspect-ratio:1;overflow:hidden;margin:auto;border-radius:18px;background:#181822}
+#selfie-box .lens:after{content:'';position:absolute;inset:0;box-shadow:0 0 0 80px #100e2288;border:2px solid #fff9;border-radius:50%;pointer-events:none}
+#selfie-box video,#selfie-box img{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#selfie-box img{transform:none}
+#claim-dialog #selfie-box button{flex:1;min-height:44px}
+#claim-dialog #selfie-draft .pet{width:58px;height:58px}
+#book .friend-online:before,.dm-online:after{background:var(--presence-color,#39bb7d)}
+@media(max-width:1120px){#account-name{display:none}}
+@media(max-width:800px){#presence{gap:6px}#presence #account-toggle{gap:3px;padding:3px 5px}#account-label{font-size:11px;padding:4px}#account-toggle .pet{width:27px;height:27px}header{gap:6px}}
+.in-call #account-name,.in-call #account-label{display:none}
+.in-call #presence{display:flex;gap:8px;align-items:center}
+@media(max-width:540px){.in-call #greeting{max-width:68px}.in-call #account-toggle .arrow{display:none}.in-call #presence #account-toggle{padding:2px;min-height:33px}.in-call #presence{gap:5px}}
+@media(max-width:370px){#account-toggle .arrow{display:none}header strong.row{gap:3px}#presence{font-size:12px}#presence #account-toggle{padding:2px}.in-call #greeting{display:none}}
 </style>
-<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button><button hidden id="open-book" title="Connections" aria-label="Connections" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 5v1"/></svg><span>Connections</span><b hidden id="dm-total"></b></button></strong><div id="presence" role="status" aria-atomic="true" title="Online includes everyone browsing, waiting or chatting. Tabs in the same browser profile count once.">
-  <span><b id="online">–</b> online</span>
-  <span><b id="waiting">–</b> waiting</span>
+<header><strong class="row"><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><rect y="3" width="30" height="30" rx="10" fill="#6448e9"/><path d="M29 14L39 8V28L29 22" fill="#6448e9"/><path d="M8 17Q15 29 22 17" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/></svg><button id="greeting" type="button" aria-label="Hello"><span lang="en">Hello</span></button><button hidden id="open-book" title="Connections" aria-label="Connections" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 5v1"/></svg><span>Connections</span><b hidden id="dm-total"></b></button></strong><div id="presence">
+  <span role="status" aria-atomic="true" title="Online includes everyone browsing, waiting or chatting. Tabs in the same browser profile count once."><b id="online">–</b> online</span>
+  <b hidden id="waiting">–</b>
+  <button id="account-toggle" hidden aria-expanded="false" aria-controls="account-menu">
+    <i id="account-avatar"></i><div id="account-name"></div><div id="account-label"></div>
+    <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
 </div></header>
+<section id="account-menu" hidden aria-label="Account menu">
+  <div id="account-id" class="claim-head"></div>
+  <div id="claim-access" hidden></div>
+  <div id="account-actions"></div>
+  <div id="account-error" role="alert"></div>
+</section>
 <main inert>
 <section id="panel">
 <h1 id="title"></h1>
@@ -1381,7 +1446,7 @@ dialog #topics #topic-count{margin-right:auto}
   </section>
   <div id="directory">
     <div id="guest-row"><div id="my-name"></div><button id="privacy-book" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>Privacy</button></div>
-    <div id="claim-access" hidden></div>
+
     <div id="book-tabs"><button id="recent">Recent</button><button id="saved">Saved</button><button id="friends-tab">Friends</button><button id="requests">Requests</button></div>
     <div id="friend-privacy" hidden>
       <h3>Friend privacy</h3>
@@ -1413,12 +1478,12 @@ dialog #topics #topic-count{margin-right:auto}
     <div class="book-head"><button type="button" id="back-book">Cancel</button><button id="keep">Save connection</button></div>
     <button type="button" id="remove-contact">Remove from Saved</button>
   </form>
+  <small id="book-error" role="alert"></small>
+</dialog>
   <dialog id="claim-dialog" aria-labelledby="claim-title">
     <div class="book-head"><h2 id="claim-title"></h2><button id="claim-close" type="button" aria-label="Close profile">×</button></div>
     <div id="claim-content"></div><small role="alert" id="claim-error"></small>
   </dialog>
-  <small id="book-error" role="alert"></small>
-</dialog>
 <footer><span>© 2026 Omegle18.me</span><a href="/privacy" target="_blank" rel="noopener">Privacy disclosure</a></footer>
 <dialog id="age-gate" aria-labelledby="age-heading" aria-describedby="age-info">
   <b>18+</b>

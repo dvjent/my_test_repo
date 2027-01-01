@@ -177,8 +177,9 @@ export function inbox({$,startVideo,name,avatar,saved,scope,sync,back}){
           avatar(button.firstChild,row,contacts[row.key]);
           if(row.online){
             button.firstChild.className='dm-online';
-            button.firstChild.setAttribute('aria-label','Online');
-            button.firstChild.title='Online';
+            button.firstChild.dataset.status=row.status;
+            button.firstChild.setAttribute('aria-label',row.status||'Online');
+            button.firstChild.title=row.status||'Online';
           }
           const label=button.lastChild;
           label.textContent=title+(pins[row.id]?' 📌':'')+(muted(row.id)?' 🔕':'');

@@ -86,6 +86,7 @@ export function accountStore(db,banned,authenticate=googleSubject){
   db.exec(`
     CREATE TABLE IF NOT EXISTS accounts(owner TEXT PRIMARY KEY,subject TEXT UNIQUE NOT NULL,
       username TEXT COLLATE NOCASE UNIQUE NOT NULL,profile TEXT NOT NULL,book TEXT NOT NULL,version INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS profile_photos(owner TEXT PRIMARY KEY,id TEXT UNIQUE NOT NULL,jpeg BLOB NOT NULL);
     CREATE TABLE IF NOT EXISTS photo_sync_off(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS photo_sync(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS account_photos(
@@ -224,11 +225,24 @@ export function accountStore(db,banned,authenticate=googleSubject){
         const {version,photos,enabled}=book(owner);
         return {body:{version,photos,enabled}};
       }
-      requireValue(data.op==='profile'&&typeof data.online==='boolean');
+      requireValue(data.op==='profile'&&(data.online===undefined||typeof data.online==='boolean'));
       const p=profile(data.profile);
+      // Only a freshly captured JPEG or an explicit removal changes the avatar.
+      // Older clients omit selfie when editing other fields.
+      const selfie=data.profile.selfie;
+      const jpeg=selfie==null?null:decodePhoto(selfie);
       transaction(()=>{
+        if(jpeg){
+          p.selfie=token();
+          db.prepare('INSERT OR REPLACE INTO profile_photos VALUES(?,?,?)').run(owner,p.selfie,jpeg);
+        }else if(selfie===null){
+          db.prepare('DELETE FROM profile_photos WHERE owner=?').run(owner);
+        }else{
+          const existing=db.prepare('SELECT id FROM profile_photos WHERE owner=?').get(owner);
+          if(existing) p.selfie=existing.id;
+        }
         db.prepare('UPDATE accounts SET profile=? WHERE owner=?').run(JSON.stringify(p),owner);
-        db.prepare(`INSERT INTO friend_options VALUES(?,1,?) ON CONFLICT(owner)
+        if(data.online!==undefined) db.prepare(`INSERT INTO friend_options VALUES(?,1,?) ON CONFLICT(owner)
           DO UPDATE SET visible=excluded.visible`).run(owner,+data.online);
       });
       return {body:{profile:p,updated:true}};
@@ -275,7 +289,12 @@ export function accountStore(db,banned,authenticate=googleSubject){
     tasks.delete(data.challenge);
     return {cookie,body:{...describe(id),...book(id)}};
   }
-  return {photo,forgetSubject,name,identify,describe,action,prune,client,publicProfile(id){
+  function profilePhoto(viewer,id,canView){
+    if(banned(viewer)||!/^[a-f0-9]{64}$/.test(id)) return;
+    const row=db.prepare('SELECT owner,jpeg FROM profile_photos WHERE id=?').get(id);
+    if(row&&!banned(row.owner)&&(viewer===row.owner||canView(viewer,row.owner))) return row.jpeg;
+  }
+  return {profilePhoto,photo,forgetSubject,name,identify,describe,action,prune,client,publicProfile(id){
     const row=account(id);
     return row?JSON.parse(row.profile):undefined;
   }};

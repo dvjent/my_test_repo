@@ -8,6 +8,7 @@ export function friendStore(db,blocked,banned,accounts){
     CREATE TABLE IF NOT EXISTS video_opt_out(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS photo_permission(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS snapshot_opt_out(owner TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS availability(owner TEXT PRIMARY KEY,status TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS friend_options(
       owner TEXT PRIMARY KEY, requests INTEGER NOT NULL, visible INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS friendships(
@@ -79,6 +80,10 @@ export function friendStore(db,blocked,banned,accounts){
        allowsSnapshot(other) && !blocked(viewer,other) && !banned(other)) return other;
   }
   const preferences=user=>options.get(user)??{requests:1,visible:1};
+  const status=db.prepare('SELECT status FROM availability WHERE owner=?');
+  const availability=user=>status.get(user)?.status??'Available';
+  const friendsOnly=db.prepare("SELECT 1 FROM friendships WHERE pair=? AND state='friends'");
+  const canViewProfile=(user,other)=>!blocked(user,other)&&!!friendsOnly.get(key(user,other));
   const limits=db.prepare('SELECT * FROM friend_limits WHERE owner=?');
   function limitUntil(quota){
     return quota?.sent>=10 ? quota.since+3600000 : 0;
@@ -91,11 +96,12 @@ export function friendStore(db,blocked,banned,accounts){
       if(banned(other)||blocked(user,other)) continue;
       const state=row.state==='friends'?'friends':user===row.sender?'sent':'incoming';
       const profile=state==='friends'?accounts?.publicProfile(other):null;
+      const online=state==='friends' && !!preferences(other).visible && isOnline(other);
       items.push({...(state==='friends'?dm.summary(row.id,other):{}),id:row.id,key:contactKey(user,other),name:accounts?.name(other)??guestName(other),
         ...(profile?{profile}:{}),state,time:row.changed,
-        online:state==='friends' && !!preferences(other).visible && isOnline(other)});
+        online,...(online?{status:availability(other)}:{})});
     }
-    return {videoEnabled:video.enabled(user),video:video.read(user),calls:calls.list(user,items),limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),cloudPermission:!!permits.get(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
+    return {status:prefs.visible?availability(user):"Invisible",videoEnabled:video.enabled(user),video:video.read(user),calls:calls.list(user,items),limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),cloudPermission:!!permits.get(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
   }
   const listeners=new Map();
   function notify(user){
@@ -141,6 +147,12 @@ export function friendStore(db,blocked,banned,accounts){
         'INSERT OR IGNORE INTO snapshot_opt_out(owner) VALUES(?)').run(user);
       notify(user);
       return true;
+    }
+    if(action==='status'){
+      if(!['Available','Away','Busy','Invisible'].includes(value)) return false;
+      if(value!=='Invisible') db.prepare('INSERT OR REPLACE INTO availability VALUES(?,?)').run(user,value);
+      action='visible';
+      value=value!=='Invisible';
     }
     if(action==='requests'||action==='visible'){
       if(typeof value!=='boolean') return false;
@@ -199,7 +211,7 @@ export function friendStore(db,blocked,banned,accounts){
     db.prepare('DELETE FROM photo_permission WHERE owner=?').run(user);
     accounts?.forgetSubject(user);
   }
-  return {acknowledgeHistory,photoPartner,notifyFriends,video,completeCall:calls.record,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+  return {canViewProfile,acknowledgeHistory,photoPartner,notifyFriends,video,completeCall:calls.record,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
 }
 
 // Independent rows let each browser identity read or clear its own history.

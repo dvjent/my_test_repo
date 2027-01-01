@@ -79,3 +79,38 @@ test('snapshot sync checks both permissions, ownership, expiry, revocation and r
   assert.equal(f.read(partner).cloudPermission,false);
   db.close();
 });
+
+test('profile selfies require ownership or a current mutual friendship and disappear on removal',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec("CREATE TABLE settings(name TEXT PRIMARY KEY,value TEXT); INSERT INTO settings VALUES('googleClientId','123-test.apps.googleusercontent.com')");
+  const a=accountStore(db,()=>false,async jwt=>jwt);
+  let blocked=false;
+  const f=friendStore(db,()=>blocked,()=>false,a);
+  const user=a.identify('desktop'),peer=a.identify('mobile'),scope=a.describe(user).scope;
+  let cookie;
+  const call=data=>a.action('desktop',cookie,scope,data);
+  const {body:{nonce}}=await call({op:'begin'});
+  const {body:{proof}}=await call({op:'verify',challenge:nonce,credential:'test'});
+  cookie=(await call({op:'finish',challenge:proof,name:'Robin',book:{}})).cookie;
+  const update=async selfie=>(await call({op:'profile',online:true,profile:{selfie,display:'Robin',bio:'',tags:[],pet:0}})).body.profile;
+  const {selfie}=await update(photo);
+  const get=id=>a.profilePhoto(id,selfie,f.canViewProfile);
+  assert.ok(get(user));
+  assert.equal(get(peer),undefined);
+  f.change(user,{action:'send',ticket:f.ticket(user,peer)});
+  const {id}=f.read(peer).items[0];
+  assert.equal(get(peer),undefined);
+  f.change(peer,{action:'accept',id});
+  assert.deepEqual(get(peer),get(user));
+  assert.equal(f.read(peer).items[0].profile.selfie,selfie);
+  blocked=true;
+  assert.equal(get(peer),undefined);
+  blocked=false;
+  assert.equal((await update(undefined)).selfie,selfie);
+  await assert.rejects(update('data:image/jpeg;base64,AAAA'));
+  f.change(user,{action:'remove',id});
+  assert.equal(get(peer),undefined);
+  await update(null);
+  assert.equal(get(user),undefined);
+  db.close();
+});

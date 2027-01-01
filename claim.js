@@ -70,20 +70,24 @@ export function pet(i){
  const [bg,fur]=[['#d5c8ff','#7457d9'],['#ffe1c6','#f2894b'],['#cbf1e6','#269a84'],['#ffd4e6','#d66696']][i]
  return `<svg class="pet" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="${bg}"/><g fill="${fur}">${i===2?'<circle cx="21" cy="25" r="12"/><circle cx="59" cy="25" r="12"/>':'<path d="M14 41L13 12L35 25H45L67 12L66 41Z"/>'}<ellipse cx="40" cy="44" rx="29" ry="26"/></g><g fill="#fff9ef"><circle cx="28" cy="40" r="14"/><circle cx="52" cy="40" r="14"/>${i?'<ellipse cx="40" cy="50" rx="16" ry="11"/>':''}</g><g fill="#251f43"><ellipse cx="29" cy="40" rx="4" ry="5"/><ellipse cx="51" cy="40" rx="4" ry="5"/></g><path d="M34 47Q40 44 46 47L40 55Z" fill="${i?'#342345':'#ffba43'}"/><path d="M9 15l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM68 51l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="white"/></svg>`
 }
+export function profileAvatar(p){
+  return /^[a-f0-9]{64}$/.test(p?.selfie)?'<img class="pet" alt="" src="/profile-photo/'+p.selfie+'">':pet(p?.pet??0);
+}
 export function showProfile(el,name,p){
   el.hidden=!p;
   if(!p){el.replaceChildren();return}
-  el.innerHTML=`<div class="claim-head">${pet(p.pet)}<div><b>${escape(p.display||name)}</b><small>@${escape(name)}</small></div></div>
+  el.innerHTML=`<div class="claim-head">${profileAvatar(p)}<div><b>${escape(p.display||name)}</b><small>@${escape(name)}</small></div></div>
     <div>${escape(p.bio)}</div><small>${p.tags.map(escape).join(' · ')}</small>`;
 }
 export function claim(identity,read,write,social,sync){
   const dialog=$('claim-dialog'),content=$('claim-content'),error=$('claim-error');
   const signed=!!identity.profile;
   const panel=$('claim-access');
-  panel.hidden=!signed&&!identity.claims;
-  if(panel.hidden) return;
+  updateIdentity();
+  panel.hidden=signed||!identity.claims;
+  if(!signed&&!identity.claims) return;
   let revision,cloud,last,queue=false,busy=false,generation=0,username=identity.name,delay;
-  const fail=e=>{(dialog.open?error:$('book-error')).textContent=e.message||'Please try again.'};
+  const fail=e=>{(dialog.open?error:!$('account-menu').hidden?$('account-error'):$('book-error')).textContent=e.message||'Please try again.'};
   async function api(op,data={}){
     const res=await fetch('/account',{method:'POST',cache:'no-store',
       headers:{'Content-Type':'application/json','X-Guest':identity.scope,...(op==='finish'?{'X-Snapshot-Terms':'history-v1'}:{})},body:JSON.stringify({op,...data})});
@@ -150,6 +154,7 @@ export function claim(identity,read,write,social,sync){
     save();
   }
   function screen(title,html){
+    releaseCamera();
     generation++;
     error.textContent='';
     $('claim-title').textContent=title;
@@ -165,7 +170,11 @@ export function claim(identity,read,write,social,sync){
     };
   }
   $('claim-close').onclick=()=>dialog.close();
-  dialog.onclose=()=>{generation++;content.replaceChildren();clearTimeout(delay)};
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden && $('selfie-video')?.srcObject) $('claim-cancel-photo').click();
+  });
+  window.addEventListener('pagehide',()=>releaseCamera());
+  dialog.onclose=()=>{releaseCamera();generation++;content.replaceChildren();clearTimeout(delay)};
   function choose(){
     screen('Make it yours',`<div class="claim-head">${pet(0)}<div>Keep your friends and conversations when you switch devices.</div></div>
       <label>Username<input id="claim-name" maxlength="20" autocomplete="off" spellcheck="false" value="${escape(username)}"></label>
@@ -248,10 +257,10 @@ export function claim(identity,read,write,social,sync){
   window.addEventListener('storage',e=>{if(e.key==='hello.account.changed') location.reload()});
   function preview(){
     screen('Your profile',`<small>Visible to mutual friends</small><div id="own-profile"></div>
-      ${action('edit','Edit profile',true)}${action('logout','Sign out')}`);
+      ${action('edit','Edit profile',true)}`);
     showProfile($('own-profile'),identity.name,identity.profile);
     on('edit',edit);
-    on('logout',logout);
+
   }
   async function logout(){
       if(busy) throw Error('Sync in progress. Try again in a moment.');
@@ -272,22 +281,134 @@ export function claim(identity,read,write,social,sync){
         if(cloud?.prefs) for(const key of prefKeys) localStorage.removeItem(key);
       }finally{reload()}
   }
+  let releaseCamera=()=>{};
+  function selfieEditor(p,buttons){
+    const box=$('selfie-box'),view=$('selfie-video'),still=$('selfie-still'),hint=$('selfie-hint');
+    let owned,version=0,change,frame;
+    function stop(){
+      version++;
+      owned?.getTracks().forEach(t=>t.stop());
+      owned=null;
+      view.srcObject=null;
+    }
+    releaseCamera=stop;
+    function draw(){
+      const has=change===undefined?!!p.selfie:!!change;
+      $('selfie-draft').innerHTML=change?'<img alt="" class="pet" src="'+change+'">':
+        has?profileAvatar(p):pet(buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true'));
+      $('claim-remove-photo').hidden=!has;
+      $('claim-selfie').textContent=has?'Retake selfie':'Take a selfie';
+    }
+    function close(){
+      stop();
+      frame=null;
+      still.removeAttribute('src');
+      box.hidden=true;
+      $('edit-fields').hidden=false;
+      $('claim-selfie').focus();
+    }
+    async function start(){
+      stop();
+      const id=version;
+      $('edit-fields').hidden=true;
+      box.hidden=false;
+      dialog.scrollTop=0;
+      still.hidden=$('claim-retake').hidden=$('claim-use').hidden=true;
+      view.hidden=$('claim-capture').hidden=false;
+      $('claim-capture').disabled=true;
+      hint.textContent='Starting camera…';
+      try{
+        // Reuse the local track without changing the current call or opening a microphone.
+        const track=[$('local'),$('preview-feed')].flatMap(video=>video.srcObject?.getVideoTracks()||[])
+          .find(t=>t.readyState==='live'&&t.enabled&&!t.muted);
+        if(track) view.srcObject=new MediaStream([track]);
+        else{
+          const feed=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user'}});
+          if(version!==id||!dialog.open||document.hidden){feed.getTracks().forEach(t=>t.stop());return}
+          owned=feed;
+          view.srcObject=feed;
+        }
+        await view.play();
+        if(version!==id) return;
+        hint.textContent='Center your face in the circle.';
+        $('claim-capture').disabled=false;
+        $('claim-capture').focus();
+      }catch{
+        if(id!==version) return;
+        stop();
+        hint.textContent='Camera unavailable. Check browser permissions or choose an avatar.';
+        $('claim-capture').hidden=true;
+        $('claim-retake').hidden=false;
+      }
+    }
+    $('claim-selfie').onclick=start;
+    $('claim-capture').onclick=()=>{
+      const track=view.srcObject?.getVideoTracks()[0];
+      const w=view.videoWidth,h=view.videoHeight,n=Math.min(w,h);
+      if(!n||view.readyState<2||!track?.enabled||track.muted||track.readyState!=='live'){
+        hint.textContent='No video yet. Try again or cancel.';return;
+      }
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=96;
+      const ctx=canvas.getContext('2d');
+      ctx.translate(96,0);ctx.scale(-1,1);
+      ctx.drawImage(view,(w-n)/2,(h-n)/2,n,n,0,0,96,96);
+      frame=canvas.toDataURL('image/jpeg',.85);
+      stop();
+      still.src=frame;
+      view.hidden=$('claim-capture').hidden=true;
+      still.hidden=$('claim-retake').hidden=$('claim-use').hidden=false;
+      hint.textContent='Only mutual friends can see your saved profile photo.';
+      $('claim-use').focus();
+    };
+    $('claim-retake').onclick=start;
+    $('claim-cancel-photo').onclick=close;
+    $('claim-use').onclick=()=>{
+      change=frame;
+      buttons.forEach(b=>b.setAttribute('aria-pressed','false'));
+      draw();close();
+    };
+    $('claim-remove-photo').onclick=()=>{
+      if(!buttons.some(b=>b.getAttribute('aria-pressed')==='true')) buttons[p.pet].setAttribute('aria-pressed','true');
+      change=null;draw();
+    };
+    draw();
+    return {
+      value:()=>change,
+      selectPet(){change=null;draw()}
+    };
+  }
+  function updateIdentity(){
+    const p=identity.profile;
+    $('account-id').innerHTML=profileAvatar(p)+'<div><b>'+escape(p?.display||identity.name)+'</b><small>'+
+      (p?'@'+escape(identity.name):'Guest')+'</small></div>';
+    if(p) $('account-avatar').innerHTML=profileAvatar(p);
+  }
   function edit(){
     const p=identity.profile;
     let avatar=p.pet;
     const tags=new Set(p.tags);
-    screen('Your profile',`<small>@${escape(identity.name)} · Choose an avatar</small>
-      <div class="claim-row">${animals.map((a,i)=>`<button type="button" class="claim-avatar" aria-label="${a}" aria-pressed="${avatar===i}">${pet(i)}</button>`).join('')}</div>
+    screen('Edit profile',`<section id="selfie-box" hidden>
+      <div class="lens"><video id="selfie-video" autoplay muted playsinline></video><img id="selfie-still" alt="Selfie preview" hidden></div>
+      <small id="selfie-hint" role="status"></small>
+      <div class="claim-row">${action('capture','Capture selfie',true)}${action('retake','Retake')}${action('use','Use photo',true)}</div>
+      ${action('cancel-photo','Cancel')}</section>
+      <section id="edit-fields"><small>@${escape(identity.name)} · Visible to mutual friends</small>
+      <div class="claim-row"><div id="selfie-draft"></div>${action('selfie','Take a selfie')}${action('remove-photo','Remove photo')}</div>
+      <div class="claim-row">${animals.map((a,i)=>`<button type="button" class="claim-avatar" aria-label="${a}" aria-pressed="${!p.selfie&&avatar===i}">${pet(i)}</button>`).join('')}</div>
       <label>Display name<input id="claim-display" maxlength="30" autocomplete="off" placeholder="${escape(identity.name)}"></label>
       <label>About me<textarea id="claim-bio" rows="2" maxlength="120" placeholder="What do you enjoy?"></textarea></label>
       <div class="claim-row">${['Music','Travel','Gaming','Art','Sports'].map(t=>`<button class="claim-tag" aria-pressed="${tags.has(t)}">${t}</button>`).join('')}</div>
       ${pick('online','Show friends when I’m online',social()?.visible??identity.online)}
-      ${action('save','Save profile',true)}${action('skip','Skip for now')}`);
+      ${action('save','Save profile',true)}${action('skip','Cancel')}</section>`);
+    $('claim-online').onchange=e=>e.target.dataset.edited='yes';
     $('claim-display').value=p.display;
     $('claim-bio').value=p.bio;
-    const buttons=content.querySelectorAll('.claim-avatar');
+    const buttons=[...content.querySelectorAll('.claim-avatar')];
+    const selfie=selfieEditor(p,buttons);
     buttons.forEach((button,i)=>button.onclick=()=>{
       avatar=i;buttons.forEach(b=>b.setAttribute('aria-pressed',b===button));
+      selfie.selectPet();
     });
     for(const button of content.querySelectorAll('.claim-tag')) button.onclick=()=>{
       const t=button.textContent;
@@ -295,14 +416,15 @@ export function claim(identity,read,write,social,sync){
       button.setAttribute('aria-pressed',tags.has(t));
     };
     on('save',async()=>{
-      const profile={display:$('claim-display').value,bio:$('claim-bio').value,pet:avatar,tags:[...tags]};
-      identity.profile=(await api('profile',{profile,online:$('claim-online').checked})).profile;
-      sync();preview();
+      const profile={display:$('claim-display').value,bio:$('claim-bio').value,pet:avatar,tags:[...tags],selfie:selfie.value()};
+      const visibility=$('claim-online');
+      const online=visibility.dataset.edited?visibility.checked:undefined;
+      identity.profile=(await api('profile',{profile,online})).profile;
+      updateIdentity();sync();if(dialog.open) preview();
     });
     on('skip',preview);
   }
   if(signed){
-    panel.innerHTML=action('profile','My profile')+action('signout','Sign out');
     on('signout',logout);
     on('profile',preview);
     api('book').then(({book,version,photos:refs,enabled:active})=>{
@@ -320,7 +442,7 @@ export function claim(identity,read,write,social,sync){
       if(enabled) save();
       const start=sessionStorage.getItem('hello.profile.open');
       sessionStorage.removeItem('hello.profile.open');
-      if(start){$('open-book').click();if(start==='create')edit();else preview()}
+      if(start){if(start==='create')edit();else preview()}
     }).catch(fail);
     // Recheck pending images after a partner grants permission or connectivity returns.
     function retryPhotos(){
