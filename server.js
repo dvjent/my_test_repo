@@ -7,7 +7,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,peerAddress,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,flagLive,liveFrame,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
@@ -204,8 +204,8 @@ const server = createServer((req,res) => {
     return res.end(JSON.stringify(turnHealth()));
   }
   if(req.url.startsWith('/admin/api/')){
-    admin(req,res,req.url.slice('/admin/api/'.length),user=>{
-      for(const ws of sockets.clients) if(ws.user===user) ws.close(4003,'Banned');
+    admin(req,res,req.url.slice('/admin/api/'.length),(user,suspended)=>{
+      for(const ws of sockets.clients) if(ws.user===user) ws.close(suspended?4010:4003,'Banned');
     },refreshFilters,()=>{
       for(const peer of online) if(!readingLanguages().includes(peer.reading)) peer.reading='';
       broadcast();
@@ -639,7 +639,9 @@ sockets.on('connection', (ws,req) => {
       requireState(joined && target && typeof d.block==='boolean');
       requireState(d.reason===null || ['harassment','sexual','underage','spam','other'].includes(d.reason));
       requireState(d.block || d.reason);
-      record(user,target.user,target.reported?null:d.reason,d.block);
+      const reportId=record(user,target.user,target.reported?null:d.reason,d.block);
+      if(reportId && peer.target===target && !d.block && !peer.match.friendship)
+        flagLive(reportId,peer.match.peers.find(p=>p!==peer));
       if(d.block) send({event:'forgetContact',key:contactKey(user,target.user)});
       if(d.reason) target.reported=true;
       if(d.block && peer.target===target){
@@ -779,6 +781,7 @@ sockets.on('connection', (ws,req) => {
     if(loginCookie(req)&&identity(req)!==user) return ws.close(4004,'Session expired');
     let message;
     try{message=JSON.parse(raw)}catch{return ws.close(1007)}
+    if(message?.op==='reviewFrame') return liveFrame(peer,message);
     if(message?.op==='autoNext'){
       if(joined && typeof message.data==='boolean') peer.autoNext=message.data;
       return;

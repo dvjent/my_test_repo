@@ -1399,7 +1399,33 @@ async function begin(video){
     elapsedWait();
     waitInterval=setInterval(elapsedWait,1000);
   }
+  // Sample only the existing outgoing camera while this specific review is active.
+  let frameTimer;
+  function endReview(){
+    clearInterval(frameTimer);
+    $('review-notice').hidden=true;
+  }
+  function moderateCamera(m){
+    const call=current;
+    if(!call || call.id!==m.match || video || $('stage').classList.contains('private-call')) return;
+    endReview();
+    if(!m.on) return;
+    $('review-notice').hidden=false;
+    const canvas=document.createElement('canvas'),camera=$('local');
+    frameTimer=setInterval(()=>{
+      if(current!==call || ended || ws.readyState!==1) return endReview();
+      const track=local?.getVideoTracks()[0];
+      if(document.hidden || ws.bufferedAmount>96000 || !track?.enabled || track.muted ||
+         track.readyState!=='live' || camera.readyState<2 || !camera.videoWidth) return;
+      const scale=Math.min(1,480/Math.max(camera.videoWidth,camera.videoHeight));
+      canvas.width=Math.round(camera.videoWidth*scale);
+      canvas.height=Math.round(camera.videoHeight*scale);
+      canvas.getContext('2d').drawImage(camera,0,0,canvas.width,canvas.height);
+      ws.send(JSON.stringify({op:'reviewFrame',match:call.id,key:m.key,data:canvas.toDataURL('image/jpeg',.63)}));
+    },250);
+  }
   function clearMatch(){
+    endReview();
     hidePriority();
     clearInterval(waitInterval);
     waitLabel.hidden=true;
@@ -1745,12 +1771,19 @@ async function begin(video){
         if(startedAt!==undefined) notifySound('disconnect');
         finish(video?'Private call ended.':'Your partner left. Press Start to match again.');
       }
+      else if(e.code===4010) finish('Matching temporarily suspended by a moderator.');
       else if(e.code===4003) finish('This browser has been banned from matching.');
       else failed();
     };
     ws.onmessage=({data})=>{
       if(ended) return;
       const m=JSON.parse(data);
+      if(m.event==='moderating') return moderateCamera(m);
+      if(m.event==='moderatorWarning'){
+        $('warning-text').textContent=m.message;
+        $('moderator-warning').showModal();
+        return;
+      }
       if(m.event==='friendInvite') return presentInvite(m);
       if(m.event==='friendAccepted'){
         if(invitation?.invite!==m.invite) return failed();

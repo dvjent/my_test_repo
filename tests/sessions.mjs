@@ -18,7 +18,7 @@ async function post(action,cookie,data={}){
   const res={
     setHeader(name,value){if(name==='Set-Cookie') this.cookie=value;},
     writeHead(status){this.status=status;return this;},
-    end(){}
+    end(body){if(body)this.data=JSON.parse(body);}
   };
   await admin(req,res,action);
   return res;
@@ -29,6 +29,32 @@ async function login(seconds=7200){
   assert.ok(res.cookie.includes('HttpOnly; SameSite=Strict; Max-Age='+seconds+'; Secure'));
   return res.cookie.split(';')[0];
 }
+
+test('review access is session-specific, bound to one random match and never follows a rematch',async()=>{
+  const {flagLive,record,liveFrame}=await import('../moderation.js');
+  const cookie=await login(),second=await login();
+  const id=record('a'.repeat(64),'b'.repeat(64),'spam',false);
+  const peer={user:'b'.repeat(64),match:{id:1,controller:new AbortController(),friendship:'private'},
+    ws:{readyState:1},send(){}};
+  flagLive(id,peer);
+  assert.equal((await post('view',cookie,{id})).data.ended,true);
+  peer.match.friendship=null;
+  flagLive(id,peer);
+  assert.equal((await post('view',undefined,{id})).status,401);
+  const {key}=(await post('view',cookie,{id})).data;
+  assert.ok(key);
+  const data='data:image/jpeg;base64,/9j/AA==';
+  liveFrame(peer,{match:9,key,data});
+  assert.equal((await post('frame',cookie,{id,key})).data.frame,null);
+  liveFrame(peer,{match:1,key,data});
+  assert.equal((await post('frame',cookie,{id,key})).data.frame,data);
+  assert.equal((await post('frame',second,{id,key})).data.ended,true);
+  peer.match.controller.abort();
+  peer.match={id:2,controller:new AbortController()};
+  assert.equal((await post('view',cookie,{id})).data.ended,true);
+  assert.equal((await post('frame',cookie,{id,key})).data.ended,true);
+  assert.equal((await post('audit-log',cookie,{id})).data.rows[0].action,'Viewer opened');
+});
 
 test('only activity rolls the two-hour deadline and expired sessions cannot return',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.now()});

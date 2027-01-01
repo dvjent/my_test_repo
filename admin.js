@@ -27,6 +27,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden && activityTimer) sendActivity();
 });
 function signedIn(ok){
+  if(!ok) closeModeration();
   const changed=authenticated!==ok;
   authenticated=ok;
   if(changed) refreshPairs();
@@ -1187,3 +1188,201 @@ $('export-rules').onclick=()=>{
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
+
+// The viewer is opt-in per report. Polling never renews the admin session.
+const mod=$('moderation'),body17=$('mod-body'),modNote=$('mod-note');
+let generation=0,lease,queueTimer;
+function button17(label,click,cls=''){
+  const b=element('button',label);
+  b.className=cls;
+  b.onclick=click;
+  return b;
+}
+function releaseView(){
+  generation++;
+  clearTimeout(queueTimer);
+  if(lease){
+    const {id,key}=lease;
+    clearTimeout(lease.timer);
+    lease=null;
+    fetch('/admin/api/hide',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id,key}),keepalive:true}).catch(()=>{});
+  }
+  body17.querySelector('img')?.remove();
+  body17.querySelector('.screen + nav')?.remove();
+}
+function closeModeration(){
+  releaseView();
+  mod.close();
+  body17.replaceChildren();
+  modNote.textContent='';
+}
+mod.oncancel=closeModeration;
+$('mod-close').onclick=closeModeration;
+$('moderate').onclick=()=>{mod.showModal();moderationTab()};
+for(const b of $('mod-tabs').children)b.onclick=()=>moderationTab(b.dataset.mode);
+document.addEventListener('visibilitychange',()=>{if(document.hidden && mod.open)closeModeration()});
+window.addEventListener('pagehide',closeModeration);
+async function modRequest(action,data){
+  try{
+    const res=await fetch('/admin/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    if(res.status===401)signedIn(false);
+    if(res.ok)return await res.json();
+  }catch{}
+  return null;
+}
+async function moderationTab(mode='live-queue',id,notice=''){
+  releaseView();
+  const seq=generation;
+  body17.className='';
+  body17.replaceChildren();
+  modNote.textContent=notice||'Loading…';
+  for(const b of $('mod-tabs').children)b.setAttribute('aria-pressed',b.dataset.mode===mode);
+  const data=await modRequest(mode,{id});
+  if(seq!==generation || !mod.open)return;
+  if(!data){modNote.textContent='Could not refresh. Try again.';return}
+  const {rows}=data;
+  if(mode==='live-queue'){
+    modNote.textContent=notice||'Only active reported random chats can be viewed. Private calls are excluded.';
+    const aside=document.createElement('aside');
+    body17.append(aside);
+    body17.className='split';
+    if(!rows.length)aside.append(element('p','Queue clear'));
+    for(const row of rows.sort((a,b)=>Number(b.live)-Number(a.live))){
+      const b=button17(row.name,()=>review17(row,b));
+      const reason=element('small',reasons[row.reason]||'Other violation');
+      if(['underage','harassment'].includes(row.reason))reason.className='high';
+      b.append(reason,element('small','#'+row.id+' · '+(row.live?'Live review available':'Report only')));
+      aside.append(b);
+    }
+    queueTimer=setTimeout(()=>moderationTab(),8000);
+    return;
+  }
+  if(mode==='restrictions'){
+    modNote.textContent=notice||'Guest restrictions apply to this browser. Account restrictions follow the account.';
+    if(!rows.length)body17.append(element('p','No active restrictions.'));
+    for(const r of rows){
+      const card=document.createElement('article'),info=element('b',r.name);
+      info.append(element('small',r.scope+' · '+r.subject),element('small',r.until_ms?'Suspended until '+new Date(r.until_ms).toLocaleString():'Banned until lifted'));
+      card.append(info,button17('Lift restriction',async()=>{
+        if(!confirm('Restore matching for '+r.name+'?'))return;
+        const ok=await modRequest('unban',{id:r.id});
+        if(seq!==generation)return;
+        moderationTab(mode,undefined,ok?'Restriction lifted.':'Refresh and try again.');
+        if(ok)load();
+      }));
+      body17.append(card);
+    }
+    return;
+  }
+  modNote.textContent=(id?'User history · ':'')+'Latest 150 events · Local time';
+  const filter=document.createElement('select');
+  filter.setAttribute('aria-label','Filter audit log');
+  for(const option of ['All','Access','Enforcement'])filter.add(new Option(option));
+  const log=document.createElement('div');
+  body17.append(filter,log);
+  filter.onchange=()=>{
+    log.replaceChildren();
+    for(const r of rows){
+      if(filter.value!=='All' && (filter.value==='Access')!==(r.action==='Viewer opened'))continue;
+      const card=document.createElement('article'),info=element('b',r.action+' · '+r.subject);
+      info.append(element('small','#'+r.report+' · '+reasons[r.reason]+' · '+r.actor+' · '+new Date(r.time).toLocaleString()));
+      if(r.detail)info.append(element('small',r.detail));
+      card.append(info);
+      log.append(card);
+    }
+    if(!log.childElementCount)log.append(element('p','No matching events.'));
+  };
+  filter.onchange();
+}
+function review17(row,chosen){
+  releaseView();
+  const {id,name}=row;
+  body17.className='split';
+  body17.querySelector('section')?.remove();
+  for(const b of body17.querySelectorAll('aside button'))b.classList.toggle('chosen',b===chosen);
+  const panel=document.createElement('section'),screen=document.createElement('div'),info=document.createElement('article');
+  body17.append(panel);
+  const head=document.createElement('nav'),actions=document.createElement('div');
+  actions.className='actions';
+  head.append(element('b','Video viewer · '+name),button17('Queue',()=>moderationTab()));
+  screen.className='screen';
+  const summary=element('b',reasons[row.reason]);
+  summary.append(element('small','#'+id+' · '+row.scope+' · '+row.warnings+' prior warnings'),element('small',new Date(row.time).toLocaleString()));
+  info.append(summary,button17('History',()=>moderationTab('audit-log',id)));
+  panel.append(head,screen,info,actions);
+  modNote.textContent='No audio or recording. The reported participant sees a notice while viewing.';
+  function hide(label){
+    releaseView();
+    screen.replaceChildren(element('div',label));
+    body17.classList.remove('expanded');
+    if(row.live)screen.append(button17('View live video',watch));
+  }
+  async function watch(){
+    releaseView();
+    const seq=generation;
+    const image=new Image(),stamp=element('span','Connecting…');
+    image.alt='Reported participant';
+    image.hidden=true;
+    screen.replaceChildren(image,stamp);
+    const expand=button17('Expand',()=>{
+      expand.textContent=body17.classList.toggle('expanded')?'Collapse':'Expand';
+    });
+    const controls=document.createElement('nav');
+    controls.append(expand,button17('Hide feed',()=>hide('Feed hidden')));
+    screen.after(controls);
+    async function poll(){
+      const result=await modRequest(lease?'frame':'view',{id,key:lease?.key});
+      if(seq!==generation)return;
+      if(!result?.key){
+        if(result?.ended)row.live=false;
+        hide(result?.busy?'Another moderator is viewing.':result?.ended?'Review ended':'Video unavailable');
+        return;
+      }
+      image.hidden=!result.frame;
+      if(result.frame)image.src=result.frame;
+      else image.removeAttribute('src');
+      stamp.textContent=result.frame?'● LIVE · '+name:'Waiting for camera';
+      lease={id,key:result.key,timer:setTimeout(poll,250)};
+    }
+    poll();
+  }
+  async function decide(action,extra={}){
+    releaseView();
+    const seq=generation;
+    actions.replaceChildren();
+    screen.textContent='Applying decision…';
+    const ok=await modRequest(action,{id,openOnly:true,...extra});
+    if(seq!==generation)return;
+    if(!ok)return moderationTab('live-queue',undefined,'Decision unavailable. Check the report and retry.');
+    const result={ban:'Banned until lifted. Matching blocked.',review:'Dismissed without restriction.',warn:'Warning sent. Chat can continue.',suspend:'Suspended for '+extra.hours+' hours.'};
+    screen.textContent=name+' · '+result[action];
+    chosen.remove();
+    actions.append(button17('Next report',()=>moderationTab()),button17('Bans',()=>moderationTab('restrictions')),button17('Audit log',()=>moderationTab('audit-log')));
+    load();
+  }
+  if(!row.banned){
+    if(row.live)actions.append(button17('Warn',()=>{
+      const field=document.createElement('textarea');
+      field.setAttribute('aria-label','Warning for '+name);
+      field.maxLength=240;
+      field.rows=3;
+      field.value='Please follow our community rules. Further violations may result in a ban.';
+      const send=button17('Send warning',()=>decide('warn',{message:field.value}));
+      field.oninput=()=>{send.disabled=!field.value.trim()};
+      actions.replaceChildren(field,send,button17('Cancel',()=>review17(row,chosen)));
+      field.focus();
+    }));
+    actions.append(button17('Suspend',()=>{
+      const select=document.createElement('select');
+      select.setAttribute('aria-label','Suspension length');
+      for(const [text,h] of [['1 hour',1],['24 hours',24],['7 days',168]])select.add(new Option(text,h));
+      select.value='24';
+      actions.replaceChildren(select,button17('Confirm suspension',()=>decide('suspend',{hours:+select.value})),button17('Cancel',()=>review17(row,chosen)));
+    }));
+  }
+  actions.append(button17('Dismiss',()=>decide('review')));
+  if(!row.banned)actions.append(button17('Instant ban',()=>decide('ban'),'instant'));
+  hide(row.live?'Reported participant only':'No active feed for this report');
+  mod.scrollTop=0;
+}

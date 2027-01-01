@@ -36,6 +36,13 @@ with sync_playwright() as pw:
     a.click('#back-book')
     a.click('#friends-tab')
     a.wait_for_selector('.friend-online')
+    for member in (a,b):
+        member.get_by_role('button',name='View profile').first.click()
+        expect(member.locator('#view-profile')).to_be_visible()
+        expect(member.locator('#profile-body')).to_contain_text('@')
+        assert 'Private note' not in member.inner_text('#view-profile')
+        assert member.eval_on_selector('#view-profile','el=>el.scrollWidth<=el.clientWidth')
+        member.click('#close-profile')
     b.tap('#privacy-book')
     expect(b.locator('#share-online')).to_be_checked()
     b.tap('#share-online')

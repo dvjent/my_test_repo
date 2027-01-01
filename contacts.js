@@ -306,7 +306,20 @@ export function connections(startVideo){
     };
     card.append(star);
   }
+  const profileDialog=$('view-profile');
+  $('close-profile').onclick=()=>profileDialog.close();
+  panel.addEventListener('close',()=>profileDialog.close());
+  profileDialog.onclose=()=>$('profile-body').replaceChildren();
+  function friendProfile(key){
+    const row=relationship(key);
+    if(row?.state!=='friends') return profileDialog.close();
+    profileDialog.dataset.key=key;
+    showProfile($('profile-body'),row.name,row.profile||{display:row.name,bio:'',tags:[]});
+    $('profile-status').textContent=row.online?(row.status||'Online'):'Mutual friends';
+    if(!profileDialog.open) profileDialog.showModal();
+  }
   function list(){
+    if(profileDialog.open) friendProfile(profileDialog.dataset.key);
     const data=read(),saved=tab==='saved';
     for(const id of ['recent','saved','friends-tab','requests','privacy-book'])
       $(id).setAttribute('aria-pressed',String(id==='privacy-book'?tab==='privacy':tab===id));
@@ -356,6 +369,12 @@ export function connections(startVideo){
         send.textContent='Message'+(link.unread&&!mail.muted(link.id)?' · '+link.unread:'');
         send.onclick=()=>mail.open(link.id);
         card.append(send);
+        if(friends){
+          const view=document.createElement('button');
+          view.textContent='View profile';
+          view.onclick=()=>friendProfile(row.key);
+          card.append(view);
+        }
       }else if(link?.state==='incoming'){
         actionButton(card,'Accept','accept',link,true);
         if(requests) actionButton(card,'Decline','decline',link);
