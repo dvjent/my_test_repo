@@ -287,7 +287,9 @@ export function claim(identity,read,write,social,sync){
       if(enabled) on('retry-photos',async()=>{attempted.clear();await save()});
     }
     on('edit',edit);
-    on('logout',async()=>{
+    on('logout',logout);
+  }
+  async function logout(){
       if(busy) throw Error('Sync in progress. Try again in a moment.');
       if(!confirm('Sign out on this device? This ends any active chat.')) return;
       await api('logout');
@@ -305,7 +307,6 @@ export function claim(identity,read,write,social,sync){
         localStorage.removeItem('hello.contacts.'+identity.scope);
         if(cloud?.prefs) for(const key of prefKeys) localStorage.removeItem(key);
       }finally{reload()}
-    });
   }
   function edit(){
     const p=identity.profile;
@@ -337,7 +338,8 @@ export function claim(identity,read,write,social,sync){
     on('skip',preview);
   }
   if(signed){
-    panel.innerHTML=action('profile','My profile');
+    panel.innerHTML=action('profile','My profile')+action('signout','Sign out');
+    on('signout',logout);
     on('profile',preview);
     api('book').then(({book,version,photos:refs,enabled:active})=>{
       enabled=active;
