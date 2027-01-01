@@ -47,7 +47,6 @@ test('claim keeps friendships, DMs and blocks, isolates browser sessions and pre
   const finish={...await authenticate('one','a'),name:'MyOwl',book:{saved:{[key]:entry},recent:[{...entry,time:1}]}};
   const {body,cookie}=await call('one',null,finish);
   assert.equal(body.enabled,true);
-  assert.equal(body.decided,true);
   assert.equal(body.book.saved[key].photo,undefined);
   assert.equal(body.book.recent.length,0);
   assert.equal(identity('one',cookie),guest);

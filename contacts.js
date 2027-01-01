@@ -15,7 +15,7 @@ export function connections(startVideo){
     img.src=saved.photo;
     node.replaceChildren(img);
   }
-  const panel=$('book'),pill=$('partner-name'),search=$('book-search'),remember=$('remember');
+  const panel=$('book'),pill=$('partner-name'),search=$('book-search');
   let storage,active,timer,editing,fromList,tab='recent',seen;
   let accountChanged;
   let scope,social,busy=false,version=0;
@@ -30,10 +30,6 @@ export function connections(startVideo){
     $('open-book').classList.toggle('has-requests',count>0);
     $('open-book').setAttribute('aria-label',count?'Connections, '+count+' incoming requests':'Connections');
     $('requests').textContent='Requests'+(count?' '+count:'');
-    $('allow-cloud').checked=!!social?.cloudPermission;
-    $('allow-cloud').disabled=!social?.snapshots||busy;
-    $('allow-snapshots').checked=!!social?.snapshots;
-    $('allow-snapshots').disabled=!social||busy;
     $('allow-requests').checked=!!social?.requests;
     $('share-online').checked=!!social?.visible;
     $('allow-requests').disabled=$('share-online').disabled=!social||busy;
@@ -48,7 +44,6 @@ export function connections(startVideo){
     const seq=++version;
     if(change){
       busy=true;
-      $('allow-snapshots').disabled=true;
     }
     const headers={'X-Guest':scope};
     const options={headers,cache:'no-store'};
@@ -152,8 +147,6 @@ export function connections(startVideo){
     }else text.textContent='Match again to send a request.';
   }
   $('allow-video').onchange=e=>sync({action:'video-setting',value:e.target.checked});
-  $('allow-cloud').onchange=e=>sync({action:'cloudPermission',value:e.target.checked});
-  $('allow-snapshots').onchange=e=>sync({action:'snapshots',value:e.target.checked});
   $('allow-requests').onchange=e=>sync({action:'requests',value:e.target.checked});
   $('share-online').onchange=e=>sync({action:'visible',value:e.target.checked});
   $('privacy-book').onclick=()=>directory(tab==='privacy'?'recent':'privacy');
@@ -164,11 +157,11 @@ export function connections(startVideo){
     let data;
     try{data=JSON.parse(localStorage.getItem(storage))}catch{}
     const cutoff=Date.now()-7*86400000;
-    const enabled=data?.enabled??true;
-    const recent=enabled?(data?.recent||[]).filter(p=>p.time>cutoff).slice(0,50):[];
+    // Never restore cleared history from a legacy disabled list.
+    const recent=data?.enabled===false?[]:(data?.recent||[]).filter(p=>p.time>cutoff).slice(0,50);
     // A missed capture must not extend the life of an earlier Recent photo.
     for(const row of recent) if(row.photoTime<=cutoff) delete row.photo;
-    return {enabled,saved:data?.saved||{},recent};
+    return {enabled:true,saved:data?.saved||{},recent};
   }
   function write(data,silent=false){
     try{localStorage.setItem(storage,JSON.stringify(data))}
@@ -231,10 +224,9 @@ export function connections(startVideo){
   }
   function list(){
     const data=read(),saved=tab==='saved';
-    remember.checked=data.enabled;
     for(const id of ['recent','saved','friends-tab','requests','privacy-book'])
       $(id).setAttribute('aria-pressed',String(id==='privacy-book'?tab==='privacy':tab===id));
-    $('history-options').hidden=tab!=='recent';
+    $('history-options').hidden=tab!=='recent'||!data.recent.length;
     rail.classList.toggle('carousel',tab==='recent' && !!data.recent.length);
     if(tab!=='recent') $('history-nav').hidden=true;
     $('friend-privacy').hidden=tab!=='privacy';
@@ -303,9 +295,10 @@ export function connections(startVideo){
     people.scrollLeft=offset;
     if(!people.childElementCount){
       people.classList.remove('carousel');
+      if(tab==='recent'&&!query){$('history-nav').hidden=true;return}
       const empty=document.createElement('p');
       empty.textContent=query?'No matching connections.':(friends||requests)&&!social?'Friends unavailable. Reopen to retry.':
-        friends?'Accept a request to become mutual friends.':requests?'No pending requests. Requests expire after 7 days.':saved?'Use the star on a partner’s video to save them here.':data.enabled?'Partners appear here after 10 seconds of connected video.':'Turn on recent connections to find people you met. You can always save a partner with the star.';
+        friends?'Accept a request to become mutual friends.':requests?'No pending requests. Requests expire after 7 days.':'Use the star on a partner’s video to save them here.';
       people.append(empty);
     }
     if(tab==='recent') requestAnimationFrame(navigation);
@@ -412,14 +405,6 @@ export function connections(startVideo){
   $('clear-recent').onclick=()=>{
     if(confirm('Clear recent history? Saved connections will remain.')) write({...read(),recent:[]});
   };
-  remember.onchange=()=>{
-    const data=read();
-    if(!remember.checked && data.recent.length && !confirm('Turn off history and clear Recent? Saved connections will remain.')) return list();
-    data.enabled=remember.checked;
-    if(!data.enabled) data.recent=[];
-    if(!write(data)) list();
-    else schedule();
-  };
   function cancelPhoto(){
     captureVersion++;
   }
@@ -433,11 +418,10 @@ export function connections(startVideo){
       old.ticket=active.ticket;
       write(data);
     }
-    if(!data.enabled) return;
     const session=active,version=++captureVersion;
     const current=()=>active===session && version===captureVersion;
     async function capture(attempt){
-      if(!current() || !read().enabled) return;
+      if(!current()) return;
       try{
         // Only an explicit approval permits capture. A denial ends retries.
         const allowed=await canCapture?.();
@@ -462,7 +446,7 @@ export function connections(startVideo){
     }
     timer=setTimeout(()=>{
       const data=read();
-      if(active!==session || !data.enabled) return;
+      if(active!==session) return;
       const prior=data.recent.find(r=>r.key===session.key);
       const entry={...session};
       if(prior?.photo){

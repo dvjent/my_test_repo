@@ -68,8 +68,8 @@ function cleanBook(data){
   }
   if(data.recent){
     requireValue(Array.isArray(data.recent)&&data.recent.length<=50);
-    result.enabled=data.enabled!==false;
-    result.recent=result.enabled?data.recent.map(clean).filter(r=>r.time>now-week):[];
+    result.enabled=true;
+    result.recent=data.enabled===false?[]:data.recent.map(clean).filter(r=>r.time>now-week);
     for(const row of result.recent) if(!result.saved){delete row.alias;delete row.memo}
   }
   if(data.prefs){
@@ -134,10 +134,10 @@ export function accountStore(db,banned,authenticate=googleSubject){
   }
   function book(owner){
     const row=db.prepare('SELECT book,version FROM accounts WHERE owner=?').get(owner);
-    const enabled=!!db.prepare('SELECT 1 FROM photo_sync WHERE owner=?').get(owner);
+    const data=cleanBook(JSON.parse(row.book));
+    const enabled=!!(data.saved||data.recent)&&!db.prepare('SELECT 1 FROM photo_sync_off WHERE owner=?').get(owner);
     const photos=enabled?db.prepare('SELECT contact,id,taken FROM account_photos WHERE owner=? AND (expires IS NULL OR expires>?)').all(owner,Date.now()):[];
-    const decided=enabled||!!db.prepare('SELECT 1 FROM photo_sync_off WHERE owner=?').get(owner);
-    return {book:cleanBook(JSON.parse(row.book)),version:row.version,enabled,decided,photos};
+    return {book:data,version:row.version,enabled,photos};
   }
   function transaction(fn){
     db.exec('BEGIN IMMEDIATE');

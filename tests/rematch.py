@@ -18,7 +18,7 @@ with sync_playwright() as pw:
         p.on('pageerror',lambda e:errors.append(str(e)))
         enter_chat_site(p,url)
         p.click('#open-book')
-        p.check('#remember')
+        expect(p.locator('#remember')).to_have_count(0)
         p.click('#book-close')
         p.click('#stop')
     for p in (a,b):

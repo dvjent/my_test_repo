@@ -18,14 +18,11 @@ with sync_playwright() as pw:
         p.on('dialog',unexpected)
         enter_chat_site(p,os.environ['APP_URL'])
         p.click('#open-book')
-        p.check('#remember')
+        expect(p.locator('#remember')).to_have_count(0)
         p.click('#book-close')
-    desktop.click('#open-book')
-    desktop.click('#privacy-book')
-    with desktop.expect_response(lambda r:r.url.endswith('/friends') and r.request.method=='POST') as res:
-        desktop.uncheck('#allow-snapshots')
-    assert res.value.ok
-    desktop.click('#book-close')
+    # A previously disabled Recent list starts empty and records new matches.
+    desktop.evaluate("""()=>{const key=Object.keys(localStorage).find(k=>k.startsWith('hello.contacts.'));
+        const data=JSON.parse(localStorage[key]);data.enabled=false;localStorage[key]=JSON.stringify(data)}""")
     for p in (desktop,mobile): p.click('#stop')
     for p in (desktop,mobile): p.wait_for_selector('#partner-name')
     count="JSON.parse(localStorage[Object.keys(localStorage).find(k=>k.startsWith('hello.contacts.'))]).recent.length"
@@ -37,14 +34,14 @@ with sync_playwright() as pw:
         assert p.evaluate(count)==1
         expect(p.locator('#book')).to_be_hidden()
         p.click('#open-book')
-        expect(p.locator('.carousel .person img')).to_have_count(1 if p==desktop else 0)
+        expect(p.locator('.carousel .person img')).to_have_count(1)
         for state in ('true','false','true'):
             p.click('.history-star')
             expect(p.locator('.history-star')).to_have_attribute('aria-pressed',state)
             expect(p.locator('#contact-form')).to_be_hidden()
         p.click('#saved')
         expect(p.locator('#people .person')).to_have_count(1)
-        expect(p.locator('#people img')).to_have_count(1 if p==desktop else 0)
+        expect(p.locator('#people img')).to_have_count(1)
         p.click('#requests')
         expect(p.locator('#people .person')).to_have_count(0)
     # First request after a new match. Privacy changes must still apply.
@@ -71,4 +68,4 @@ with sync_playwright() as pw:
     expect(desktop.locator('#people .person')).to_have_count(1)
     assert not errors,errors
     browser.close()
-    print('Automatic history, opt-out and private stars passed')
+    print('Automatic two-way history and private stars passed')

@@ -21,7 +21,7 @@ async function checkAge(declare){
   error.textContent='';
   try{
     if(declare){
-      const response=await fetch('/age',{method:'POST',headers:{'X-Age-Declaration':'18+','X-Terms-Read':'yes'}});
+      const response=await fetch('/age',{method:'POST',headers:{'X-Age-Declaration':'18+','X-Terms-Read':'yes','X-Snapshot-Terms':'history-v1'}});
       if(!response.ok) throw Error();
     }
     const status=await fetch('/age',{cache:'no-store'});

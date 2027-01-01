@@ -47,6 +47,7 @@ const files = new Map([
   ['/admin',['text/html',readFileSync('admin.html')]],
   ['/admin/',['text/html',readFileSync('admin.html')]],
   ['/topic-import.bundle.js',['text/javascript',readFileSync('topic-import.bundle.js')]],
+  ['/snapshot-privacy.js',['text/javascript',readFileSync('snapshot-privacy.js')]],
   ['/age.js',['text/javascript',readFileSync('age.js')]],
   ['/theme.js',['text/javascript',readFileSync('theme.js')]],
   ['/admin.js',['text/javascript',readFileSync('admin.js')]],
@@ -102,6 +103,8 @@ async function accountRequest(req,res){
     const browser=browserId(req);
     const result=await accounts.action(browser,loginCookie(req),req.headers['x-guest'],JSON.parse(body),friends.photoPartner);
     if(result.cookie!==undefined){
+      if(result.cookie && req.headers['x-snapshot-terms']==='history-v1')
+        friends.acknowledgeHistory(accounts.identify(browser,result.cookie));
       res.setHeader('Set-Cookie','claim_session='+result.cookie+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+
         (result.cookie?2592000:0)+(secure?'; Secure':''));
       for(const ws of sockets.clients) if(ws.browser===browser) ws.close(4004,'Session changed');
@@ -161,6 +164,8 @@ const server = createServer((req,res) => {
         if(!friends.change(user,data,result) && result.reason!=='existing'){
           return res.writeHead(409,{'Content-Type':'application/json'}).end(JSON.stringify(result));
         }
+        if(data.action==='snapshots' && data.value===true && req.headers['x-snapshot-terms']==='history-v1')
+          friends.acknowledgeHistory(user);
         if(data.action==='remove'){
           for(const peer of online){
             if(peer.user===user && peer.match?.friendship===data.id) peer.ws.close(4004,'Call ended');
@@ -181,6 +186,7 @@ const server = createServer((req,res) => {
     const id=browserId(req);
     if(req.method!=='POST' || !id || req.headers['x-age-declaration']!=='18+' || req.headers['x-terms-read']!=='yes' ||
        req.headers.origin!==(secure?'https://':'http://')+req.headers.host) return res.writeHead(403).end();
+    if(req.headers['x-snapshot-terms']==='history-v1') friends.acknowledgeHistory(identity(req));
     res.setHeader('Set-Cookie','adult_session='+declaration(id)+'; Path=/; HttpOnly; SameSite=Strict'+(secure?'; Secure':''));
     return res.writeHead(204).end();
   }

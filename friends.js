@@ -65,6 +65,12 @@ export function friendStore(db,blocked,banned,accounts){
   }
   const optedOut=db.prepare('SELECT 1 FROM snapshot_opt_out WHERE owner=?');
   const allowsSnapshot=user=>!optedOut.get(user);
+  // Acknowledgment on entry covers the current identity, including older matches.
+  // Never replace a recorded snapshot opt-out.
+  function acknowledgeHistory(user){
+    if(allowsSnapshot(user)&&!banned(user))
+      db.prepare('INSERT OR IGNORE INTO photo_permission VALUES(?)').run(user);
+  }
   const permits=db.prepare('SELECT 1 FROM photo_permission WHERE owner=?');
   // Past match proof never extends the seven-day friend request window.
   function photoPartner(viewer,row){
@@ -193,7 +199,7 @@ export function friendStore(db,blocked,banned,accounts){
     db.prepare('DELETE FROM photo_permission WHERE owner=?').run(user);
     accounts?.forgetSubject(user);
   }
-  return {photoPartner,notifyFriends,video,completeCall:calls.record,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+  return {acknowledgeHistory,photoPartner,notifyFriends,video,completeCall:calls.record,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
 }
 
 // Independent rows let each browser identity read or clear its own history.

@@ -45,12 +45,11 @@ test('snapshot sync checks both permissions, ownership, expiry, revocation and r
   const {proof}=await call({op:'verify',challenge:nonce,credential:'demo'});
   cookie=(await a.action('device',null,scope,{op:'finish',challenge:proof,name:'Fox',book,enabled:false})).cookie;
   const upload=version=>call({op:'photos',version,items:[{key,photo,taken:row.time}]});
-  assert.equal((await call({op:'book'})).decided,true);
   await assert.rejects(upload(1));
   await call({op:'sync',version:1,book,enabled:true});
   assert.deepEqual((await upload(2)).allowed,[]);
   const permit=value=>f.change(partner,{action:'cloudPermission',value});
-  permit(true);
+  f.acknowledgeHistory(partner);
   assert.equal(f.photoPartner(owner,{...row,key:'x'}),undefined);
   await assert.rejects(call({op:'photos',version:2,items:[{key,photo:'bad',taken:row.time}]}));
   const {allowed:[{id}]}=await upload(2);
@@ -72,7 +71,11 @@ test('snapshot sync checks both permissions, ownership, expiry, revocation and r
   assert.deepEqual((await call({op:'sync',book,version:6,enabled:false})).photos,[]);
   assert.equal(db.prepare('SELECT * FROM account_photos').get(),undefined);
   const state=await call({op:'book'});
-  assert.equal(state.decided,true);
   assert.equal(state.enabled,false);
+  db.exec("DELETE FROM photo_sync_off");
+  assert.equal((await call({op:"book"})).enabled,true);
+  f.change(partner,{action:"snapshots",value:false});
+  f.acknowledgeHistory(partner);
+  assert.equal(f.read(partner).cloudPermission,false);
   db.close();
 });

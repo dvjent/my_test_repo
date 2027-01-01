@@ -853,7 +853,6 @@ dialog #topics #topic-count{margin-right:auto}
 #book .person i.gold{color:var(--gold,#d99500)}
 #people{max-height:36dvh;overflow:auto}
 #history-options{margin-top:16px}
-#remember{width:17px;height:17px;min-height:0;accent-color:#6448e9;vertical-align:middle;margin:0 5px 0 0}
 #book #clear-recent,#book #remove-contact{background:none;color:var(--accent,#573fce);margin:8px auto 0;padding:7px}
 #book #book-error:empty{display:none}
 @media(max-width:950px){#open-book span{display:none}#open-book{padding:7px}#partner-name{top:7px;left:7px;padding:9px 10px;font-size:13px;max-width:calc(100% - 110px)}}
@@ -863,9 +862,7 @@ dialog #topics #topic-count{margin-right:auto}
 #open-book.has-requests:after{content:"";position:absolute;right:-2px;top:-2px;background:#fc526e;width:10px;height:10px;border:2px solid var(--panel,#fff);border-radius:50%}
 #guest-row,#friend-action,#friend-privacy label{display:flex;align-items:center;justify-content:space-between;gap:7px}
 #claim-access,.claim-head,#book .claim-pick,.claim-row{display:flex;align-items:center;gap:9px}
-#claim-access,#photo-choice{margin-bottom:12px}
-#photo-choice small{display:block;margin-bottom:6px}
-#book #photo-choice button{padding:9px 12px;margin:0 5px 4px 0}
+#claim-access{margin-bottom:12px}
 #book #claim-access button{padding:9px 12px}
 #claim-access .primary{flex:1}
 #claim-dialog{color:inherit;background:var(--panel,#fff);border:1px solid var(--line,#dddbea);padding:20px;border-radius:22px;width:min(414px,95vw);max-height:92dvh;text-align:left;overflow:auto;overflow-wrap:anywhere;margin:auto}
@@ -1388,10 +1385,6 @@ dialog #topics #topic-count{margin-right:auto}
     <div id="book-tabs"><button id="recent">Recent</button><button id="saved">Saved</button><button id="friends-tab">Friends</button><button id="requests">Requests</button></div>
     <div id="friend-privacy" hidden>
       <h3>Friend privacy</h3>
-      <label>Allow snapshots of me<input type="checkbox" role="switch" id="allow-snapshots" disabled></label>
-      <small>Partners can keep one small frame on their device when saving you or automatically after 10 seconds with Recent enabled. Turning this off prevents new snapshots in the app. Existing local copies remain.</small>
-      <label>Allow cloud copies of me<input type="checkbox" role="switch" id="allow-cloud" disabled></label>
-      <small>Let past and future partners privately sync existing and new snapshots of you across devices. Turning this off deletes these server copies.</small>
       <label>Allow friend requests<input type="checkbox" role="switch" id="allow-requests" disabled></label>
       <small>Only people you matched with in the last 7 days can ask. Turning this off stops new requests. Existing requests can still be answered.</small>
       <label>Allow video invitations<input type="checkbox" role="switch" id="allow-video" disabled></label>
@@ -1407,8 +1400,6 @@ dialog #topics #topic-count{margin-right:auto}
     </div>
     <div id="people"></div>
     <div id="history-options">
-      <label><input type="checkbox" id="remember"> Keep recent connections</label>
-      <small>After 10 seconds, keep up to 50 partners and available snapshots for 7 days. Star to keep in Saved. Turning this off clears Recent.</small>
       <button id="clear-recent">Clear history</button>
     </div>
   </div>
@@ -1433,7 +1424,7 @@ dialog #topics #topic-count{margin-right:auto}
   <b>18+</b>
   <h2 id="age-heading">Adults only</h2>
   <p id="age-info">You must be 18 or older to use this site. You may encounter explicit content. Never share personal details.</p>
-  <label><input id="read-terms" type="checkbox" required><span>I have read the <a href="/privacy#terms" target="_blank" rel="noopener">Terms and Conditions</a>.</span></label>
+  <label><input id="read-terms" type="checkbox" required><span>I have read the <a href="/privacy#terms" target="_blank" rel="noopener">Terms and Conditions</a>. I agree that matches can privately keep past and future snapshots of me on their devices and accounts. After 10 seconds of video, both partners automatically save the connection and an available snapshot.</span></label>
   <button id="confirm-age" disabled type="button">I’m 18 or older</button>
   <button id="leave-site" type="button" autofocus>Leave site</button>
   <small id="age-error" role="alert"></small>
