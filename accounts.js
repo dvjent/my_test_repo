@@ -86,6 +86,7 @@ export function accountStore(db,banned,authenticate=googleSubject){
   db.exec(`
     CREATE TABLE IF NOT EXISTS accounts(owner TEXT PRIMARY KEY,subject TEXT UNIQUE NOT NULL,
       username TEXT COLLATE NOCASE UNIQUE NOT NULL,profile TEXT NOT NULL,book TEXT NOT NULL,version INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS photo_sync_off(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS photo_sync(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS account_photos(
       owner TEXT NOT NULL, contact TEXT NOT NULL, partner TEXT NOT NULL, id TEXT UNIQUE NOT NULL,
@@ -135,7 +136,8 @@ export function accountStore(db,banned,authenticate=googleSubject){
     const row=db.prepare('SELECT book,version FROM accounts WHERE owner=?').get(owner);
     const enabled=!!db.prepare('SELECT 1 FROM photo_sync WHERE owner=?').get(owner);
     const photos=enabled?db.prepare('SELECT contact,id,taken FROM account_photos WHERE owner=? AND (expires IS NULL OR expires>?)').all(owner,Date.now()):[];
-    return {book:cleanBook(JSON.parse(row.book)),version:row.version,enabled,photos};
+    const decided=enabled||!!db.prepare('SELECT 1 FROM photo_sync_off WHERE owner=?').get(owner);
+    return {book:cleanBook(JSON.parse(row.book)),version:row.version,enabled,decided,photos};
   }
   function transaction(fn){
     db.exec('BEGIN IMMEDIATE');
@@ -153,8 +155,11 @@ export function accountStore(db,banned,authenticate=googleSubject){
   function reconcile(owner,prev,next,data){
     if(data.enabled!==undefined){
       requireValue(typeof data.enabled==='boolean' && (next.saved||next.recent));
-      if(data.enabled) db.prepare('INSERT OR IGNORE INTO photo_sync VALUES(?)').run(owner);
-      else{
+      if(data.enabled){
+        db.prepare('DELETE FROM photo_sync_off WHERE owner=?').run(owner);
+        db.prepare('INSERT OR IGNORE INTO photo_sync VALUES(?)').run(owner);
+      }else{
+        db.prepare('INSERT OR IGNORE INTO photo_sync_off VALUES(?)').run(owner);
         db.prepare('DELETE FROM photo_sync WHERE owner=?').run(owner);
         db.prepare('DELETE FROM account_photos WHERE owner=?').run(owner);
         return;
@@ -259,8 +264,10 @@ export function accountStore(db,banned,authenticate=googleSubject){
     transaction(()=>{
       if(!t.linked){
         const p={pet:0,display:'',bio:'',tags:[]};
-        if(data.enabled===true && (data.book.saved||data.book.recent))
-          db.prepare('INSERT INTO photo_sync VALUES(?)').run(owner);
+        if(data.book.saved||data.book.recent){
+          requireValue(data.enabled===undefined||typeof data.enabled==='boolean');
+          db.prepare(data.enabled===false?'INSERT INTO photo_sync_off VALUES(?)':'INSERT INTO photo_sync VALUES(?)').run(owner);
+        }
         db.prepare('INSERT INTO accounts VALUES(?,?,?,?,?,1)').run(owner,t.subject,data.name,JSON.stringify(p),JSON.stringify(cleanBook(data.book)));
       }
       db.prepare('INSERT INTO account_sessions VALUES(?,?,?)').run(digest(browser+':'+cookie),id,Date.now()+30*86400000);

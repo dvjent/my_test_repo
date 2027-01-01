@@ -1,5 +1,5 @@
 // Keep photos out of ordinary account data. Only send verified, eligible batches.
-const photoInfo='Sync existing and future snapshots for selected lists only with partner permission. Recent lasts 7 days. Starred photos stay until removed.';
+const photoInfo='Eligible snapshots in synced lists update automatically with partner permission. Recent lasts 7 days. Starred photos stay until removed.';
 const photoPath=id=>'/account-photo/'+id;
 function rowsFor(data,book){
   return [...(book.saved?Object.values(data.saved):[]),...(book.recent?data.recent:[])];
@@ -96,7 +96,7 @@ export function claim(identity,read,write,social,sync){
   const attempted=new Map();
   function status(){
     const el=$('sync-photo-status');
-    if(el) el.textContent=enabled?photos.length+' cloud snapshot'+(photos.length===1?'':'s')+' · Others stay local':'Cloud snapshots off';
+    if(el) el.textContent=enabled?'Auto-sync on · '+photos.length+' cloud snapshot'+(photos.length===1?'':'s')+' · Others stay local':'Cloud snapshots off';
     if(cloud?.saved) $('contact-note').textContent=enabled?'Private saves and eligible snapshots sync to your account.':'Your private saves sync to your account. Snapshots stay on this device.';
   }
   async function upload(rows){
@@ -148,6 +148,7 @@ export function claim(identity,read,write,social,sync){
           enabled=result.enabled;
           last=encoded;
           if(setting!==undefined){
+            $('photo-choice')?.remove();
             attempted.clear();
             if(!enabled) write(applyPhotos(read(),cloud,[]),true);
             status();
@@ -244,7 +245,7 @@ export function claim(identity,read,write,social,sync){
       ${pick('saved','Saved connections ('+Object.keys(data.saved).length+'), nicknames & notes',true)}
       ${pick('recent','Recent connections ('+data.recent.length+') · 7 days',true)}
       ${pick('prefs','Theme, layout and matching filters',true)}
-      ${pick('photos','Sync eligible snapshots',false)}
+      ${pick('photos','Automatically sync existing and future snapshots',true)}
       <small>${photoInfo} Unchecked items stay on this device. Continuing reloads the page and ends any active chat.</small>
       ${action('transfer','Claim & transfer',true)}${action('cancel','Cancel and stay a guest')}`);
     on('transfer',()=>finish(proof,transfer(read(),Object.fromEntries(['saved','recent','prefs'].map(k=>[k,$('claim-'+k).checked])))));
@@ -269,7 +270,7 @@ export function claim(identity,read,write,social,sync){
     screen('Your profile',`<small>Visible to mutual friends</small><div id="own-profile"></div>
       ${action('edit','Edit profile',true)}<small>Private · Account sync</small>
       <div id="sync-summary"></div>
-      ${cloud?.saved||cloud?.recent?'<small>'+photoInfo+'</small><small role="status" id="sync-photo-status"></small>'+action('photos',enabled?'Turn off snapshot sync':'Sync eligible snapshots')+(enabled?action('retry-photos','Check for eligible snapshots'):''):''}${action('logout','Sign out')}`);
+      ${cloud?.saved||cloud?.recent?'<small>'+photoInfo+'</small><small role="status" id="sync-photo-status"></small>'+action('photos',enabled?'Turn off snapshot sync':'Turn on automatic sync'):''}${action('logout','Sign out')}`);
     showProfile($('own-profile'),identity.name,identity.profile);
     const summary=$('sync-summary');
     summary.textContent=cloud?[cloud.saved&&'Saved',cloud.recent&&'Recent',cloud.prefs&&'Preferences'].filter(Boolean).join(' · ')||'Local items only':'Sync unavailable';
@@ -281,10 +282,9 @@ export function claim(identity,read,write,social,sync){
         pendingSetting=!enabled;
         await save();
         if(!$('claim-photos')) return;
-        $('claim-photos').textContent=enabled?'Turn off snapshot sync':'Sync eligible snapshots';
+        $('claim-photos').textContent=enabled?'Turn off snapshot sync':'Turn on automatic sync';
         if(!error.textContent&&dialog.open) preview();
       });
-      if(enabled) on('retry-photos',async()=>{attempted.clear();await save()});
     }
     on('edit',edit);
     on('logout',logout);
@@ -341,7 +341,7 @@ export function claim(identity,read,write,social,sync){
     panel.innerHTML=action('profile','My profile')+action('signout','Sign out');
     on('signout',logout);
     on('profile',preview);
-    api('book').then(({book,version,photos:refs,enabled:active})=>{
+    api('book').then(({book,version,photos:refs,enabled:active,decided})=>{
       enabled=active;
       photos=refs;
       revision=version;
@@ -354,10 +354,32 @@ export function claim(identity,read,write,social,sync){
       last=JSON.stringify(transfer(data,cloud));
       status();
       if(enabled) save();
+      else if(!decided&&(book.saved||book.recent)){
+        // Older releases did not distinguish never-enabled accounts from opt-outs.
+        const choice=document.createElement('div');
+        choice.id='photo-choice';
+        choice.innerHTML='<small>Automatically sync existing and future snapshots with partner permission?</small>'+
+          action('auto','Sync automatically',true)+action('local','Keep local');
+        panel.after(choice);
+        for(const id of ['auto','local']) on(id,async()=>{
+          if(busy) throw Error('Sync in progress. Try again in a moment.');
+          pendingSetting=id==='auto';
+          await save();
+        });
+      }
       const start=sessionStorage.getItem('hello.profile.open');
       sessionStorage.removeItem('hello.profile.open');
       if(start){$('open-book').click();if(start==='create')edit();else preview()}
     }).catch(fail);
+    // Recheck pending images after a partner grants permission or connectivity returns.
+    function retryPhotos(){
+      if(!enabled||busy||document.hidden||!navigator.onLine) return;
+      attempted.clear();
+      save();
+    }
+    window.addEventListener('online',retryPhotos);
+    document.addEventListener('visibilitychange',retryPhotos);
+    $('open-book').addEventListener('click',retryPhotos);
     window.addEventListener('change',()=>{
       if(cloud?.prefs) setTimeout(changed,0);
     });
