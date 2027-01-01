@@ -1,4 +1,23 @@
-// Only selected fields leave the device. Photos never enter an account request.
+// Keep photos out of ordinary account data. Only send verified, eligible batches.
+const photoInfo='Sync existing and future snapshots for selected lists only with partner permission. Recent lasts 7 days. Starred photos stay until removed.';
+const photoPath=id=>'/account-photo/'+id;
+function rowsFor(data,book){
+  return [...(book.saved?Object.values(data.saved):[]),...(book.recent?data.recent:[])];
+}
+function applyPhotos(data,book,photos,active){
+  const refs=new Map(photos.map(p=>[p.contact,p]));
+  for(const row of rowsFor(data,book)){
+    const p=refs.get(row.key);
+    if(row.photo?.startsWith('/account-photo/')) delete row.photo;
+    if(active&&row.synced&&row.synced!==p?.id) delete row.photo;
+    if(!p||!row.photo) delete row.synced;
+    if(p&&!row.photo&&(book.saved&&data.saved[row.key]===row||p.taken>Date.now()-604800000)){
+      row.photo=photoPath(p.id);
+      row.photoTime=p.taken;
+    }
+  }
+  return data;
+}
 const $=id=>document.getElementById(id);
 const prefKeys=['hello.videoLayout','hello.darkMode','hello.matchPreferences.v1'];
 const animals=['Owl','Fox','Bear','Cat'];
@@ -20,7 +39,7 @@ function loadGoogle(){
 function preferences(){
   return Object.fromEntries(prefKeys.map(k=>[k,localStorage.getItem(k)]).filter(([,v])=>v!=null));
 }
-function transfer(data,choices){
+export function transfer(data,choices){
   const clean=({key,name,time,ticket,alias,memo})=>({key,name,time,ticket,...(choices.saved?{alias,memo}:{})});
   const book={};
   if(choices.saved) book.saved=Object.fromEntries(Object.values(data.saved).map(r=>[r.key,clean(r)]));
@@ -28,16 +47,24 @@ function transfer(data,choices){
   if(choices.prefs) book.prefs=preferences();
   return book;
 }
-function merge(local,remote){
-  const previous=new Map([...local.recent,...Object.values(local.saved)].map(r=>[r.key,r]));
-  const keepLocal=row=>{
-    const old=previous.get(row.key);
-    if(old?.photo){row.photo=old.photo;row.photoTime=old.photoTime||old.time}
-    if(!remote.saved&&old){row.alias=old.alias;row.memo=old.memo}
-    return row;
+export function merge(local,remote){
+  // Saved and Recent can have different photos and retention periods.
+  const recent=new Map(local.recent.map(r=>[r.key,r]));
+  const keepLocal=(row,old)=>{
+    const copy={...row};
+    if(old?.photo){if(old.synced) copy.synced=old.synced;copy.photo=old.photo;copy.photoTime=old.photoTime??old.time}
+    return copy;
   };
-  if(remote.saved) local.saved=Object.fromEntries(Object.values(remote.saved).map(r=>[r.key,keepLocal(r)]));
-  if(remote.recent){local.enabled=remote.enabled;local.recent=remote.recent.map(keepLocal)}
+  if(remote.saved) local.saved=Object.fromEntries(Object.values(remote.saved).map(r=>[r.key,keepLocal(r,local.saved[r.key])]));
+  if(remote.recent){
+    local.enabled=remote.enabled;
+    local.recent=remote.recent.map(r=>{
+      const copy=keepLocal(r,recent.get(r.key));
+      const old=local.saved[r.key]||recent.get(r.key);
+      if(!remote.saved&&old){copy.alias=old.alias;copy.memo=old.memo}
+      return copy;
+    });
+  }
   return local;
 }
 export function pet(i){
@@ -65,19 +92,71 @@ export function claim(identity,read,write,social,sync){
     if(!res.ok) throw Error(result.error||'Session unavailable. Reload the page and try again.');
     return result;
   }
+  let enabled=false,photos=[],pendingSetting;
+  const attempted=new Map();
+  function status(){
+    const el=$('sync-photo-status');
+    if(el) el.textContent=enabled?photos.length+' cloud snapshot'+(photos.length===1?'':'s')+' · Others stay local':'Cloud snapshots off';
+    if(cloud?.saved) $('contact-note').textContent=enabled?'Private saves and eligible snapshots sync to your account.':'Your private saves sync to your account. Snapshots stay on this device.';
+  }
+  async function upload(rows){
+    const items=new Map();
+    for(const row of rows){
+      const current=photos.find(p=>p.contact===row.key);
+      if(current&&(row.synced===current.id||current.taken>=(row.photoTime??row.time))) continue;
+      if(!row.photo?.startsWith('data:image/jpeg;base64,')||attempted.get(row.key)===row.photo) continue;
+      const taken=row.photoTime??row.time;
+      if(!items.has(row.key)||items.get(row.key).taken<taken) items.set(row.key,{key:row.key,taken,photo:row.photo});
+    }
+    if(!items.size) return;
+    // Permission is checked before sending bytes and again when storing them.
+    const {allowed}=await api('eligible',{version:revision,items:Array.from(items.keys(),key=>({key}))});
+    for(const item of items.values()) attempted.set(item.key,item.photo);
+    while(allowed.length){
+      if(queue) {attempted.clear();return}
+      const batch=allowed.splice(0,16).map(key=>items.get(key));
+      const result=await api('photos',{version:revision,items:batch});
+      revision=result.version;
+      const latest=read();
+      for(const ref of result.allowed){
+        for(const row of rowsFor(latest,cloud)){
+          if(row.key===ref.contact&&row.photo===items.get(row.key).photo) row.synced=ref.id;
+        }
+        photos=photos.filter(p=>p.contact!==ref.contact);
+        photos.push(ref);
+      }
+      if(result.allowed.length) write(latest,true);
+    }
+    status();
+  }
   async function save(){
     if(!cloud||busy) return;
     busy=true;
     try{
       do{
         queue=false;
-        const book=transfer(read(),cloud),encoded=JSON.stringify(book);
-        if(encoded===last) continue;
-        revision=(await api('sync',{book,version:revision})).version;
-        last=encoded;
+        const data=read(),book=transfer(data,cloud),encoded=JSON.stringify(book);
+        const rows=rowsFor(data,book);
+        const present=new Set(rows.filter(r=>r.photo).map(r=>r.key));
+        const remove=photos.filter(p=>!present.has(p.contact)).map(p=>p.id);
+        const setting=pendingSetting;
+        pendingSetting=undefined;
+        if(encoded!==last||remove.length||setting!==undefined){
+          const result=await api('sync',{book,version:revision,enabled:setting,remove});
+          revision=result.version;
+          photos=result.photos;
+          enabled=result.enabled;
+          last=encoded;
+          if(setting!==undefined){
+            attempted.clear();
+            if(!enabled) write(applyPhotos(read(),cloud,[]),true);
+            status();
+          }
+        }
+        if(enabled&&!queue) await upload(rows);
       }while(queue);
-    }catch(e){fail(e)}
-    finally{busy=false}
+    }catch(e){attempted.clear();fail(e)}
+    finally{busy=false;status()}
   }
   function changed(){
     if(!cloud) return;
@@ -165,13 +244,14 @@ export function claim(identity,read,write,social,sync){
       ${pick('saved','Saved connections ('+Object.keys(data.saved).length+'), nicknames & notes',true)}
       ${pick('recent','Recent connections ('+data.recent.length+') · 7 days',true)}
       ${pick('prefs','Theme, layout and matching filters',true)}
-      <small>Selected data syncs to your account. Unchecked items and snapshots stay on this device. Continuing reloads the page and ends any active chat.</small>
+      ${pick('photos','Sync eligible snapshots',false)}
+      <small>${photoInfo} Unchecked items stay on this device. Continuing reloads the page and ends any active chat.</small>
       ${action('transfer','Claim & transfer',true)}${action('cancel','Cancel and stay a guest')}`);
     on('transfer',()=>finish(proof,transfer(read(),Object.fromEntries(['saved','recent','prefs'].map(k=>[k,$('claim-'+k).checked])))));
     on('cancel',()=>dialog.close());
   }
   async function finish(challenge,book){
-    const result=await api('finish',{challenge,name:username,book});
+    const result=await api('finish',{challenge,name:username,book,enabled:!!book&&$('claim-photos').checked});
     try{
       if(!book&&result.book.prefs) for(const key of prefKeys){
         const v=result.book.prefs[key];
@@ -188,12 +268,27 @@ export function claim(identity,read,write,social,sync){
   function preview(){
     screen('Your profile',`<small>Visible to mutual friends</small><div id="own-profile"></div>
       ${action('edit','Edit profile',true)}<small>Private · Account sync</small>
-      <div id="sync-summary"></div>${action('logout','Sign out')}`);
+      <div id="sync-summary"></div>
+      ${cloud?.saved||cloud?.recent?'<small>'+photoInfo+'</small><small role="status" id="sync-photo-status"></small>'+action('photos',enabled?'Turn off snapshot sync':'Sync eligible snapshots')+(enabled?action('retry-photos','Check for eligible snapshots'):''):''}${action('logout','Sign out')}`);
     showProfile($('own-profile'),identity.name,identity.profile);
     const summary=$('sync-summary');
     summary.textContent=cloud?[cloud.saved&&'Saved',cloud.recent&&'Recent',cloud.prefs&&'Preferences'].filter(Boolean).join(' · ')||'Local items only':'Sync unavailable';
+    status();
+    if(cloud?.saved||cloud?.recent){
+      on('photos',async()=>{
+        if(busy) throw Error('Sync in progress. Try again in a moment.');
+        if(enabled&&!confirm('Turn off snapshot sync and delete all your cloud snapshots?')) return;
+        pendingSetting=!enabled;
+        await save();
+        if(!$('claim-photos')) return;
+        $('claim-photos').textContent=enabled?'Turn off snapshot sync':'Sync eligible snapshots';
+        if(!error.textContent&&dialog.open) preview();
+      });
+      if(enabled) on('retry-photos',async()=>{attempted.clear();await save()});
+    }
     on('edit',edit);
     on('logout',async()=>{
+      if(busy) throw Error('Sync in progress. Try again in a moment.');
       if(!confirm('Sign out on this device? This ends any active chat.')) return;
       await api('logout');
       try{
@@ -203,9 +298,9 @@ export function claim(identity,read,write,social,sync){
         const data=read();
         if(cloud?.saved) for(const [key,row] of Object.entries(data.saved)){
           if(!row.photo) delete data.saved[key];
-          else data.saved[key]={key,photo:row.photo,time:row.time};
+          else data.saved[key]={key,photo:row.photo,time:row.time,photoTime:row.photoTime,synced:row.synced};
         }
-        if(cloud?.recent) data.recent=data.recent.filter(r=>r.photo).map(({key,time,photo,photoTime})=>({key,time,photo,photoTime}));
+        if(cloud?.recent) data.recent=data.recent.filter(r=>r.photo).map(({key,time,photo,photoTime,synced})=>({key,time,photo,photoTime,synced}));
         localStorage.setItem('hello.localOnly.'+identity.scope,JSON.stringify(data));
         localStorage.removeItem('hello.contacts.'+identity.scope);
         if(cloud?.prefs) for(const key of prefKeys) localStorage.removeItem(key);
@@ -244,15 +339,19 @@ export function claim(identity,read,write,social,sync){
   if(signed){
     panel.innerHTML=action('profile','My profile');
     on('profile',preview);
-    api('book').then(({book,version})=>{
+    api('book').then(({book,version,photos:refs,enabled:active})=>{
+      enabled=active;
+      photos=refs;
       revision=version;
       const localKey='hello.localOnly.'+identity.scope;
       const data=merge(JSON.parse(localStorage.getItem(localKey))||read(),book);
+      applyPhotos(data,book,photos,active);
       if(!write(data)) return;
       localStorage.removeItem(localKey);
       cloud=book;
       last=JSON.stringify(transfer(data,cloud));
-      if(book.saved) $('contact-note').textContent='Your private saves sync to your account. Snapshots stay on this device.';
+      status();
+      if(enabled) save();
       const start=sessionStorage.getItem('hello.profile.open');
       sessionStorage.removeItem('hello.profile.open');
       if(start){$('open-book').click();if(start==='create')edit();else preview()}

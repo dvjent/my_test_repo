@@ -8,9 +8,10 @@ export function connections(startVideo){
   function avatar(node,row,saved){
     if(row.profile&&!saved?.photo){node.innerHTML=pet(row.profile.pet);return}
     node.textContent=(row.name.match(/[A-Z]/g)||[]).join('');
-    if(typeof saved?.photo!=='string' || !saved.photo.startsWith('data:image/jpeg;base64,')) return;
+    if(typeof saved?.photo!=='string' || !(saved.photo.startsWith('data:image/jpeg;base64,')||/^\/account-photo\/[a-f0-9]{64}$/.test(saved.photo))) return;
     const img=new Image();
     img.alt='';
+    img.onerror=()=>{if(img.parentNode===node) node.textContent=(row.name.match(/[A-Z]/g)||[]).join('')};
     img.src=saved.photo;
     node.replaceChildren(img);
   }
@@ -29,6 +30,8 @@ export function connections(startVideo){
     $('open-book').classList.toggle('has-requests',count>0);
     $('open-book').setAttribute('aria-label',count?'Connections, '+count+' incoming requests':'Connections');
     $('requests').textContent='Requests'+(count?' '+count:'');
+    $('allow-cloud').checked=!!social?.cloudPermission;
+    $('allow-cloud').disabled=!social?.snapshots||busy;
     $('allow-snapshots').checked=!!social?.snapshots;
     $('allow-snapshots').disabled=!social||busy;
     $('allow-requests').checked=!!social?.requests;
@@ -149,6 +152,7 @@ export function connections(startVideo){
     }else text.textContent='Match again to send a request.';
   }
   $('allow-video').onchange=e=>sync({action:'video-setting',value:e.target.checked});
+  $('allow-cloud').onchange=e=>sync({action:'cloudPermission',value:e.target.checked});
   $('allow-snapshots').onchange=e=>sync({action:'snapshots',value:e.target.checked});
   $('allow-requests').onchange=e=>sync({action:'requests',value:e.target.checked});
   $('share-online').onchange=e=>sync({action:'visible',value:e.target.checked});
@@ -166,14 +170,14 @@ export function connections(startVideo){
     for(const row of recent) if(row.photoTime<=cutoff) delete row.photo;
     return {enabled,saved:data?.saved||{},recent};
   }
-  function write(data){
+  function write(data,silent=false){
     try{localStorage.setItem(storage,JSON.stringify(data))}
     catch{
       $('book-error').textContent='Could not save. Check storage permissions or free some space.';
       return false;
     }
     refresh();
-    accountChanged?.();
+    if(!silent) accountChanged?.();
     return true;
   }
   function refresh(){
@@ -387,7 +391,8 @@ export function connections(startVideo){
       delete recent.memo;
       if(!keep) delete recent.photo;
     }
-    data.saved[key]={key,name,time,ticket,photo,alias:$('alias').value.trim(),memo:$('memo').value.trim()};
+    const source=data.saved[key]?.photo===photo?data.saved[key]:recent;
+    data.saved[key]={key,name,time,ticket,photo,synced:photo?source?.synced:undefined,photoTime:photo?source?.photoTime:undefined,alias:$('alias').value.trim(),memo:$('memo').value.trim()};
     if(write(data)){
       if(!keep && active?.key===key) cancelPhoto();
       done();
@@ -443,9 +448,10 @@ export function connections(startVideo){
         const photo=allowed===true && !$('stage').classList.contains('shielded') && thumbnail($('remote'));
         if(photo){
           entry.photo=photo;
+          delete entry.synced;
           delete entry.photoTime;
           const saved=data.saved[entry.key];
-          if(saved) saved.photo=photo;
+          if(saved){saved.photo=photo;delete saved.synced;delete saved.photoTime}
           write(data);
           return;
         }
@@ -461,6 +467,7 @@ export function connections(startVideo){
       const entry={...session};
       if(prior?.photo){
         entry.photo=prior.photo;
+        entry.synced=prior.synced;
         entry.photoTime=prior.photoTime??prior.time;
       }
       data.recent=[entry,...data.recent.filter(r=>r.key!==entry.key)].slice(0,50);

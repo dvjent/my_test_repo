@@ -1,0 +1,74 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {merge,transfer} from '../claim.js';
+
+test('claim and reload keep device photos separate from synced contacts',()=>{
+  const row={key:'a'.repeat(32),name:'Sam',time:Date.now()};
+  for(const saved of [true,false]) for(const recent of [true,false]){
+    const local={enabled:true,saved:{[row.key]:{...row,...(saved?{photo:'saved'}:{})}},
+      recent:[{...row,...(recent?{photo:'recent',photoTime:row.time-1000}:{})}]};
+    const book=transfer(local,{saved:true,recent:true});
+    const clean=structuredClone(book);
+    for(let i=0;i<2;i++){
+      merge(local,book);
+      assert.equal(local.saved[row.key].photo,saved?'saved':undefined);
+      assert.equal(local.recent[0].photo,recent?'recent':undefined);
+      assert.equal(local.recent[0].photoTime,recent?row.time-1000:undefined);
+      assert.deepEqual(book,clean);
+      assert.deepEqual(transfer(local,book),clean);
+    }
+    const other=merge({saved:{},recent:[]},book);
+    assert.equal(other.recent[0].photo,undefined);
+    assert.equal(other.saved[row.key].photo,undefined);
+  }
+});
+
+import {DatabaseSync} from 'node:sqlite';
+import {accountStore} from '../accounts.js';
+import {friendStore} from '../friends.js';
+import {contactKey} from '../guest.js';
+
+// Synthetic solid-color 96px JPEG.
+const photo='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABgAGADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAYH/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8ArQGULQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/9k=';
+test('snapshot sync checks both permissions, ownership, expiry, revocation and removal',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec("CREATE TABLE settings(name TEXT PRIMARY KEY,value TEXT); INSERT INTO settings VALUES('googleClientId','123-test.apps.googleusercontent.com')");
+  const a=accountStore(db,()=>false,async jwt=>jwt);
+  const f=friendStore(db,()=>false,()=>false,a);
+  const owner=a.identify('device'),partner=a.identify('other');
+  const key=contactKey(owner,partner),scope=a.describe(owner).scope;
+  const row={key,time:Date.now(),ticket:f.ticket(owner,partner),name:'Test'};
+  const book={saved:{[key]:row},recent:[row]};
+  let cookie;
+  const call=async data=>(await a.action('device',cookie,scope,data,f.photoPartner)).body;
+  const {nonce}=await call({op:'begin'});
+  const {proof}=await call({op:'verify',challenge:nonce,credential:'demo'});
+  cookie=(await a.action('device',null,scope,{op:'finish',challenge:proof,name:'Fox',book})).cookie;
+  const upload=version=>call({op:'photos',version,items:[{key,photo,taken:row.time}]});
+  await assert.rejects(upload(1));
+  await call({op:'sync',version:1,book,enabled:true});
+  assert.deepEqual((await upload(2)).allowed,[]);
+  const permit=value=>f.change(partner,{action:'cloudPermission',value});
+  permit(true);
+  assert.equal(f.photoPartner(owner,{...row,key:'x'}),undefined);
+  await assert.rejects(call({op:'photos',version:2,items:[{key,photo:'bad',taken:row.time}]}));
+  const {allowed:[{id}]}=await upload(2);
+  assert.ok(a.photo(owner,id));
+  assert.equal(a.photo(partner,id),undefined);
+  assert.equal((await upload(2)).error.includes('Reload'),true);
+  permit(false);
+  assert.equal(a.photo(owner,id),undefined);
+  permit(true);
+  const saved=(await upload(3)).allowed[0];
+  assert.equal(db.prepare('SELECT expires FROM account_photos').get().expires,null);
+  await call({op:'sync',book:{...book,saved:{}},version:4});
+  assert.equal(db.prepare('SELECT expires FROM account_photos').get().expires,row.time+604800000);
+  db.exec('UPDATE account_photos SET expires=1');
+  assert.equal(a.photo(owner,saved.id),undefined);
+  a.prune();
+  assert.equal(db.prepare('SELECT * FROM account_photos').get(),undefined);
+  await upload(5);
+  assert.deepEqual((await call({op:'sync',book,version:6,enabled:false})).photos,[]);
+  assert.equal(db.prepare('SELECT * FROM account_photos').get(),undefined);
+  db.close();
+});

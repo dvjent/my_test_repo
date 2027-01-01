@@ -1,4 +1,4 @@
-// This data URL stays in the browser's saved address book.
+// Capture locally. Account sync checks permissions separately.
 export function thumbnail(video){
   const track=video.srcObject?.getVideoTracks()[0];
   const w=video.videoWidth,h=video.videoHeight,s=Math.min(w,h);

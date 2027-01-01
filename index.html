@@ -1387,13 +1387,15 @@ dialog #topics #topic-count{margin-right:auto}
     <div id="friend-privacy" hidden>
       <h3>Friend privacy</h3>
       <label>Allow snapshots of me<input type="checkbox" role="switch" id="allow-snapshots" disabled></label>
-      <small>Partners can keep one small frame on their device when saving you or automatically after 10 seconds with Recent enabled. Turning this off prevents new snapshots in the app. Existing copies remain.</small>
+      <small>Partners can keep one small frame on their device when saving you or automatically after 10 seconds with Recent enabled. Turning this off prevents new snapshots in the app. Existing local copies remain.</small>
+      <label>Allow cloud copies of me<input type="checkbox" role="switch" id="allow-cloud" disabled></label>
+      <small>Let past and future partners privately sync existing and new snapshots of you across devices. Turning this off deletes these server copies.</small>
       <label>Allow friend requests<input type="checkbox" role="switch" id="allow-requests" disabled></label>
       <small>Only people you matched with in the last 7 days can ask. Turning this off stops new requests. Existing requests can still be answered.</small>
       <label>Allow video invitations<input type="checkbox" role="switch" id="allow-video" disabled></label>
       <small>Mutual friends only. Invitations expire after 60 seconds. Turning this off leaves messages available.</small>
       <label>Show friends when I’m online<input type="checkbox" role="switch" id="share-online" disabled></label>
-      <small>Only mutual friends can see when this browser is on the site. Your private saves and notes stay on this device.</small>
+      <small>Only mutual friends can see when this browser is on the site. Your private saves and notes are hidden from partners.</small>
     </div>
     <input type="search" id="book-search" placeholder="Search connections" aria-label="Search connections">
     <div id="history-nav" hidden>
@@ -1404,7 +1406,7 @@ dialog #topics #topic-count{margin-right:auto}
     <div id="people"></div>
     <div id="history-options">
       <label><input type="checkbox" id="remember"> Keep recent connections</label>
-      <small>After 10 seconds, keep up to 50 partners and available snapshots on this browser for 7 days. Star to keep in Saved. Turning this off clears Recent.</small>
+      <small>After 10 seconds, keep up to 50 partners and available snapshots for 7 days. Star to keep in Saved. Turning this off clears Recent.</small>
       <button id="clear-recent">Clear history</button>
     </div>
   </div>

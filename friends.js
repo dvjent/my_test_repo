@@ -6,6 +6,7 @@ const week=7*86400000;
 export function friendStore(db,blocked,banned,accounts){
   db.exec(`
     CREATE TABLE IF NOT EXISTS video_opt_out(owner TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS photo_permission(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS snapshot_opt_out(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS friend_options(
       owner TEXT PRIMARY KEY, requests INTEGER NOT NULL, visible INTEGER NOT NULL);
@@ -27,14 +28,14 @@ export function friendStore(db,blocked,banned,accounts){
     const body=cipher.update(JSON.stringify([partner,Date.now()+week]));
     return Buffer.concat([iv,body,cipher.final(),cipher.getAuthTag()]).toString('base64url');
   }
-  function resolve(viewer,token){
+  function resolve(viewer,token,proofOnly=false){
     try{
       const data=Buffer.from(token,'base64url');
       const decipher=createDecipheriv('aes-256-gcm',secret,data.subarray(0,12));
       decipher.setAAD(Buffer.from(viewer));
       decipher.setAuthTag(data.subarray(-16));
       const [user,expires]=JSON.parse(Buffer.concat([decipher.update(data.subarray(12,-16)),decipher.final()]));
-      if(expires>Date.now()) return user;
+      if(proofOnly||expires>Date.now()) return user;
     }catch{}
   }
   const key=(a,b)=>[a,b].sort().join(':');
@@ -64,6 +65,13 @@ export function friendStore(db,blocked,banned,accounts){
   }
   const optedOut=db.prepare('SELECT 1 FROM snapshot_opt_out WHERE owner=?');
   const allowsSnapshot=user=>!optedOut.get(user);
+  const permits=db.prepare('SELECT 1 FROM photo_permission WHERE owner=?');
+  // Past match proof never extends the seven-day friend request window.
+  function photoPartner(viewer,row){
+    const other=row.ticket && resolve(viewer,row.ticket,true);
+    if(other && contactKey(viewer,other)===row.key && permits.get(other) &&
+       allowsSnapshot(other) && !blocked(viewer,other) && !banned(other)) return other;
+  }
   const preferences=user=>options.get(user)??{requests:1,visible:1};
   const limits=db.prepare('SELECT * FROM friend_limits WHERE owner=?');
   function limitUntil(quota){
@@ -81,7 +89,7 @@ export function friendStore(db,blocked,banned,accounts){
         ...(profile?{profile}:{}),state,time:row.changed,
         online:state==='friends' && !!preferences(other).visible && isOnline(other)});
     }
-    return {videoEnabled:video.enabled(user),video:video.read(user),calls:calls.list(user,items),limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
+    return {videoEnabled:video.enabled(user),video:video.read(user),calls:calls.list(user,items),limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),cloudPermission:!!permits.get(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
   }
   const listeners=new Map();
   function notify(user){
@@ -113,8 +121,16 @@ export function friendStore(db,blocked,banned,accounts){
     const now=Date.now();
     if(banned(user)) return false;
     if(action==='calls-read'||action==='calls-clear') return calls.manage(user,action,through);
+    if(action==='cloudPermission'){
+      if(typeof value!=='boolean'||(value&&!allowsSnapshot(user))) return false;
+      if(value) db.prepare('INSERT OR IGNORE INTO photo_permission VALUES(?)').run(user);
+      else revoke(user);
+      notify(user);
+      return true;
+    }
     if(action==='snapshots'){
       if(typeof value!=='boolean') return false;
+      if(!value) revoke(user);
       db.prepare(value?'DELETE FROM snapshot_opt_out WHERE owner=?':
         'INSERT OR IGNORE INTO snapshot_opt_out(owner) VALUES(?)').run(user);
       notify(user);
@@ -173,7 +189,11 @@ export function friendStore(db,blocked,banned,accounts){
     db.prepare('DELETE FROM friend_limits WHERE since<=?').run(Date.now()-3600000);
   }
   prune();
-  return {notifyFriends,video,completeCall:calls.record,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+  function revoke(user){
+    db.prepare('DELETE FROM photo_permission WHERE owner=?').run(user);
+    accounts?.forgetSubject(user);
+  }
+  return {photoPartner,notifyFriends,video,completeCall:calls.record,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
 }
 
 // Independent rows let each browser identity read or clear its own history.

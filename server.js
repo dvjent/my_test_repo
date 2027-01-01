@@ -100,7 +100,7 @@ async function accountRequest(req,res){
       if(body.length>800000) return res.writeHead(413).end();
     }
     const browser=browserId(req);
-    const result=await accounts.action(browser,loginCookie(req),req.headers['x-guest'],JSON.parse(body));
+    const result=await accounts.action(browser,loginCookie(req),req.headers['x-guest'],JSON.parse(body),friends.photoPartner);
     if(result.cookie!==undefined){
       res.setHeader('Set-Cookie','claim_session='+result.cookie+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+
         (result.cookie?2592000:0)+(secure?'; Secure':''));
@@ -112,6 +112,15 @@ async function accountRequest(req,res){
   }catch{res.writeHead(400).end('{"error":"Could not verify this request. Please try again."}')}
 }
 const server = createServer((req,res) => {
+  if(req.url.startsWith('/account-photo/')){
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    if(req.method!=='GET'||!declared(req)||!loginCookie(req)) return res.writeHead(403).end();
+    const image=accounts.photo(identity(req),req.url.slice('/account-photo/'.length));
+    if(!image) return res.writeHead(404).end();
+    return res.writeHead(200,{'Content-Type':'image/jpeg'}).end(image);
+  }
   if(req.url==='/account') return accountRequest(req,res);
   if(req.method==='GET' && req.url==='/guest' && declared(req)){
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store'});
