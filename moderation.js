@@ -1,3 +1,4 @@
+import {accountStore,validClient} from './accounts.js';
 import {friendStore} from './friends.js';
 import {engagement} from './engagement.js';
 import {defaultTopicLimit} from './topics.js';
@@ -300,7 +301,9 @@ const checkBan=db.prepare('SELECT 1 FROM bans WHERE subject=?');
 const pair=(a,b)=>[a,b].sort().join(':');
 export const blocked=(a,b)=>!!checkBlock.get(pair(a,b),Date.now());
 export const banned=user=>!!checkBan.get(user);
-export const friends=friendStore(db,blocked,banned);
+export const accounts=accountStore(db,banned);
+export const friends=friendStore(db,blocked,banned,accounts);
+setInterval(()=>accounts.prune(),60000).unref();
 setInterval(()=>friends.prune(),3600000).unref();
 const expire=db.prepare('DELETE FROM blocks WHERE expires<=?');
 expire.run(Date.now());
@@ -385,6 +388,13 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     data=JSON.parse(body);
     if(!data || typeof data!=='object') return reply(400);
   }catch{return reply(400);}
+  if(path==='google-client'){
+    if(data.id!==undefined){
+      if(process.env.GOOGLE_CLIENT_ID||!validClient(data.id)) return reply(400);
+      db.prepare("INSERT OR REPLACE INTO settings VALUES('googleClientId',?)").run(data.id);
+    }
+    return reply(200,{id:accounts.client(),fixed:!!process.env.GOOGLE_CLIENT_ID});
+  }
   if(path==='forgot') return reply(requestReset(data.email));
   if(['login','change','reset'].includes(path)){
     const reset=path==='reset';

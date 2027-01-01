@@ -107,6 +107,10 @@ with sync_playwright() as pw:
     a.press('#dm-input','Enter')
     expect(b.locator('.dm-quote')).to_contain_text('Reply 1')
     assert b.evaluate("document.getElementById('book').scrollWidth<=document.getElementById('book').clientWidth")
+    # Wait for the receipt refresh before targeting the quote on touch screens.
+    b.locator('#dm-log').evaluate('log=>log.scrollTop=log.scrollHeight')
+    expect(a.locator('#dm-log .dm-row').last).to_contain_text('Specific reply')
+    expect(a.locator('#dm-log time').last).to_contain_text('Read')
     b.tap('.dm-quote')
     expect(b.locator('.dm-highlight')).to_contain_text('Reply 1')
     b.fill('#dm-input','Unsent draft')

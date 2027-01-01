@@ -1,4 +1,4 @@
-import {guestName,contactKey} from './guest.js';
+import {contactKey} from './guest.js';
 import {recentPairs,scoreMatch,waitHistory} from './matching.js';
 import {topicPresence} from './trends.js';
 import {readingLanguages,translateIncoming} from './translation.js';
@@ -7,7 +7,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,peerAddress,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
+import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
@@ -84,17 +84,45 @@ function declared(req){
   const id=browserId(req);
   return !!id && req.headers.cookie.split(/; */).includes('adult_session='+declaration(id));
 }
+const loginCookie=req=>req.headers.cookie?.match(/(?:^|; *)claim_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+const identity=req=>accounts.identify(browserId(req)||randomUUID(),loginCookie(req));
+async function accountRequest(req,res){
+  const secure=!!env.ANNOUNCED_ADDRESS||req.headers['x-forwarded-proto']==='https';
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('Content-Type','application/json');
+  if(!declared(req)||req.method!=='POST'||req.headers['content-type']!=='application/json'||
+    req.headers.origin!==(secure?'https://':'http://')+req.headers.host) return res.writeHead(403).end();
+  try{
+    let body='';
+    req.setEncoding('utf8');
+    for await(const piece of req){
+      body+=piece;
+      if(body.length>800000) return res.writeHead(413).end();
+    }
+    const browser=browserId(req);
+    const result=await accounts.action(browser,loginCookie(req),req.headers['x-guest'],JSON.parse(body));
+    if(result.cookie!==undefined){
+      res.setHeader('Set-Cookie','claim_session='+result.cookie+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+
+        (result.cookie?2592000:0)+(secure?'; Secure':''));
+      for(const ws of sockets.clients) if(ws.browser===browser) ws.close(4004,'Session changed');
+      for(const stream of subscribers) if(stream.browser===browser) stream.end();
+    }
+    if(result.body.updated) friends.notifyFriends(identity(req));
+    res.writeHead(result.status||200).end(JSON.stringify(result.body));
+  }catch{res.writeHead(400).end('{"error":"Could not verify this request. Please try again."}')}
+}
 const server = createServer((req,res) => {
+  if(req.url==='/account') return accountRequest(req,res);
   if(req.method==='GET' && req.url==='/guest' && declared(req)){
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store'});
-    const user=createHash('sha256').update(browserId(req)).digest('hex');
-    return res.end(JSON.stringify({name:guestName(user),scope:contactKey(user,user)}));
+    const user=identity(req);
+    return res.end(JSON.stringify(accounts.describe(user)));
   }
   if(req.url==='/friends'||req.url==='/direct'){
     const direct=req.url==='/direct';
     res.setHeader('Cache-Control','private, no-store');
     if(!declared(req)) return res.writeHead(403).end();
-    const user=createHash('sha256').update(browserId(req)).digest('hex');
+    const user=identity(req);
     if(banned(user) || req.headers['x-guest']!==contactKey(user,user)) return res.writeHead(403).end();
     const reply=()=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(friends.read(user)));
     if(!direct && req.method==='GET') return reply();
@@ -219,10 +247,11 @@ const server = createServer((req,res) => {
       'X-Accel-Buffering':'no'});
     const id=browserId(req);
     const disconnect=id && trends.connect(id);
-    const viewer=createHash('sha256').update(id||randomUUID()).digest('hex');
+    const viewer=identity(req);
     const before=activity.online;
     const leave=activity.enter(viewer);
     res.write(snapshot());
+    res.browser=id;
     subscribers.add(res);
     if(activity.online!==before) schedulePresence();
     const unsubscribe=declared(req) && !banned(viewer) ? friends.subscribe(viewer,()=>{
@@ -250,7 +279,10 @@ const server = createServer((req,res) => {
   }
   res.writeHead(200,{'Content-Type':file[0]+'; charset=utf-8','Cache-Control':'no-store',
     'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
-    'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'"});
+    'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; "+
+      (file[1]===files.get('/')[1]&&accounts.client()?
+        "script-src 'self' https://accounts.google.com/gsi/client; frame-src 'self' https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/; style-src 'unsafe-inline' https://accounts.google.com/gsi/style":
+        "style-src 'unsafe-inline'")});
   res.end(file[1]);
 });
 const waiting = new Set();
@@ -319,7 +351,7 @@ function reserveSearch(user,v,remaining){
   else dequeue(peer,false,true);
   peer.held=v.invite;
   peer.send({event:'friendInvite',invite:v.invite,id:v.id,remaining,
-    contact:{key:contactKey(user,v.from),name:guestName(v.from)}});
+    contact:{key:contactKey(user,v.from),name:accounts.name(v.from)}});
   broadcast();
   return ()=>{
     if(peer.held!==v.invite) return;
@@ -440,7 +472,7 @@ function connectPair(peer,other,shared,language,friendship=null,caller=null){
     member.target = {id:match.id,user:partner.user};
     member.signals=0;
     member.send({event:'matched',match:match.id,
-      contact:{key:contactKey(member.user,partner.user),name:guestName(partner.user),ticket:friends.ticket(member.user,partner.user)},
+      contact:{key:contactKey(member.user,partner.user),name:accounts.name(partner.user),ticket:friends.ticket(member.user,partner.user)},
       reactions,liveReactions,sameCountry:match.sameCountry,flag:partner.flag,shared,language,mode:match.mode,
       ...(p2p?{offerer:member===peer,iceServers:iceServers()}:{})});
   }
@@ -485,7 +517,8 @@ const sockets = new WebSocketServer({server,path:'/random',maxPayload:1048576,ve
   declared(req) && (origin==='https://'+req.headers.host || origin==='http://'+req.headers.host)});
 function requireState(ok){ if(!ok) throw Error('Invalid call state'); }
 sockets.on('connection', (ws,req) => {
-  const user=createHash('sha256').update(browserId(req) || randomUUID()).digest('hex');
+  const user=identity(req);
+  ws.browser=browserId(req);
   ws.user=user;
   if(banned(user)) return ws.close(4003,'Banned');
   if(sockets.clients.size>12) return ws.close(1013);
@@ -719,6 +752,7 @@ sockets.on('connection', (ws,req) => {
   }
   ws.on('message',async raw=>{
     if(ws.readyState!==1) return;
+    if(loginCookie(req)&&identity(req)!==user) return ws.close(4004,'Session expired');
     let message;
     try{message=JSON.parse(raw)}catch{return ws.close(1007)}
     if(message?.op==='autoNext'){

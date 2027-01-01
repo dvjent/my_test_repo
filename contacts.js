@@ -1,3 +1,4 @@
+import {claim,pet,showProfile} from './claim.js';
 import {thumbnail} from './snapshot.js';
 import {inbox} from './inbox.js';
 // Local address book. Names can collide, so every lookup uses the pair key.
@@ -5,6 +6,7 @@ export function connections(startVideo){
   const $=id=>document.getElementById(id);
   let canCapture,captureVersion=0;
   function avatar(node,row,saved){
+    if(row.profile&&!saved?.photo){node.innerHTML=pet(row.profile.pet);return}
     node.textContent=(row.name.match(/[A-Z]/g)||[]).join('');
     if(typeof saved?.photo!=='string' || !saved.photo.startsWith('data:image/jpeg;base64,')) return;
     const img=new Image();
@@ -14,6 +16,7 @@ export function connections(startVideo){
   }
   const panel=$('book'),pill=$('partner-name'),search=$('book-search'),remember=$('remember');
   let storage,active,timer,editing,fromList,tab='recent',seen;
+  let accountChanged;
   let scope,social,busy=false,version=0;
   const unavailable=new Map();
   const relationship=key=>social?.items.find(item=>item.key===key);
@@ -170,6 +173,7 @@ export function connections(startVideo){
       return false;
     }
     refresh();
+    accountChanged?.();
     return true;
   }
   function refresh(){
@@ -334,6 +338,7 @@ export function connections(startVideo){
     if(image?.photo) avatar(preview,row,image);
     else preview.replaceChildren();
     $('original').textContent=row.name;
+    showProfile($('friend-profile'),row.name,relationship(row.key)?.profile);
     $('book-error').textContent='';
     $('alias').value=contact?.alias??recent?.alias??'';
     $('memo').value=contact?.memo??recent?.memo??'';
@@ -490,11 +495,12 @@ export function connections(startVideo){
       scope=profile.scope;
       sync();
       storage='hello.contacts.'+profile.scope;
-      try{
+      if(!profile.profile) try{
         for(const key of Object.keys(localStorage))
           if(key.startsWith('hello.contacts.') && key!==storage) localStorage.removeItem(key);
       }catch{}
-      $('my-name').textContent='Your guest name · '+profile.name;
+      $('my-name').textContent=profile.profile?'@'+profile.name:'Your guest name · '+profile.name;
+      accountChanged=claim(profile,read,write,()=>social,sync);
       $('open-book').hidden=false;
       write(read());
       recognize();

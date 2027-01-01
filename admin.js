@@ -30,6 +30,12 @@ function signedIn(ok){
   const changed=authenticated!==ok;
   authenticated=ok;
   if(changed) refreshPairs();
+  if(changed&&ok) request('google-client').then(result=>{
+    if(!result) return;
+    $('google-client').value=result.id;
+    $('save-google').disabled=$('google-client').disabled=result.fixed;
+    $('google-status').textContent=result.id?'Configured':'Disabled until configured.';
+  });
   if(!ok){
     clearTimeout(activityTimer);
     activityTimer=null;
@@ -406,6 +412,15 @@ $('session-timeout').onsubmit=async event=>{
   if(!result) return;
   timeoutEdited=false;
   $('idle-result').textContent='Saved. You’ll be signed out after '+result.minutes+' minute'+(result.minutes===1?'':'s')+' of inactivity.';
+};
+$('save-google').onclick=async()=>{
+  const id=$('google-client').value.trim();
+  if(!/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(id)){
+    $('google-status').textContent='Enter a valid public Web client ID.';return;
+  }
+  if(!confirm('Use this Web client ID for Google sign-in?')) return;
+  const result=await request('google-client',{id});
+  $('google-status').textContent=result?'Saved. Reload the site to test sign-in.':'Could not save the client ID.';
 };
 $('logout').onclick=async()=>{if(await request('logout')) signedIn(false);};
 $('filter').onchange=()=>{page=0;load();};

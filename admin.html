@@ -253,6 +253,12 @@ header{min-height:84px;height:auto;padding:12px 0}
   </details>
 </section>
 <section id="appearance">
+  <details><summary>Google sign-in · Claim Your Name</summary>
+    <p>Use a Google OAuth Web application with https://omegle18.me as an authorized JavaScript origin. Enter only the public client ID. Changing it affects sign-in for all accounts.</p>
+    <label>Web client ID <input id="google-client" autocomplete="off" placeholder="…apps.googleusercontent.com"></label>
+    <button id="save-google" type="button">Enable Google sign-in</button>
+    <small role="status" id="google-status"></small>
+  </details>
   <nav>
     <label for="splash"><b>Splash animation</b></label>
     <select id="splash">

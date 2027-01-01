@@ -3,7 +3,7 @@ import {directMessages} from './direct.js';
 import {contactKey,guestName} from './guest.js';
 
 const week=7*86400000;
-export function friendStore(db,blocked,banned){
+export function friendStore(db,blocked,banned,accounts){
   db.exec(`
     CREATE TABLE IF NOT EXISTS video_opt_out(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS snapshot_opt_out(owner TEXT PRIMARY KEY);
@@ -76,7 +76,9 @@ export function friendStore(db,blocked,banned){
       const other=partner(row,user);
       if(banned(other)||blocked(user,other)) continue;
       const state=row.state==='friends'?'friends':user===row.sender?'sent':'incoming';
-      items.push({...(state==='friends'?dm.summary(row.id,other):{}),id:row.id,key:contactKey(user,other),name:guestName(other),state,time:row.changed,
+      const profile=state==='friends'?accounts?.publicProfile(other):null;
+      items.push({...(state==='friends'?dm.summary(row.id,other):{}),id:row.id,key:contactKey(user,other),name:accounts?.name(other)??guestName(other),
+        ...(profile?{profile}:{}),state,time:row.changed,
         online:state==='friends' && !!preferences(other).visible && isOnline(other)});
     }
     return {videoEnabled:video.enabled(user),video:video.read(user),calls:calls.list(user,items),limitUntil:limitUntil(limits.get(user)),snapshots:allowsSnapshot(user),requests:!!prefs.requests,visible:!!prefs.visible,items};
@@ -171,7 +173,7 @@ export function friendStore(db,blocked,banned){
     db.prepare('DELETE FROM friend_limits WHERE since<=?').run(Date.now()-3600000);
   }
   prune();
-  return {video,completeCall:calls.record,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
+  return {notifyFriends,video,completeCall:calls.record,allowsSnapshot,ticket,message,change,subscribe,remove,prune,read:user=>snapshot(user,id=>listeners.has(id))};
 }
 
 // Independent rows let each browser identity read or clear its own history.

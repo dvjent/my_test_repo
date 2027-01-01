@@ -862,6 +862,31 @@ dialog #topics #topic-count{margin-right:auto}
 #open-book{position:relative}
 #open-book.has-requests:after{content:"";position:absolute;right:-2px;top:-2px;background:#fc526e;width:10px;height:10px;border:2px solid var(--panel,#fff);border-radius:50%}
 #guest-row,#friend-action,#friend-privacy label{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#claim-access,.claim-head,#book .claim-pick,.claim-row{display:flex;align-items:center;gap:9px}
+#claim-access{margin-bottom:12px}
+#book #claim-access button{padding:9px 12px}
+#claim-access .primary{flex:1}
+#claim-dialog{color:inherit;background:var(--panel,#fff);border:1px solid var(--line,#dddbea);padding:20px;border-radius:22px;width:min(414px,95vw);max-height:92dvh;text-align:left;overflow:auto;overflow-wrap:anywhere;margin:auto}
+#claim-dialog::backdrop{background:#10102480}
+#book #claim-close{border-radius:50%;padding:0;width:36px;height:36px;font-size:22px}
+#claim-content{margin-top:14px;font:15px/1.4 Arial}
+#book #claim-content>button{width:100%;margin:8px 0 0;min-height:44px}
+#book #claim-content label{margin-top:12px}
+#book #claim-content .claim-pick{padding:8px 0;margin:0;cursor:pointer}
+#claim-dialog .claim-pick input{width:19px;height:19px;flex:none;accent-color:#6448e9;margin:0}
+#claim-content p{font:14px/1.45 Arial;margin:10px 0}
+#book #claim-error{color:#ba3141}
+.dark #book #claim-error{color:#ff98a6}
+.claim-row{flex-wrap:wrap;gap:5px}
+#book .claim-row button{padding:8px;font-size:13px}
+#book .claim-avatar{padding:3px;background:transparent;border-radius:50%;border:2px solid transparent}
+#book .claim-avatar[aria-pressed=true]{border-color:#7757ef}
+#book .claim-tag[aria-pressed=true]{background:#6448e9;color:white}
+#book .pet{width:44px;height:44px;flex:none;display:block}
+#book .claim-head .pet{width:62px;height:62px}
+#book .claim-head{padding:12px;background:var(--raised,#f2efff);border-radius:15px;margin:8px 0}
+#book .claim-head small{margin:2px 0}
+#friend-profile,#own-profile{overflow-wrap:anywhere;white-space:pre-wrap}
 #guest-row{margin:7px 0 13px}
 #guest-row #my-name{margin:0;font-size:13px}
 #book #privacy-book{padding:8px 9px;font-size:13px;gap:4px;color:var(--accent,#5138d6)}
@@ -1357,6 +1382,7 @@ dialog #topics #topic-count{margin-right:auto}
   </section>
   <div id="directory">
     <div id="guest-row"><div id="my-name"></div><button id="privacy-book" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>Privacy</button></div>
+    <div id="claim-access" hidden></div>
     <div id="book-tabs"><button id="recent">Recent</button><button id="saved">Saved</button><button id="friends-tab">Friends</button><button id="requests">Requests</button></div>
     <div id="friend-privacy" hidden>
       <h3>Friend privacy</h3>
@@ -1383,15 +1409,19 @@ dialog #topics #topic-count{margin-right:auto}
     </div>
   </div>
   <form id="contact-form" hidden>
-    <div id="original"></div>
+    <div id="original"></div><div id="friend-profile" hidden></div>
     <div id="friend-action"></div>
     <label hidden id="photo-option"><span id="photo-preview"></span><input id="keep-photo" type="checkbox"><span id="photo-label"></span></label>
     <label>Private nickname<input id="alias" maxlength="40" placeholder="Add a nickname" autocomplete="off"></label>
     <label>Private note<textarea id="memo" maxlength="240" rows="3" placeholder="What would you like to remember?"></textarea></label>
-    <small>Only on this browser. Your partner won’t see your edits or receive a notification.</small>
+    <small id="contact-note">Only on this browser. Your partner won’t see your edits or receive a notification.</small>
     <div class="book-head"><button type="button" id="back-book">Cancel</button><button id="keep">Save connection</button></div>
     <button type="button" id="remove-contact">Remove from Saved</button>
   </form>
+  <dialog id="claim-dialog" aria-labelledby="claim-title">
+    <div class="book-head"><h2 id="claim-title"></h2><button id="claim-close" type="button" aria-label="Close profile">×</button></div>
+    <div id="claim-content"></div><small role="alert" id="claim-error"></small>
+  </dialog>
   <small id="book-error" role="alert"></small>
 </dialog>
 <footer><span>© 2026 Omegle18.me</span><a href="/privacy" target="_blank" rel="noopener">Privacy disclosure</a></footer>
