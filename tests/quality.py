@@ -39,7 +39,8 @@ def run(browser,mode,directory):
             p.click('#stop')
         for p in pages:
             p.wait_for_selector('#stage.paired')
-            p.wait_for_selector('.quality[data-level]:not([data-level="0"])')
+            expect(p.locator('#badge')).to_have_text('Connected')
+            expect(p.locator('.quality')).to_have_count(0)
             p.evaluate("()=>{window.links=links.filter(pc=>pc.signalingState!=='closed')}")
             assert p.evaluate("links.length")== (1 if mode=='p2p' else 2)
             p.wait_for_function("""()=>links.some(pc=>pc.getSenders().some(s=>
@@ -78,7 +79,7 @@ def run(browser,mode,directory):
           }
         }""")
         pages[0].wait_for_function("()=>sender.getParameters().encodings[0].maxBitrate===180000")
-        expect(pages[0].locator('.quality')).to_have_attribute('data-level','1')
+        expect(pages[0].locator('.quality')).to_have_count(0)
         pages[0].click('#next')
         for page in pages:
             page.wait_for_selector('#search-label')

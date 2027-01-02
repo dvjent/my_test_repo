@@ -3,6 +3,24 @@ import os
 from playwright.sync_api import sync_playwright, expect
 from age import enter_chat_site
 
+def check_tabs(page, selector, ratio, tabs):
+    dialog=page.locator(selector)
+    expect(dialog).to_be_visible()
+    box=dialog.bounding_box()
+    for axis in ('width','height'):
+        assert abs(box[axis]-page.viewport_size[axis]*ratio)<1, box
+    for tab in tabs:
+        page.click('#'+tab)
+        assert dialog.bounding_box()==box, tab
+        assert dialog.evaluate("""d=>[d,...d.querySelectorAll('[role=tabpanel]:not([hidden]),.settings-tabs,#book-tabs')]
+            .every(e=>e.scrollWidth<=e.clientWidth+1)"""), tab
+
+def menu_settings(page, prefix, selector):
+    page.click('#account-toggle')
+    page.click('#menu-settings')
+    expect(page.locator('#book')).to_be_hidden()
+    check_tabs(page,selector,.7,[prefix+'-'+name+'-tab' for name in ('general','devices','topics','chat')])
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
         args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
@@ -30,8 +48,10 @@ with sync_playwright() as pw:
           }
 """)
         enter_chat_site(p,url)
-        p.click('#setup-gear')
-        p.click('#setup-chat-tab')
+        p.click('#open-book')
+        check_tabs(p,'#book',.9,['saved','friends-tab','requests','privacy-book','recent'])
+        p.click('#book-close')
+        menu_settings(p,'setup','#setup-dialog')
         assert p.is_checked('#auto-next')
         slider=p.locator('#sound-volume')
         expect(slider).to_have_value('100')
@@ -81,8 +101,7 @@ with sync_playwright() as pw:
     expect(b.locator('#chat-elapsed')).not_to_have_text('00:00')
     b.wait_for_selector('#stage.paired:not(.shielded)')
     b.tap('#stage')
-    b.tap('#open-devices')
-    b.click('#live-chat-tab')
+    menu_settings(b,'live','#devices')
     b.click('#auto-next')
     b.click('#chat-timer')
     expect(b.locator('#chat-elapsed')).to_be_hidden()

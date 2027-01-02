@@ -310,7 +310,7 @@ with sync_playwright() as pw:
         assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
         assert a.is_enabled('#next')
         badge=a.locator('#badge').bounding_box()
-        assert a.is_visible('header > #badge .quality')
+        assert a.locator('header > #badge .quality').count()==0
         assert a.is_visible('#emoji-toggle')==(width>800)
         assert abs(badge['x']+badge['width']/2-width/2)<1
         assert a.locator('#badge .connected').bounding_box()['width']<=1

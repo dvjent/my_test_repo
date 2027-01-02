@@ -60,7 +60,10 @@ export function connections(startVideo){
       (signed?item('claim-signout','Logout','M10 3H4v18h6M9 12h12m-5-5 5 5-5 5'):'');
     $('menu-history').onclick=()=>directory('recent');
     $('menu-inbox').onclick=()=>mail.open(null,mail.missed()>0);
-    $('menu-settings').onclick=()=>directory('privacy');
+    $('menu-settings').onclick=()=>{
+      toggle.focus({preventScroll:true});
+      $($('local').hidden?'setup-gear':'open-devices').click();
+    };
     if(signed){
       $('availability').onchange=async e=>{
         const value=e.target.value;

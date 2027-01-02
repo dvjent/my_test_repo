@@ -1586,16 +1586,6 @@ async function begin(video){
     rpc('next',null,null,id).catch(failed);
   }
   next.onclick=skip;
-  function showQuality(call,level){
-    call.level=level;
-    if(current!==call || call.reconnecting || !call.stopSampling) return;
-    const bars=call.bars;
-    bars.dataset.level=level;
-    const label='Connection quality · '+['Measuring','Poor','Fair','Good','Excellent'][level];
-    bars.title=label;
-    bars.setAttribute('aria-label',label);
-    if(!bars.isConnected) $('badge').append(bars);
-  }
   function connectionBadge(call,reconnecting){
     if(current!==call) return;
     call.reconnecting=reconnecting;
@@ -1620,7 +1610,6 @@ async function begin(video){
       flag.onerror=()=>flag.remove();
       badge.append(flag);
     }
-    showQuality(call,call.level||0);
     if(startedAt===undefined){
       contacts.begin(call.contact,()=>call.reconnecting?undefined:rpc('snapshot',null,call));
       startedAt=performance.now();
@@ -1731,7 +1720,7 @@ async function begin(video){
       if(!call.stopSampling){
         if(!call.blocking) clearBlur(call);
         report(call,'playing');
-        call.stopSampling=sampleCall(call,data=>report(call,data),level=>showQuality(call,level));
+        call.stopSampling=sampleCall(call,data=>report(call,data));
       }
       $('stage').classList.add('paired');
       connectionBadge(call,!!call.reconnecting);
@@ -1832,11 +1821,8 @@ async function begin(video){
           }
         }
         const call=current={outputs:{},id:m.match,contact:m.contact,flag:m.flag,stream:new MediaStream(),
-          offerer:m.offerer,lastOffer:-Infinity,bars:document.createElement('span')};
+          offerer:m.offerer,lastOffer:-Infinity};
         shield(true);
-        call.bars.className='quality';
-        call.bars.setAttribute('role','img');
-        for(let i=0;i<4;i++) call.bars.append(document.createElement('i'));
         call.recovery=recovery(link=>restartLink(call,link),value=>connectionBadge(call,value),
           ()=>{if(current===call) broken()});
         sameCountry=m.sameCountry;

@@ -78,14 +78,6 @@ button svg,small svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke
 #badge{position:absolute;top:20px;left:20px;font-size:13px;background:#15151da8;padding:9px 14px;border-radius:22px}
 #badge:empty{display:none}
 #badge.recovering:before{background:#ffd16b}
-.quality{display:inline-flex;vertical-align:middle;align-items:flex-end;height:14px;gap:2px;margin-left:9px;color:#bdff7e}
-.quality i{width:3px;height:4px;border-radius:2px;background:currentColor}
-.quality i:nth-child(2){height:7px}
-.quality i:nth-child(3){height:10px}
-.quality i:nth-child(4){height:13px}
-.quality[data-level="1"]{color:#ff938f}
-.quality[data-level="2"]{color:#ffd16b}
-.quality[data-level="0"] i,.quality[data-level="1"] i:nth-child(n+2),.quality[data-level="2"] i:nth-child(n+3),.quality[data-level="3"] i:last-child{background:#ffffff52}
 #badge:before{content:"";display:inline-block;width:8px;height:8px;background:#bdff7e;margin-right:9px;border-radius:50%}
 #alert{color:#a82c41;font-size:15px;margin:14px 0 0}#alert:empty{display:none}
 footer{margin-bottom:0;padding:24px 0;border-top:1px solid #deded6}
@@ -171,7 +163,6 @@ video{pointer-events:none}
   #stage[data-layout=stacked] #block-skip{top:52px}
   #stage:not([data-layout=stacked]) #block-skip{right:52px}
 }
-@container (max-width:305px){#badge:has(.quality){padding-inline:7px}#badge:has(.quality):before{display:none}}
 #notice{pointer-events:none}
 #notice{position:absolute;top:68px;left:50%;transform:translateX(-50%);background:#171621ed;padding:10px 16px;border-radius:18px;font-size:14px;white-space:nowrap}
 #notice:empty{display:none}
@@ -381,7 +372,7 @@ body.in-call{--visible:100dvh}
 .in-call header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .in-call #presence{justify-self:end}
 header #badge{position:static;background:#242338;color:white;padding:9px 14px;display:flex;align-items:center;white-space:nowrap}
-#badge:has(.quality):before{margin:0}
+header #badge:has(.connected):before{margin:0}
 #badge .connected{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #chat-elapsed{margin-left:8px;font-variant-numeric:tabular-nums}
 .dark header #badge{background:#111119}
@@ -542,7 +533,9 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
 @media(max-width:400px){#topics label small{display:none}}
 #badge img{vertical-align:middle;width:20px;height:15px;margin-left:8px;border-radius:2px;box-shadow:0 0 0 1px #fff4}
 #local.unmirrored{transform:none}
-:is(#devices,#setup-dialog){width:min(390px,94%);max-height:92dvh;border:0;border-radius:22px;padding:22px;color:#24232e}
+:is(#devices,#setup-dialog){width:70vw;height:70dvh;max-width:none;max-height:none;border:0;border-radius:22px;padding:clamp(12px,3vw,22px);color:#24232e}
+:is(#devices,#setup-dialog)[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+:is(#devices,#setup-dialog) [role=tabpanel]{overflow:auto;overscroll-behavior:contain;min-width:0}
 :is(#devices,#setup-dialog)::backdrop{background:#161427a8}
 :is(#devices,#setup-dialog) h2{font-size:22px;margin:0}
 :is(#devices,#setup-dialog) label{display:block;font-weight:bold;font-size:14px;margin-top:18px}
@@ -681,10 +674,10 @@ header #badge{position:static;background:#242338;color:white;padding:9px 14px;di
 #auto-translate[aria-pressed=true]:before{background:radial-gradient(circle at 18px 50%,white 5px,transparent 6px),#393077}
 #translation-settings{margin-top:16px;border-top:1px solid var(--line,#dedde6);padding-top:14px}
 @media(max-height:650px){
-  :is(#devices,#setup-dialog):has([role=tabpanel]:not([hidden]) > #chat-settings){padding:12px}
-  .settings-tabs:has([id$="-chat-tab"][aria-selected=true]){margin-bottom:6px}
+  :is(#devices,#setup-dialog){padding:12px}
+  .settings-tabs{margin-bottom:6px}
   #chat-settings #translation-settings{margin-top:6px;padding-top:6px}
-  :is(#live-chat,#setup-chat):not([hidden]) ~ :is(#devices-done,#setup-done){margin-top:8px}
+  :is(#devices-done,#setup-done){margin-top:8px}
 }
 #translation-settings div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #translation-settings strong{font-size:16px;letter-spacing:normal}
@@ -725,7 +718,14 @@ header strong svg,#presence{flex:none}
 @media(max-width:380px){#setup-title{font-size:18px}}
 .settings-tabs{display:flex;padding:4px;background:#f0eef8;border-radius:14px;margin-bottom:18px;gap:4px}
 .settings-tabs button{flex:1;padding-inline:4px;height:40px;border-radius:11px;color:#524e67;background:transparent;font-size:15px}
-@media(max-width:360px){.settings-tabs button{font-size:13px;padding-inline:2px}}
+@media(max-width:480px){
+  .settings-tabs{display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px}
+  .settings-tabs button{font-size:14px;padding-inline:2px}
+  :is(#devices,#setup-dialog) h2{font-size:17px;overflow-wrap:anywhere}
+  #setup-inputs>.row{flex-wrap:wrap}
+  #mini-preview{width:100%;max-height:130px}
+  #topics>.row{flex-wrap:wrap}
+}
 #chat-settings label[for="sound-volume"]{display:flex;justify-content:space-between;margin:6px 2px 0}
 #sound-volume{width:100%;height:32px;margin:0;display:block;accent-color:#8062ff;cursor:pointer}
 #chat-settings :is(#stop-hint,#next-hint){margin:0 0 6px}
@@ -827,6 +827,7 @@ dialog #topics #topic-count{margin-right:auto}
 #partner-name.saved svg{color:#ffcf55;fill:currentColor}
 #partner-name em{font:normal 12px Arial;color:#c1f584;white-space:nowrap}
 #book,#view-profile,#moderator-warning{background:var(--panel,#fff);color:var(--text,#232337);border:1px solid var(--line,#dddbea);padding:21px;border-radius:22px;width:min(418px,94vw);max-height:92dvh;overflow:auto;box-shadow:0 16px 70px #0004;text-align:left}
+#book{width:90vw;height:90dvh;max-width:none;max-height:none;margin:auto;scrollbar-gutter:stable}
 #book::backdrop,#view-profile::backdrop,#moderator-warning::backdrop{background:#0c0a226e}
 #view-profile,#moderator-warning{overflow-wrap:anywhere;font:15px/1.5 Arial}
 #profile-body{white-space:pre-wrap}
@@ -849,13 +850,13 @@ dialog #topics #topic-count{margin-right:auto}
 #book .person small{margin:3px 0 0;font-size:13px}
 #book .person i{font:22px Arial;color:var(--muted,#68677a)}
 #book .person i.gold{color:var(--gold,#d99500)}
-#people{max-height:36dvh;overflow:auto}
+#people{max-height:max(140px,calc(90dvh - 265px));overflow:auto}
 #history-options{margin-top:16px}
 #book #clear-recent,#book #remove-contact{background:none;color:var(--accent,#573fce);margin:8px auto 0;padding:7px}
 #book #book-error:empty{display:none}
 @media(max-width:950px){#open-book span{display:none}#open-book{padding:7px}#partner-name{top:7px;left:7px;padding:9px 10px;font-size:13px;max-width:calc(100% - 110px)}}
 @media(max-width:500px){.in-call header #badge{padding-inline:6px}#open-book{margin-left:0}#greeting{width:auto;flex:1}}
-@media(max-width:540px){#book{margin:auto auto 0;width:100%;max-width:none;padding:18px 18px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}#partner-name em{font-size:11px}}
+@media(max-width:540px){#book{padding:clamp(10px,3.5vw,18px)}#partner-name em{font-size:11px}}
 #open-book{position:relative}
 #open-book.has-requests:after{content:"";position:absolute;right:-2px;top:-2px;background:#fc526e;width:10px;height:10px;border:2px solid var(--panel,#fff);border-radius:50%}
 #guest-row,#friend-action,#friend-privacy label{display:flex;align-items:center;justify-content:space-between;gap:7px}
@@ -944,7 +945,7 @@ dialog #topics #topic-count{margin-right:auto}
 #dm-manage h3{margin:0}
 #dm-manage small{margin:10px 0}
 #book .dm-entry .person strong{white-space:nowrap}
-#dm-log{height:clamp(106px,calc(90dvh - 225px),350px);overflow:auto;overscroll-behavior:contain;overflow-anchor:none;border-block:1px solid var(--line,#ddddea);padding:8px 0}
+#dm-log{height:max(106px,calc(90dvh - 225px));overflow:auto;overscroll-behavior:contain;overflow-anchor:none;border-block:1px solid var(--line,#ddddea);padding:8px 0}
 #book #dm-log p{width:fit-content;max-width:83%;background:var(--raised,#f2f1fa);color:inherit;border-radius:16px 16px 16px 4px;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0;padding:10px 14px;font:16px/1.35 Arial}
 #book #dm-log .outgoing{margin-left:auto;background:#6448e9;color:white;border-radius:16px 16px 4px}
 #dm-log time{display:block;font:12px Arial;opacity:.85;margin-top:5px}
@@ -973,7 +974,7 @@ dialog #topics #topic-count{margin-right:auto}
   #dm-typing i:nth-child(3){animation-delay:.26s}
 }
 @keyframes dm-bounce{45%{transform:translateY(-4px)}}
-#dm-thread:has(#dm-reply:not([hidden])) #dm-log{height:clamp(100px,calc(90dvh - 290px),350px)}
+#dm-thread:has(#dm-reply:not([hidden])) #dm-log{height:max(100px,calc(90dvh - 290px))}
 #dm-options,#dm-manage{width:min(340px,92vw);padding:18px;border-radius:18px;background:var(--panel,white);color:inherit;border:1px solid var(--line,#ddddea);margin:auto;overflow-wrap:anywhere}
 #dm-options::backdrop,#dm-manage::backdrop{background:#15102966}
 #dm-options h3{font-size:18px;margin:0}
@@ -988,7 +989,6 @@ dialog #topics #topic-count{margin-right:auto}
 #book .connection-row .person b:has(img){display:grid}
 #book #photo-option{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:14px}
 #keep-photo{width:17px;height:17px;min-height:0;accent-color:#6448e9;margin:0}
-#book:has(#directory:not([hidden]) .carousel:not([hidden]) .request-card:nth-child(3)){width:min(816px,96vw)}
 #book #history-nav{display:flex;gap:6px;justify-content:flex-end;margin:8px 0}
 #book #history-nav span{margin-right:auto;align-self:center;font-size:15px;font-weight:600}
 #book #history-nav button{width:38px;height:36px;padding:0;font:24px Arial}
@@ -1003,7 +1003,6 @@ dialog #topics #topic-count{margin-right:auto}
 #book .carousel button.history-star{position:absolute;top:7px;right:7px;margin:0;width:42px;height:42px;border-radius:50%;padding:0;background:#151522de;color:white;font:26px Arial}
 #book .carousel button.history-star[aria-pressed=true]{color:#ffce48}
 #book .carousel button:focus-visible{outline:3px solid #a899ff;outline-offset:-3px}
-@media(max-width:540px){#book:has(#directory:not([hidden]) .carousel:not([hidden])){width:100%}}
 /* Soft lavender on the splash, while searching and when connected */
 :root:not(.dark) #video-panel #stage:not(.paired):has(>#local[hidden]){background:#ded8f5}
 :root:not(.dark) #art g[fill="none"] > circle:not([stroke="none"]){stroke:#bbaee4}

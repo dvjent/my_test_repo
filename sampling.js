@@ -12,7 +12,7 @@ export function summarize(stats){
   return {route,bytes};
 }
 
-export function sampleCall(call,report,show){
+export function sampleCall(call,report){
   const adapt=adaptiveVideo();
   let counters;
   let previous,timer,stopped=false;
@@ -32,9 +32,8 @@ export function sampleCall(call,report,show){
       report({route,path,ms,bytes:delta,rx:previous?rxBytes-previous.rxBytes:null,rtt,loss});
       previous={now,bytes,route,rxBytes};
       counters=quality.counters;
-      show(quality.level);
       await adapt(call.outputs.video,quality.send);
-    }catch{if(!stopped) show(0)}
+    }catch{ /* Retry the next sample after a transient stats failure. */ }
     if(!stopped) timer=setTimeout(poll,5000);
   }
   poll();
