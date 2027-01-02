@@ -305,7 +305,7 @@ function setupLiveReactions(){
     menu.firstElementChild?.focus({preventScroll:true});
   };
   function available(on){
-    toggle.hidden=!on || !menu.childElementCount;
+    toggle.disabled=toggle.hidden=!on || !menu.childElementCount;
     if(toggle.hidden){
       close();
       effects.replaceChildren();

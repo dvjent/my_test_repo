@@ -823,8 +823,15 @@ dialog #topics #topic-count{margin-right:auto}
   main #actions:has(#stop.restart){grid-template-columns:1fr;justify-items:end}
   main #actions > :is(#stop,#next){grid-row:3;width:100%;pointer-events:auto}
   /* Share the composer row without making match controls submit the form. */
+  main:has(#panel.chatting){--match-width:clamp(52px,15vw,64px)}
+  body:has(#panel.searching) footer{margin:0 auto;padding:3px 0}
+  body:has(#panel.searching) main{
+    grid-template-rows:minmax(0,auto) minmax(min(40%,180px),1fr);
+  }
+  #panel.searching #live-toggle:disabled{display:flex!important;background:transparent;color:var(--muted,#626078);opacity:.6}
+  #panel.searching #chat{min-height:58px}
+  #panel.searching #wait-estimate{margin-bottom:5px}
   .in-call main{
-    --match-width:clamp(52px,15vw,64px);
     row-gap:16px;
     grid-template-rows:minmax(0,auto) minmax(min(40%,180px),1fr);
   }
@@ -845,20 +852,20 @@ dialog #topics #topic-count{margin-right:auto}
     .in-call #chat-divider{height:26px;margin-top:-18px}
 
   }
-  .in-call main:has(#stage:is([data-layout=pip],[data-layout=stacked])){width:96%}
+  main:has(#panel.chatting):has(#stage:is([data-layout=pip],[data-layout=stacked])){width:96%}
   .in-call #stage.paired[data-layout=pip]{aspect-ratio:1}
   .in-call #stage.paired[data-layout=stacked]{aspect-ratio:2/3}
-  .in-call #panel.chatting #alert{order:-1;margin:0 6px 3px}
-  .in-call #compose{gap:0;align-items:center;padding-left:calc(2 * var(--match-width) + 10px)}
-  .in-call #compose :is(#live-toggle,#send){flex:none;width:40px}
-  .in-call #compose #message{height:48px;padding-inline:5px;text-overflow:ellipsis}
-  body.in-call main #video-panel #stage + #actions{
+  #panel.chatting #alert{order:-1;margin:0 6px 3px}
+  #panel.chatting #compose{gap:0;align-items:center;padding-left:calc(2 * var(--match-width) + 10px)}
+  #panel.chatting #compose :is(#live-toggle,#send){flex:none;width:40px}
+  #panel.chatting #compose #message{height:48px;padding-inline:5px;text-overflow:ellipsis}
+  body main:has(#panel.chatting) #video-panel #stage + #actions{
     grid-area:2/1;display:flex;place-self:end start;margin:0 0 8px 5px;gap:2px;
   }
-  .in-call main #actions > :is(#stop,#next){
+  main:has(#panel.chatting) #actions > :is(#stop,#next){
     width:var(--match-width);height:42px;padding:0;font-size:13px;border-radius:14px;
   }
-  .in-call main #actions > button svg{display:none}
+  main:has(#panel.chatting) #actions > button svg{display:none}
   @media(max-height:480px){#stage{--dock:68px}}
 }
 @media(orientation:landscape) and (max-height:520px){

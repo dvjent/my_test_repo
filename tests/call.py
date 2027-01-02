@@ -267,6 +267,9 @@ with sync_playwright() as pw:
     waiting(duplicate)
     duplicate.close()
     counts(a,2,1)
+    def mobile_row():
+        return [a.locator('#'+name).bounding_box() for name in ('stop','next','message','live-toggle','send')]
+    waiting_rows={}
     for width in [320,375,615,1100]:
         a.set_viewport_size({'width':width,'height':740})
         for layout in ['stacked','split','pip']:
@@ -289,6 +292,10 @@ with sync_playwright() as pw:
                         assert abs(stage[pos]+extent/2-item[pos]-item[size]/2)<1
                 assert stage[pos]<=label[pos] and label[pos]+label[size]<=stage[pos]+extent+1
                 if mode==layout: assert own[pos]>=stage[pos]+extent
+            if width in (320,375):
+                assert a.is_disabled('#live-toggle')
+                if width not in waiting_rows: waiting_rows[width]=mobile_row()
+                assert mobile_row()==waiting_rows[width]
     counts(lobby,2,1)
     b=visit(url)
     connected(a)
@@ -311,6 +318,7 @@ with sync_playwright() as pw:
             assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
         else:
             field=a.locator('#message').bounding_box()
+            assert mobile_row()==waiting_rows[width]
             assert field['height']==48 and abs(field['y']+field['height']/2-stop['y']-stop['height']/2)<1
             assert 0<field['x']-nxt['x']-nxt['width']<=4
             assert abs(stop['x']-stage['x']-5)<1
