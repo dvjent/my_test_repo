@@ -170,6 +170,69 @@ function fitChat(){
 window.visualViewport?.addEventListener('resize',fitChat);
 window.visualViewport?.addEventListener('scroll',fitChat);
 window.addEventListener('resize',fitChat);
+
+function setupChatDivider(){
+  const handle=$('chat-divider'),main=handle.parentElement,panel=$('panel');
+  const key='hello.portraitChatHeight';
+  let preferred,drag;
+  try{
+    const stored=Number(localStorage.getItem(key));
+    if(Number.isFinite(stored) && stored>0) preferred=stored;
+  }catch{}
+
+  // Clamp for the keyboard and rotation without overwriting the saved size.
+  function limits(){
+    const style=getComputedStyle(main);
+    const space=main.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-parseFloat(style.rowGap);
+    return [Math.min(120,Math.round(space*.4)),Math.max(Math.round(space*.42),space-210)];
+  }
+  function render(height=preferred){
+    if(!handle.offsetHeight) return;
+    const [min,max]=limits();
+    const size=Math.max(min,Math.min(max,Math.round(height)));
+    main.classList.toggle('chat-sized',height!=null);
+    if(height!=null) main.style.setProperty('--chat-height',size+'px');
+    const current=height==null?panel.offsetHeight:size;
+    handle.setAttribute('aria-valuemin',Math.min(min,current));
+    handle.setAttribute('aria-valuemax',Math.max(max,current));
+    handle.setAttribute('aria-valuenow',current);
+    handle.setAttribute('aria-valuetext',current+' pixels of chat');
+    return size;
+  }
+  function save(height){
+    preferred=render(height);
+    try{localStorage.setItem(key,String(preferred));}catch{}
+  }
+  const observer=new ResizeObserver(()=>{if(!drag) render()});
+  for(const node of [main,panel,handle]) observer.observe(node);
+  handle.onpointerdown=e=>{
+    if(drag || !e.isPrimary || e.button!==0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,y:e.clientY,height:panel.offsetHeight};
+  };
+  handle.onpointermove=e=>{
+    if(drag?.id===e.pointerId) render(drag.height+drag.y-e.clientY);
+  };
+  handle.onpointerup=e=>{
+    if(drag?.id!==e.pointerId) return;
+    if(handle.offsetHeight && drag.y!==e.clientY) save(drag.height+drag.y-e.clientY);
+    drag=null;
+    render();
+  };
+  handle.onlostpointercapture=e=>{
+    if(drag?.id===e.pointerId){drag=null;render()}
+  };
+  handle.onkeydown=e=>{
+    const [min,max]=limits();
+    const targets={ArrowUp:panel.offsetHeight+16,ArrowDown:panel.offsetHeight-16,Home:min,End:max};
+    if(!Object.hasOwn(targets,e.key)) return;
+    e.preventDefault();
+    save(targets[e.key]);
+  };
+}
+setupChatDivider();
+
 // Keep the latest message visible when the keyboard or typing row takes space.
 const historyBox=$('messages');
 let followLatest=true;

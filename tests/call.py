@@ -403,6 +403,20 @@ with sync_playwright() as pw:
             assert a.evaluate('streams.every((s,i)=>s===document.querySelectorAll("video")[i].srcObject)')
         print('Docked chat passed',width,height,flush=True)
     a.set_viewport_size({'width':375,'height':812})
+    a.wait_for_function('()=>document.body.offsetHeight===812')
+    divider=a.locator('#chat-divider')
+    handle=divider.bounding_box()
+    x,y=handle['x']+handle['width']/2,handle['y']+handle['height']/2
+    chat_height=lambda: a.locator('#panel').bounding_box()['height']
+    before_drag=chat_height()
+    a.mouse.move(x,y)
+    a.mouse.down()
+    a.mouse.move(x,y+40,steps=5)
+    a.mouse.up()
+    assert abs(chat_height()-before_drag+40)<2
+    assert int(a.evaluate("localStorage.getItem('hello.portraitChatHeight')"))==round(chat_height())
+    divider.press('ArrowUp')
+    assert abs(chat_height()-before_drag+24)<2
     def check_reaction_grid(page):
         page.click('#live-toggle')
         buttons=page.locator('#live-menu button')
