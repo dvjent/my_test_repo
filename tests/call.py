@@ -309,9 +309,9 @@ with sync_playwright() as pw:
             assert 0<nxt['y']-stage['y']-stage['height']<=16
             assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
         else:
-            send=a.locator('#send').bounding_box()
-            assert abs(send['y']-stop['y'])<1 and send['x']+send['width']<stop['x']
-            assert abs(nxt['x']+nxt['width']+5-stage['x']-stage['width'])<1
+            field=a.locator('#message').bounding_box()
+            assert abs(field['y']-stop['y'])<1 and nxt['x']+nxt['width']<field['x']
+            assert abs(stop['x']-stage['x']-5)<1
         assert a.is_enabled('#next')
         badge=a.locator('#badge').bounding_box()
         assert a.locator('header > #badge .quality').count()==0

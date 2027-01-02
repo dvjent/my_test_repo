@@ -824,11 +824,11 @@ dialog #topics #topic-count{margin-right:auto}
   .in-call #stage.paired[data-layout=pip]{aspect-ratio:1}
   .in-call #stage.paired[data-layout=stacked]{aspect-ratio:2/3}
   .in-call #panel.chatting #alert{order:-1;margin:0 6px 3px}
-  .in-call #compose{gap:0;padding-right:calc(2 * var(--match-width) + 16px)}
+  .in-call #compose{gap:0;padding-left:calc(2 * var(--match-width) + 16px)}
   .in-call #compose :is(#live-toggle,#send){flex:none;width:40px}
   .in-call #compose #message{padding-inline:5px;text-overflow:ellipsis}
   body.in-call main #video-panel #stage + #actions{
-    grid-area:2/1;display:flex;place-self:end;margin:0 5px 5px 0;gap:4px;
+    grid-area:2/1;display:flex;place-self:end start;margin:0 0 5px 5px;gap:4px;
   }
   .in-call main #actions > :is(#stop,#next){
     width:var(--match-width);height:42px;padding:0;font-size:13px;border-radius:14px;
