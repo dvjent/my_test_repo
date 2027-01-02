@@ -22,7 +22,9 @@ with sync_playwright() as pw:
     url=os.getenv('APP_URL','http://localhost:3300')
     def waiting(page):
         page.locator('#search-label').wait_for()
-        page.locator('#wait-estimate').wait_for()
+        page.locator('#wait-estimate:not([hidden])').wait_for(state='attached')
+        mobile=page.evaluate("matchMedia('(max-width:800px),(max-height:520px)').matches")
+        assert page.is_hidden('#wait-estimate')==mobile
         assert page.is_hidden('#badge')
         assert page.is_hidden('#safety') and page.is_disabled('#safety')
         assert page.eval_on_selector('#remote','v=>!v.srcObject')
