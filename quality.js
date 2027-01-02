@@ -200,3 +200,16 @@ export async function publishCamera(transport,options,policy){
   await single.setRtpEncodingParameters({maxBitrate:policy.cap,maxFramerate:policy.fps}).catch(()=>{});
   return single;
 }
+
+export function frameRate(native,counts,last,ms){
+  if(Number.isFinite(native) && native>0) return Math.round(native);
+  if(!(ms>0) || !last) return null;
+  let known=false;
+  for(const key of ['decoded','presented','played']){
+    if(!Number.isFinite(counts[key]) || !Number.isFinite(last[key])) continue;
+    const delta=counts[key]-last[key];
+    if(delta>0) return Math.round(1000*delta/ms);
+    if(delta===0 && counts[key]>0) known=true;
+  }
+  return known?0:null;
+}

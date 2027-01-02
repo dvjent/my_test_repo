@@ -1,4 +1,4 @@
-import {measure,adaptiveVideo} from './quality.js';
+import {frameRate,measure,adaptiveVideo} from './quality.js';
 // Keep candidate details in the browser. Report only route labels and numeric measurements.
 function selectedPairs(stats){
   const rows=[...stats.values()];
@@ -36,19 +36,6 @@ function pathLabel(stats){
   return local.candidateType==='relay'?('TURN '+(local.relayProtocol||'').toUpperCase()).trim():
     local.protocol?.toUpperCase();
 }
-export function frameRate(native,counts,last,ms){
-  if(Number.isFinite(native) && native>0) return Math.round(native);
-  if(!(ms>0) || !last) return null;
-  let known=false;
-  for(const key of ['decoded','presented','played']){
-    if(!Number.isFinite(counts[key]) || !Number.isFinite(last[key])) continue;
-    const delta=counts[key]-last[key];
-    if(delta>0) return Math.round(1000*delta/ms);
-    if(delta===0 && counts[key]>0) known=true;
-  }
-  return known?0:null;
-}
-
 function availability(stats,key){
   const bps=selectedPairs(stats)[0]?.[key];
   return Number.isFinite(bps)?Math.round(bps/1000):null;

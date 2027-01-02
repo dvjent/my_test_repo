@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {layerPolicy} from "../analytics.js";
-import {frameRate} from '../sampling.js';
-import {measure,adaptiveVideo,recovery,cameraLayers,cameraPolicy} from '../quality.js';
+import {frameRate,measure,adaptiveVideo,recovery,cameraLayers,cameraPolicy} from '../quality.js';
 
 test('selected route, interval packet loss and send pressure are independent',()=>{
   const stats=new Map([
