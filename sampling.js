@@ -1,25 +1,52 @@
 import {measure,adaptiveVideo} from './quality.js';
 // Keep candidate details in the browser. Report only route labels and numeric measurements.
-export function summarize(stats){
+function selectedPairs(stats){
   const rows=[...stats.values()];
   const selected=rows.filter(r=>r.type==='transport' && r.selectedCandidatePairId)
     .map(r=>stats.get(r.selectedCandidatePairId)).filter(Boolean);
   const nominated=rows.filter(r=>r.type==='candidate-pair' && r.nominated && r.state==='succeeded');
-  const pairs=selected.length?selected:nominated.length===1?nominated:[];
+  return selected.length?selected:nominated.length===1?nominated:[];
+}
+export function summarize(stats){
+  const rows=[...stats.values()],pairs=selectedPairs(stats);
   const types=pairs.flatMap(p=>[p.localCandidateId,p.remoteCandidateId].map(id=>stats.get(id)?.candidateType));
   const route=types.includes('relay')?'turn':types.length && types.every(t=>['host','srflx','prflx'].includes(t))?'direct':'unknown';
   const bytes=rows.reduce((n,r)=>r.type==='outbound-rtp'?n+(r.bytesSent||0):n,0);
   return {route,bytes};
 }
 
+export function videoDetails(stats){
+  let protocol=null,codec=null,videoBytes=0;
+  for(const pair of selectedPairs(stats)){
+    const local=stats.get(pair.localCandidateId);
+    if(local?.candidateType==='relay') protocol=local.relayProtocol?.toUpperCase()??null;
+  }
+  for(const row of stats.values()){
+    if(row.type!=='outbound-rtp' || (row.kind||row.mediaType)!=='video') continue;
+    const name=stats.get(row.codecId)?.mimeType?.split('/')[1]?.toUpperCase();
+    if(['RTX','RED','ULPFEC','FLEXFEC-03'].includes(name)) continue;
+    codec=name??codec;
+    videoBytes+=row.bytesSent||0;
+  }
+  return {protocol,codec,videoBytes};
+}
 export function sampleCall(call,report){
-  const adapt=adaptiveVideo();
+  let adapt=adaptiveVideo(),source;
   let counters;
   let previous,timer,stopped=false;
   async function poll(){
     try{
       const transports=call.pc?[call.pc]:[call.send,call.recv];
+      if(source!==transports[0]){
+        source=transports[0];
+        previous=counters=undefined;
+        adapt=adaptiveVideo();
+      }
       const reports=await Promise.all(transports.map(t=>t.getStats()));
+      if(call.pc && source!==call.pc){
+        if(!stopped) timer=setTimeout(poll,0);
+        return;
+      }
       const samples=reports.map(summarize);
       if(stopped) return;
       const route=samples.some(s=>s.route==='turn')?'turn':samples.every(s=>s.route==='direct')?'direct':'unknown';
@@ -29,8 +56,11 @@ export function sampleCall(call,report){
       const path=previous && previous.route!==route?'unknown':route;
       const quality=measure(reports,counters);
       const {rxBytes,rtt,loss}=quality;
-      report({...call.routing?.sample(route),route,path,ms,bytes:delta,rx:previous?rxBytes-previous.rxBytes:null,rtt,loss});
-      previous={now,bytes,route,rxBytes};
+      const {codec,protocol,videoBytes}=call.pc?videoDetails(reports[0]):{};
+      const extra=call.routing?{...call.routing.sample(route),codec,protocol,
+        videoKbps:ms>0?Math.round(8*(videoBytes-previous.videoBytes)/ms):null}:{};
+      report({...extra,route,path,ms,bytes:delta,rx:previous?rxBytes-previous.rxBytes:null,rtt,loss});
+      previous={now,bytes,route,rxBytes,videoBytes};
       counters=quality.counters;
       await adapt(call.outputs.video,quality.send);
     }catch{ /* Retry the next sample after a transient stats failure. */ }

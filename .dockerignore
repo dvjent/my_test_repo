@@ -4,6 +4,7 @@
 !package-lock.json
 !browser.js
 !routing.js
+!upgrade.js
 !splash.js
 !guest.js
 !friends.js

@@ -46,7 +46,8 @@ export function analytics(db){
             const sample=samples[side];
             if(!sample) return {state:m.playing.has(side)?'Playing':'Connecting'};
             if(now-m.last.get(side)>15000) return {state:'Stats delayed'};
-            return sample;
+            if(sample.next==null) return sample;
+            return {...sample,next:Math.max(0,sample.next-Math.floor((now-m.last.get(side))/1000))};
           })};
         },
         report(side,data,now=performance.now()){
@@ -66,7 +67,14 @@ export function analytics(db){
             h.last=route;
           }
           const sample=samples[side]={initial:h.initial,changes:h.changes,
-            mapped:typeof data.mapped==='boolean'?data.mapped:null,attempts:bounded(data.attempts,3),candidates:bounded(data.candidates,99),state:'Playing',route,rtt:bounded(data.rtt,60000),loss:bounded(data.loss,100)};
+            mapped:typeof data.mapped==='boolean'?data.mapped:null,attempts:bounded(data.attempts,1000000),candidates:bounded(data.candidates,99),state:'Playing',route,rtt:bounded(data.rtt,60000),loss:bounded(data.loss,100)};
+          if(mode==='p2p') Object.assign(sample,{
+            successes:bounded(data.successes,1000000),srflx:bounded(data.srflx,99),next:bounded(data.next,300),
+            result:['idle','checking','waiting','timeout','failed','media','cancelled','noCandidates','upgraded'].includes(data.result)?data.result:null,
+            protocol:['UDP','TCP','TLS'].includes(data.protocol)?data.protocol:null,
+            codec:['VP8','VP9','AV1','H264','H265'].includes(data.codec)?data.codec:null,
+            videoKbps:bounded(data.videoKbps,40000)
+          });
           if(route==='turn') m.turn=true;
           if(route==='direct') m.direct.add(side);
           if(last===undefined || !Number.isSafeInteger(ms) || ms<1000 || ms>Math.min(30000,now-last+1500) ||

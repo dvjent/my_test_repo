@@ -1,3 +1,4 @@
+import {upgrades} from './upgrade.js';
 import {contactKey} from './guest.js';
 import {recentPairs,scoreMatch,waitHistory} from './matching.js';
 import {topicPresence} from './trends.js';
@@ -489,6 +490,12 @@ function connectPair(peer,other,shared,language,friendship=null,caller=null){
   const match = {friendship,controller:new AbortController(),sequence:0,authors:[],id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
   if(friendship) match.call={caller,playing:new Set()};
   match.sameCountry=Boolean(peer.country && peer.country===other.country);
+  if(p2p && routing.retry){
+    match.upgrades=upgrades((side,probe)=>{
+      if(probe.type==='commit') match.epoch=probe.id;
+      match.peers[side].send({event:'probe',match:match.id,probe});
+    });
+  }
   match.metrics=connections.start(match.mode);
   activity.pair(match);
   for (const member of match.peers) {
@@ -510,6 +517,7 @@ function separate(peer, skip, next=false) {
   const match = peer.match;
   if (!match) return;
   activity.finish(match,next);
+  match.upgrades?.close();
   match.metrics.finish();
   match.controller.abort();
   const other = match.peers.find(p=>p!==peer);
@@ -667,22 +675,21 @@ sockets.on('connection', (ws,req) => {
         const now=Date.now();
         if(now-requests.get(id)<3000) throw Error('Restart already in progress');
         requests.set(id,now);
-        if(match.mode==='p2p') return partner.send({event:'restart',match:match.id});
+        if(match.mode==='p2p'){
+          if((d?.epoch??0)!==(match.epoch??0)) return;
+          match.upgrades?.cancel();
+          return partner.send({event:'restart',match:match.id});
+        }
         return transports.get(d).restartIce();
       }
       case 'probe': {
-        requireState(match.mode==='p2p' && match.playing && Number.isInteger(d.id) && d.id>=1 && d.id<=3);
-        requireState(d.type===(peer===match.peers[0]?'offer':'answer') &&
-          typeof d.sdp==='string' && d.sdp.length<=16384 && /^m=application /m.test(d.sdp) &&
-          !/^m=(?!application )/m.test(d.sdp));
-        const ids=match.probes??=new Map();
-        requireState(d.id>(ids.get(peer)||0) && (d.type==='offer' || ids.get(partner)===d.id));
-        ids.set(peer,d.id);
-        partner.send({event:'probe',match:id,probe:{id:d.id,type:d.type,sdp:d.sdp}});
+        requireState(match.playing && match.upgrades?.receive(match.peers.indexOf(peer),d));
         return;
       }
       case 'signal': {
+        if((d.epoch??0)!==(match.epoch??0)) return;
         requireState(match.mode==='p2p' && ++peer.signals<=100);
+        if(d.type==='offer') match.upgrades?.cancel();
         if(d.type==='candidate'){
           requireState(typeof d.candidate==='string' && d.candidate.length<2048 &&
             (d.sdpMid===null || typeof d.sdpMid==='string' && d.sdpMid.length<64) &&
@@ -801,7 +808,7 @@ sockets.on('connection', (ws,req) => {
     // One-way telemetry has no RPC reply and can arrive during negotiation.
     if(message?.op==='metrics'){
       const match=peer.match;
-      if(match && message.match===match.id && raw.length<=256){
+      if(match && message.match===match.id && raw.length<=512){
         if(message.data==='playing'){
           match.playing=true;
           if(!match.friendship){

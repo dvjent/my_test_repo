@@ -1620,60 +1620,73 @@ async function begin(video){
   }
   // Only the original offerer creates restart offers. Serialize with SDP and
   // candidate handling, including simultaneous requests from both browsers.
-  function restartOffer(call,opportunistic=false){
+  function sendSignal(call,pc,description){
+    if(pc!==call.pc) return;
+    const {type,sdp}=description;
+    const data={type,sdp};
+    data.epoch=call.epoch??0;
+    return rpc('signal',data,call);
+  }
+  function restartOffer(call){
+    const pc=call.pc;
     call.setup=call.setup.then(async()=>{
-      if(current!==call || call.pc.signalingState!=='stable' ||
+      if(current!==call || call.pc!==pc || pc.signalingState!=='stable' ||
          performance.now()-call.lastOffer<3000) return;
-      if(opportunistic && (call.reconnecting || call.pc.connectionState!=='connected')) return;
       call.lastOffer=performance.now();
       call.routing.enableRelay();
-      const offer=await call.pc.createOffer({iceRestart:true});
-      if(current!==call) return;
-      await call.pc.setLocalDescription(offer);
-      await rpc('signal',call.pc.localDescription,call);
-    }).catch(async()=>{
-      if(current!==call) return;
-      if(!opportunistic) return broken();
-      // A rejected upgrade must not tear down a working call.
-      if(call.pc.signalingState==='have-local-offer'){
-        try{await call.pc.setLocalDescription({type:'rollback'})}catch{}
-      }
-    });
+      const offer=await pc.createOffer({iceRestart:true});
+      if(current!==call || pc!==call.pc) return;
+      await pc.setLocalDescription(offer);
+      if(pc===call.pc) await sendSignal(call,pc,pc.localDescription);
+    }).catch(()=>{if(current===call && pc===call.pc) broken()});
     return call.setup;
   }
   async function restartLink(call,link){
     if(current!==call) return;
-    if(call.pc) return call.offerer?restartOffer(call):rpc('restart',null,call);
+    if(call.pc) return call.offerer?restartOffer(call):rpc('restart',{epoch:call.epoch??0},call);
     const iceParameters=await rpc('restart',link,call);
     if(current===call) await call[link].restartIce({iceParameters});
   }
-  async function startPeer(call,match){
-    call.routing=routeManager(match,upgrade=>restartOffer(call,upgrade),data=>rpc('probe',data,call));
-    const pc=call.pc=call.routing.pc;
+  function bindPeer(call,pc){
+    call.pc=pc;
     call.candidates=[];
     pc.onicecandidate=({candidate})=>{
-      if(current!==call || !candidate) return;
+      if(current!==call || pc!==call.pc || !candidate?.candidate) return;
       call.routing.candidate(candidate);
-      rpc('signal',{type:'candidate',...candidate.toJSON()},call).catch(()=>{
-        if(current===call) broken();
+      rpc('signal',{type:'candidate',...candidate.toJSON(),epoch:call.epoch??0},call).catch(()=>{
+        if(current===call && call.pc===pc) broken();
       });
     };
     pc.onconnectionstatechange=pc.oniceconnectionstatechange=()=>{
-      if(current!==call) return;
+      if(current!==call || pc!==call.pc) return;
       call.routing.state();
       const ice=pc.iceConnectionState;
       const state=['disconnected','failed'].includes(ice)?ice:pc.connectionState||ice;
       call.recovery.state('peer',state);
     };
     pc.ontrack=({track})=>{
-      if(current!==call) return;
+      if(current!==call || pc!==call.pc) return;
       call.stream.addTrack(track);
       playRemote(call);
     };
+  }
+  async function startPeer(call,match){
+    call.routing=routeManager(match,()=>restartOffer(call),data=>rpc('probe',data,call),upgrade=>{
+      if(current!==call) return;
+      call.epoch=upgrade.id;
+      call.lastOffer=-Infinity;
+      call.outputs=upgrade.outputs;
+      call.stream=upgrade.stream;
+      bindPeer(call,upgrade.pc);
+      call.recovery.state('peer',upgrade.pc.connectionState);
+      playRemote(call);
+    });
+    const pc=call.routing.pc;
+    bindPeer(call,pc);
     for(const track of local.getTracks()) call.outputs[track.kind]=pc.addTrack(track,local);
     if(match.offerer){
       await pc.setLocalDescription(await pc.createOffer());
-      await rpc('signal',pc.localDescription,call);
+      await sendSignal(call,pc,pc.localDescription);
     }
   }
 
@@ -1691,7 +1704,7 @@ async function begin(video){
     for(const ice of call.candidates.splice(0)) await pc.addIceCandidate(ice);
     if(signal.type==='offer'){
       await pc.setLocalDescription(await pc.createAnswer());
-      await rpc('signal',pc.localDescription,call);
+      await sendSignal(call,pc,pc.localDescription);
     }
   }
   async function setup(call){
@@ -1853,8 +1866,9 @@ async function begin(video){
       }else if(m.event==='signal'){
         const call=current;
         if(call?.id===m.match && call.pc){
-          call.setup=call.setup.then(()=>receiveSignal(call,m.signal));
-          call.setup.catch(()=>{if(current===call) broken()});
+          const pc=call.pc;
+          call.setup=call.setup.then(()=>pc===call.pc && receiveSignal(call,m.signal));
+          call.setup.catch(()=>{if(current===call && pc===call.pc) broken()});
         }
       }else if(m.event==='typing'){
         if(current && m.match===current.id) showTyping(m.active);

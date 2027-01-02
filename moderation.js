@@ -250,7 +250,7 @@ function saveButton({id,label,url,image,enabled,remove}){
 }
 initTranslation(db);
 export let routing=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='routing'").get()?.value || 'null')
-  ?? {delay:2000,retry:30,capacity:0};
+  ?? {delay:4000,retry:10,capacity:0};
 export const connections=analytics(db);
 export const activity=engagement(db);
 const connectionSummary=()=>({...connections.snapshot(),capacity:routing.capacity,engagement:activity.snapshot()});
@@ -584,7 +584,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   }
   if(path==='routing'){
     const {delay,retry,capacity}=data;
-    if(![0,1000,2000,3000].includes(delay) || ![0,30,60,120].includes(retry) ||
+    if(![0,1000,2000,3000,4000].includes(delay) || ![0,10,30,60,120].includes(retry) ||
        !Number.isInteger(capacity) || capacity<0 || capacity>1000000) return reply(400);
     const next={delay,retry,capacity};
     db.prepare("INSERT OR REPLACE INTO settings VALUES('routing',?)").run(JSON.stringify(next));

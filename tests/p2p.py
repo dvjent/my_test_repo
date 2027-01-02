@@ -56,7 +56,7 @@ def chat(relay):
         pages.append(p)
         p.add_init_script("window.confirm=()=>{throw Error('Unexpected popup')}")
         p.add_init_script("""window.RTCPeerConnection=class extends RTCPeerConnection {
-          constructor(config){super({...config,%s});window.pc=this}
+          constructor(config){super({...config,%s});window.pc??=this}
         }"""%("iceTransportPolicy:'relay'" if relay else "iceServers:[]"))
         devices(p)
         enter_chat_site(p,url)

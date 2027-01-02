@@ -709,6 +709,9 @@ function peerDevice(peer){
   line.className='peer-device';
   return line;
 }
+const upgradeLabels={idle:'No checks yet',checking:'Checking Direct',waiting:'Awaiting peer confirmation',
+  timeout:'Check timed out',failed:'Negotiation failed',media:'Media unavailable',cancelled:'Check cancelled',
+  noCandidates:'No direct candidates',upgraded:'Direct upgrade completed'};
 function renderPairs(pairs){
   $('pair-stamp').textContent='Updated '+new Date().toLocaleTimeString();
   const unit=(n,suffix)=>n==null?'—':n+suffix;
@@ -727,9 +730,14 @@ function renderPairs(pairs){
         element('code','RTT '+unit(peer.rtt,' ms')+' · Loss '+unit(peer.loss,'%')),
         element('code','RX '+unit(peer.rx,' kbps')+' · TX '+unit(peer.tx,' kbps')));
       if(pair.mode==='p2p' && peer.initial){
-        side.append(element('code','First '+(peer.initial==='turn'?'TURN':'Direct')+' · Changes '+peer.changes+
-          ' · Direct candidates '+(peer.candidates??'—')+
-          ' · STUN mapping '+(peer.mapped==null?'—':peer.mapped?'seen':'unseen')+' · Checks started '+(peer.attempts??'—')));
+        const first=peer.initial==='turn'?'TURN':'Direct';
+        const relay=peer.route==='turn'?' · Relay transport '+(peer.protocol||'unreported'):'';
+        side.append(
+          element('code','First '+first+' · Changes '+peer.changes+relay),
+          element('code','Direct candidates '+(peer.candidates??'—')+' · STUN mapped '+(peer.srflx??'—')),
+          element('code','Video TX '+unit(peer.videoKbps,' kbps')+' · '+(peer.codec||'Codec unavailable')),
+          element('code','Checks '+(peer.attempts??'—')+' · Upgrades '+(peer.successes??'—')),
+          element('code',(upgradeLabels[peer.result]||'No result')+(peer.next==null?'':' · Next check in ~'+peer.next+'s')));
       }
       grid.append(side);
     });

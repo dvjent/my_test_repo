@@ -126,7 +126,14 @@ export function deviceControls(stream,getCall,finish,notify){
       try{
         await call.setup;
         if(closed || getCall()!==call) continue;
-        if(call.pc) await call.outputs[kind].replaceTrack(fresh);
+        if(call.pc){
+          const sender=call.outputs[kind];
+          await sender.replaceTrack(fresh).catch(error=>{
+            if(sender===call.outputs[kind]) throw error;
+          });
+          await call.routing?.replace(kind,fresh);
+          if(sender!==call.outputs[kind]) continue;
+        }
         else await call.outputs[kind].replaceTrack({track:fresh});
         if(getCall()===call) break;
       }catch(error){

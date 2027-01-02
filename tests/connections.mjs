@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {analytics} from '../analytics.js';
-import {summarize} from '../sampling.js';
+import {summarize,videoDetails} from '../sampling.js';
 
 const stats=new Map([
   ['a',{candidateType:'host',address:'192.0.2.1'}],['b',{candidateType:'relay'}],
@@ -80,3 +80,21 @@ for(const [key,bytes] of Object.entries({turn:1000000,direct:600000,unknown:1000
   assert.equal(after[key].ms-before[key].ms,10000);
   assert.equal(after[key].bytes-before[key].bytes,bytes);
 }
+
+const media=new Map([
+  ['transport',{type:'transport',selectedCandidatePairId:'using'}],
+  ['using',{localCandidateId:'local'}],
+  ['local',{candidateType:'relay',relayProtocol:'tcp'}],
+  ['encoder',{mimeType:'video/VP9'}],
+  ['repair',{mimeType:'video/rtx'}],
+  ['video',{type:'outbound-rtp',kind:'video',codecId:'encoder',bytesSent:7000}],
+  ['audio',{type:'outbound-rtp',kind:'audio',bytesSent:1200}],
+  ['retry',{type:'outbound-rtp',kind:'video',codecId:'repair',bytesSent:600}]
+]);
+assert.deepEqual(videoDetails(media),{codec:'VP9',protocol:'TCP',videoBytes:7000});
+const activeRoute=mixed.start('p2p');
+activeRoute.report(0,'playing');
+activeRoute.report(0,{route:'turn',attempts:7,successes:1,result:'timeout',next:300,protocol:'TCP',codec:'VP9'},0);
+assert.equal(activeRoute.live(4000).peers[0].next,296);
+assert.equal(activeRoute.live(4000).peers[0].attempts,7);
+activeRoute.finish();

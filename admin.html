@@ -354,17 +354,17 @@ header{min-height:84px;height:auto;padding:12px 0}
   <form id="route-form">
     <label>Direct head start<select id="route-delay">
       <option value="0">Simultaneous</option><option value="1000">1 second</option>
-      <option value="2000" selected>2 seconds</option><option value="3000">3 seconds</option>
+      <option value="2000">2 seconds</option><option value="3000">3 seconds</option><option value="4000" selected>4 seconds</option>
     </select></label>
     <label>First direct recheck<select id="route-retry">
-      <option value="0">Off</option><option value="30" selected>30 seconds</option>
+      <option value="0">Off</option><option value="10" selected>10 seconds</option><option value="30">30 seconds</option>
       <option value="60">1 minute</option><option value="120">2 minutes</option>
     </select></label>
     <label>TURN budget (Mbps)<input type="number" min="0" max="1000000" value="0" required id="route-capacity"></label>
     <button disabled>Save routing</button>
   </form>
   <small id="route-status" role="status"></small>
-  <small>On TURN, P2P calls check for a direct path up to three times, doubling the wait each time. Set a bandwidth budget for an alert at 80% of estimated usage. Zero disables the alert.</small>
+  <small>When enabled, Direct checks on TURN repeat after 30, 60 and 120 seconds, then every 5 minutes. Network changes can trigger an earlier check. Both sides verify media before switching. Set a bandwidth budget for an alert at 80% of estimated usage. Zero disables the alert.</small>
   <small>Changes apply to new matches. Direct connections may reveal partners’ public IP addresses. Mediasoup keeps them private from each other.</small>
 </section>
 <section id="partners">
