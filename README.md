@@ -1,6 +1,6 @@
 # Hello Video
 
-Two people can share camera and microphone tracks using one Node server, WebSocket signaling and a mediasoup worker. Selecting Start video chat enters an in-memory queue. The server picks a random eligible waiting peer. Next closes both media transports on each side, then requeues both users. The last partner is excluded while either still remembers that pairing. With only two people, both wait for someone else. This exclusion lasts within the connection and does not block someone who reconnects. Calls are forwarded through the server. There is no recording or account system. An external TURN relay is optional.
+Two people can share camera and microphone tracks using one Node server, WebSocket signaling and a mediasoup worker. Selecting Start enters an in-memory queue. The server picks a random eligible waiting peer. Next closes both media transports on each side, then requeues both users. The last partner is excluded while either still remembers that pairing. With only two people, both wait for someone else. This exclusion lasts within the connection and does not block someone who reconnects. Calls are forwarded through the server. There is no recording or account system. An external TURN relay is optional.
 
 ## Text chat
 
@@ -14,7 +14,7 @@ Use Node 24 on Linux x64 with ports 3000 and 40000 free. Run the following in th
     npm run build
     npm start
 
-Alternatively use Docker Compose 2.24+ with `docker compose up --build`. Visit http://localhost:3000, select Start video chat and grant permissions. Repeat in a second browser profile. Use headphones. Add a third profile to test Next. Stop, to the left of Next below the video, stops matching and releases local devices. Use Start in the same spot to resume without reloading. Microphone and camera mute settings carry over. The other participant automatically rejoins the queue.
+Alternatively use Docker Compose 2.24+ with `docker compose up --build`. Visit http://localhost:3000, select Start and grant permissions. Repeat in a second browser profile. Use headphones. Add a third profile to test Next. Stop, to the left of Next below the video, stops matching and releases local devices. Use Start in the same spot to resume without reloading. Microphone and camera mute settings carry over. The other participant automatically rejoins the queue.
 
 For the automated test, install Python Playwright and Chromium. With the app running, run `APP_URL=http://localhost:3000 python3 tests/call.py`. Set CHROME to the browser binary if needed. The test uses synthetic devices and checks incoming video, audio samples, partner switching, controls and teardown.
 

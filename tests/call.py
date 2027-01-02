@@ -17,7 +17,7 @@ with sync_playwright() as pw:
         enter_chat_site(page,url)
         page.set_default_timeout(14000)
         assert page.is_disabled('#next')
-        page.get_by_role('button',name='Start video chat',exact=True).click()
+        page.get_by_role('button',name='Start',exact=True).click()
         return page
     url=os.getenv('APP_URL','http://localhost:3300')
     def waiting(page):
@@ -247,7 +247,7 @@ with sync_playwright() as pw:
     for width in [1100,375,320]:
         lobby.set_viewport_size({'width':width,'height':740})
         assert lobby.is_visible('#next') and lobby.is_disabled('#next')
-        assert lobby.get_by_role('button',name='Start video chat',exact=True).count()==1
+        assert lobby.get_by_role('button',name='Start',exact=True).count()==1
         assert lobby.eval_on_selector('#stop','b=>b.scrollWidth<=b.clientWidth')
         initial[width]=[lobby.locator(sel).bounding_box() for sel in ['#stop','#next']]
     a=visit(url)
