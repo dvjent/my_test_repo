@@ -48,7 +48,13 @@ test('live feeds exclude private calls, require admin access and expire with the
   const data='data:image/jpeg;base64,/9j/AA==';
   liveFrame(peers[0],{match:11,key:peers[0].message.key,data});
   assert.equal((await feeds())[0].members[0].frame,data);
-  assert.equal((await post('live-feeds',cookie,{grid:'b'.repeat(36)})).data.rows[0].members[0].frame,undefined);
+  const second={grid:'b'.repeat(36),expanded:members[0].handle};
+  assert.equal((await post('live-feeds',undefined,second)).status,401);
+  assert.equal((await post('live-feeds',cookie,second)).data.rows[0].members[0].frame,null);
+  assert.equal(peers[0].message.fps,10);
+  assert.equal(peers[1].message.fps,5);
+  await post('close-feeds',cookie,second);
+  assert.equal(peers[0].message.fps,5);
   const action={handle:members[0].handle,grid,message:'Warning'};
   assert.equal((await post('warn',cookie,action)).status,200);
   assert.equal(peers[0].message.event,'moderatorWarning');

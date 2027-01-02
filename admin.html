@@ -174,8 +174,8 @@ header{min-height:84px;height:auto;padding:12px 0}
   .peer-grid code:first-of-type{font-size:11px}
   .peer-grid>div+div{border:0;border-top:1px solid #47435c;margin-top:10px;padding-left:0}
 }
-#moderation{border:0;border-radius:20px;width:min(1060px,97vw);max-height:94dvh;padding:18px;color:#232236;background:#f8f8f5;overflow:auto;overflow-wrap:anywhere}
-#moderation::backdrop{background:#13122aaa}
+#moderation{border:0;border-radius:20px;width:100%;min-height:100dvh;padding:18px clamp(12px,3vw,56px);color:#232236;background:#f8f8f5;overflow:auto;overflow-wrap:anywhere}
+#moderation>nav:first-child{gap:6px}
 #mod-title{font-size:21px}
 #mod-tabs{justify-content:start;padding:10px 0;border-bottom:1px solid #dedde6}
 #mod-tabs [aria-pressed=true],#moderate{background:#6448e9;color:white}
@@ -207,8 +207,8 @@ header{min-height:84px;height:auto;padding:12px 0}
  #mod-body.split:has(section) aside{display:none}
  #mod-body.expanded .screen{aspect-ratio:.8}
 }
-#mod-body.feeds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:12px;align-items:start}
-.feeds .feed-pair{border:1px solid #dedde6;background:white;border-radius:16px;padding:12px}
+#mod-body.feeds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+.feeds .feed-pair{width:100%;max-width:406px;border:1px solid #dedde6;background:white;border-radius:16px;padding:12px}
 .feed-pair>small{margin:0 0 8px;font-weight:600;font-variant-numeric:tabular-nums}
 .feed-members{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .feed-members b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
@@ -219,7 +219,8 @@ header{min-height:84px;height:auto;padding:12px 0}
 .feed-members .zoom{grid-column:1/-1;grid-row:1}
 .feed-members:has(.zoom)>section:not(.zoom),.feeds:has(.zoom) .feed-pair:not(:has(.zoom)){display:none}
 #mod-body.feeds:has(.zoom){grid-template-columns:1fr}
-.zoom .feed-preview{max-height:55dvh;aspect-ratio:1.65}
+.feeds .feed-pair:has(.zoom){max-width:980px;margin:auto}
+.zoom .feed-preview{max-height:63dvh;aspect-ratio:1.65}
 .zoom span:after{content:'Collapse';font-size:12px}
 .feed-choices{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 #moderation .feed-choices :is(button,select){padding:7px 6px;font-size:13px;min-width:0;flex:1 1 auto;min-height:40px}
@@ -228,18 +229,19 @@ header{min-height:84px;height:auto;padding:12px 0}
  #mod-tabs{display:grid;grid-template-columns:1fr 1fr}
  .feeds .feed-pair{padding:8px}
  .feed-members{gap:7px;font-size:13px}
- .feed-preview{aspect-ratio:3/4}
+ .feed-preview{aspect-ratio:4/3}
  .zoom .feed-preview{aspect-ratio:4/5}
+ #mod-title{font-size:18px}
  .feed-preview span{font-size:11px}
  #moderation .feed-choices button{min-height:44px}
 }
 </style>
-<dialog id="moderation" aria-labelledby="mod-title">
-  <nav><b id="mod-title">Live moderation</b><button id="mod-close">Close</button></nav>
+<section hidden id="moderation" aria-labelledby="mod-title">
+  <nav><b id="mod-title">Live moderation</b><button id="mod-close">Back to admin</button></nav>
   <nav id="mod-tabs"><button data-mode="live-feeds">Live feeds</button><button data-mode="live-queue">Report queue</button><button data-mode="restrictions">Bans</button><button data-mode="audit-log">Audit log</button></nav>
   <small id="mod-note" role="status"></small>
   <div id="mod-body"></div>
-</dialog>
+</section>
 <main>
 <header><b><span>Hello</span> / Moderation</b><div id="account" class="actions" hidden><button id="change">Change password</button><button id="logout">Sign out</button></div></header>
 <div id="status" role="alert"></div>

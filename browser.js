@@ -1403,26 +1403,31 @@ async function begin(video){
   let frameTimer;
   function endReview(){
     clearInterval(frameTimer);
-    $('review-notice').hidden=true;
   }
   function moderateCamera(m){
     const call=current;
     if(!call || call.id!==m.match || video || $('stage').classList.contains('private-call')) return;
     endReview();
     if(!m.on) return;
-    $('review-notice').hidden=false;
     const canvas=document.createElement('canvas'),camera=$('local');
+    const edge=m.fps===5?192:480;
+    const interval=m.fps===10?100:m.fps===5?200:250;
     frameTimer=setInterval(()=>{
       if(current!==call || ended || ws.readyState!==1) return endReview();
       const track=local?.getVideoTracks()[0];
-      if(document.hidden || ws.bufferedAmount>96000 || !track?.enabled || track.muted ||
+      if(ws.bufferedAmount>96000 || !track?.enabled || track.muted ||
          track.readyState!=='live' || camera.readyState<2 || !camera.videoWidth) return;
-      const scale=Math.min(1,480/Math.max(camera.videoWidth,camera.videoHeight));
-      canvas.width=Math.round(camera.videoWidth*scale);
-      canvas.height=Math.round(camera.videoHeight*scale);
+      const scale=Math.min(1,edge/Math.max(camera.videoWidth,camera.videoHeight));
+      const width=Math.round(camera.videoWidth*scale),height=Math.round(camera.videoHeight*scale);
+      if(canvas.width!==width||canvas.height!==height){
+        canvas.width=width;
+        canvas.height=height;
+      }
       canvas.getContext('2d').drawImage(camera,0,0,canvas.width,canvas.height);
-      ws.send(JSON.stringify({op:'reviewFrame',match:call.id,key:m.key,data:canvas.toDataURL('image/jpeg',.63)}));
-    },250);
+      let data=canvas.toDataURL('image/jpeg',.63);
+      if(data.length>96000)data=canvas.toDataURL('image/jpeg',.35);
+      if(data.length<=96000)ws.send(JSON.stringify({op:'reviewFrame',match:call.id,key:m.key,data}));
+    },interval);
   }
   function clearMatch(){
     endReview();

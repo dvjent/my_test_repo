@@ -45,6 +45,7 @@ const files = new Map([
   ['/favicon.svg',['image/svg+xml',readFileSync('favicon.svg')]],
   ['/privacy',['text/html',readFileSync('privacy.html')]],
   ['/admin',['text/html',readFileSync('admin.html')]],
+  ['/admin/moderation',['text/html',readFileSync('admin.html')]],
   ['/admin/',['text/html',readFileSync('admin.html')]],
   ['/topic-import.bundle.js',['text/javascript',readFileSync('topic-import.bundle.js')]],
   ['/snapshot-privacy.js',['text/javascript',readFileSync('snapshot-privacy.js')]],

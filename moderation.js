@@ -591,6 +591,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
     return reply(200,{splash,idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,filter,page*25)});
   }
+  if(path==='feed-stream')return streamGrid(data,token,res,reply);
   return moderate(path,data,token,disconnect,reply);
 }
 
@@ -622,46 +623,97 @@ function renewView(entry){
   clearTimeout(entry.view.timer);
   entry.view.timer=setTimeout(()=>stopView(entry),3000);
 }
+function configureView(entry,fps){
+  const v=entry.view;
+  if(v.fps===fps)return;
+  v.fps=fps;
+  v.next=0;
+  entry.peer.send({event:'moderating',match:entry.match.id,on:true,key:v.key,fps});
+}
 function openView(entry,owner,grid){
   entry.view={owner,grid,key:randomBytes(16).toString('hex'),time:0};
-  entry.peer.send({event:'moderating',match:entry.match.id,on:true,key:entry.view.key});
+  if(grid)entry.view.readers=new Map();
+  else configureView(entry,4);
   renewView(entry);
 }
-function gridRequest(path,data,owner,actor,reply){
+function releaseReader(entry,id){
+  const readers=entry.view?.readers;
+  if(!readers?.has(id))return;
+  clearTimeout(readers.get(id).timer);
+  readers.delete(id);
+  if(!readers.size)stopView(entry);
+  else configureView(entry,[...readers.values()].some(r=>r.large)?10:5);
+}
+function gridRequest(path,data,owner,actor,reply,stream){
   if(typeof data.grid!=='string'||!/^[a-f0-9-]{36}$/.test(data.grid))return reply(400);
+  const id=owner+data.grid;
   const rows=[];
   for(const [match,{entries,started}] of activeFeeds){
     if(path==='close-feeds'){
-      for(const e of entries)if(e.view?.owner===owner && e.view.grid===data.grid)stopView(e);
+      for(const e of entries)releaseReader(e,id);
       continue;
     }
     if(match.friendship || !entries.every(eligible))continue;
     const members=entries.map(e=>{
       const subject=e.peer.user;
       const member={handle:e.handle,name:accounts.name(subject)};
-      if(!e.view){
+      if(!e.view)openView(e,owner,data.grid);
+      const readers=e.view.readers;
+      if(!readers)return {...member,busy:true};
+      const opening=!readers.has(id);
+      if(opening){
         logFeed(subject,'Viewer opened',actor);
-        openView(e,owner,data.grid);
+        readers.set(id,{});
       }
-      if(e.view.owner!==owner || e.view.grid!==data.grid)return {...member,busy:true};
+      const reader=readers.get(id);
+      reader.large=data.expanded===e.handle;
+      reader.send=stream;
+      reader.visible=!data.expanded||reader.large;
+      clearTimeout(reader.timer);
+      reader.timer=setTimeout(()=>releaseReader(e,id),3000);
+      configureView(e,[...readers.values()].some(r=>r.large)?10:5);
       renewView(e);
-      return {...member,frame:Date.now()-e.view.time<1100?e.view.frame:null};
+      if(stream)return member;
+      return {...member,frame:!opening && reader.visible && Date.now()-e.view.time<2200?e.view.frame:null};
     });
     rows.push({members,seconds:Math.floor((Date.now()-started)/1000)});
   }
   return reply(200,{rows});
 }
+// Deliver new frames as they arrive, without adding a network round trip per frame.
+function streamGrid(data,token,res,reply){
+  if(typeof data.grid!=='string'||!/^[a-f0-9-]{36}$/.test(data.grid))return reply(400);
+  const owner=sessionKey(token),actor='Admin '+owner.slice(0,8);
+  res.writeHead(200,{'Content-Type':'application/x-ndjson','X-Accel-Buffering':'no','Cache-Control':'private, no-store, no-transform'});
+  function send(value){
+    if(res.destroyed||res.writableEnded||res.writableLength>256000)return;
+    if(!validSession(token)){res.end();return}
+    res.write(JSON.stringify(value)+'\n');
+  }
+  function refresh(){
+    if(res.destroyed||res.writableEnded||!validSession(token))return res.end();
+    gridRequest('live-feeds',data,owner,actor,(_,result)=>send(result),send);
+  }
+  const timer=setInterval(refresh,750);
+  res.once('close',()=>{
+    clearInterval(timer);
+    const id=owner+data.grid;
+    for(const {entries} of activeFeeds.values())for(const e of entries)
+      if(e.view?.readers?.get(id)?.send===send)releaseReader(e,id);
+  });
+  refresh();
+}
 function feedTarget(data,owner){
   for(const {entries} of activeFeeds.values()){
     const entry=entries.find(e=>e.handle===data.handle);
-    if(entry && entries.every(eligible) && entry.view?.owner===owner &&
-       entry.view.grid && entry.view.grid===data.grid)return entry;
+    if(entry && entries.every(eligible) && entry.view?.readers?.has(owner+data.grid))return entry;
   }
 }
 const liveReports=new Map();
 function stopView(entry){
   if(!entry?.view) return;
   clearTimeout(entry.view.timer);
+  entry.view.readers?.forEach(r=>clearTimeout(r.timer));
   entry.view=null;
   entry.peer.send({event:'moderating',match:entry.match.id,on:false});
 }
@@ -674,11 +726,21 @@ export function flagLive(id,peer){
 }
 export function liveFrame(peer,msg){
   const entry=peer.review,v=entry?.view;
+  const now=Date.now();
+  // Allow one frame of network jitter without allowing sustained bursts.
+  const period=1000/(v?.fps||4);
   if(!v || entry.match!==peer.match || msg.match!==entry.match.id || msg.key!==v.key ||
-     Date.now()-v.time<160 || typeof msg.data!=='string' || msg.data.length>96000 ||
+     now+period<v.next || typeof msg.data!=='string' || msg.data.length>96000 ||
      !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(msg.data)) return;
-  v.time=Date.now();
+  v.next=Math.max(now,v.next)+period;
+  v.time=now;
   v.frame=msg.data;
+  v.readers?.forEach(reader=>{
+    if(reader.visible && reader.send && (reader.large || v.fps===5 || now>=(reader.next||0))){
+      reader.next=now+150;
+      reader.send({handle:entry.handle,frame:v.frame});
+    }
+  });
 }
 db.exec(`CREATE TABLE IF NOT EXISTS suspensions(subject TEXT PRIMARY KEY, until_ms INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS enforcement(id INTEGER PRIMARY KEY, report INTEGER, action TEXT, actor TEXT, time TEXT, detail TEXT);`);
@@ -749,7 +811,7 @@ function moderate(path,data,token,disconnect,reply){
     if(!entry || report.reviewed || entry.peer.user!==report.subject || entry.peer.match!==entry.match ||
        entry.match.friendship || entry.peer.ws.readyState!==1) return reply(200,{ended:true});
     if(path==='view'){
-      if(entry.view && entry.view.owner!==owner) return reply(200,{busy:true});
+      if(entry.view && (entry.view.owner!==owner || entry.view.readers)) return reply(200,{busy:true});
       stopView(entry);
       audit('Viewer opened');
       openView(entry,owner);
@@ -757,6 +819,7 @@ function moderate(path,data,token,disconnect,reply){
     const v=entry.view;
     if(!v || v.grid || v.owner!==owner || (path!=='view' && v.key!==data.key)) return reply(200,{ended:true});
     if(path==='hide'){stopView(entry);return reply(200);}
+    configureView(entry,data.expanded===true?10:4);
     renewView(entry);
     return reply(200,{key:v.key,frame:Date.now()-v.time<1100?v.frame:null});
   }

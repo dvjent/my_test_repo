@@ -1,3 +1,4 @@
+const moderationPage=location.pathname==='/admin/moderation';
 const $=id=>document.getElementById(id);
 const reasons={spam:'Spam or scam',sexual:'Sexual content',harassment:'Harassment or threats',underage:'Suspected minor',other:'Other violation'};
 let page=0,version=0;
@@ -30,8 +31,8 @@ function signedIn(ok){
   if(!ok) closeModeration();
   const changed=authenticated!==ok;
   authenticated=ok;
-  if(changed) refreshPairs();
-  if(changed&&ok) request('google-client').then(result=>{
+  if(changed && !moderationPage) refreshPairs();
+  if(changed&&ok&&!moderationPage) request('google-client').then(result=>{
     if(!result) return;
     $('google-client').value=result.id;
     $('save-google').disabled=$('google-client').disabled=result.fixed;
@@ -45,7 +46,13 @@ function signedIn(ok){
     timeoutEdited=false;
   }
   $('login').hidden=ok;
-  $('dashboard').hidden=$('account').hidden=!ok;
+  $('dashboard').hidden=$('account').hidden=!ok||moderationPage;
+  if(moderationPage && ok && changed){
+    document.title='Live moderation · Admin';
+    document.querySelector('main').hidden=true;
+    mod.hidden=false;
+    moderationTab('live-feeds');
+  }
   $('recovery').hidden=$('update').hidden=true;
   if(!ok){
     blockVersion++;
@@ -372,6 +379,7 @@ async function load(){
   const seq=++version;
   const result=await request('reports',{filter:$('filter').value,page});
   if(!result || seq!==version) return;
+  if(moderationPage)return signedIn(true);
   displayConnections(result.connections);
   signedIn(true);
   if(!timeoutEdited) $('idle-minutes').value=result.idleMinutes;
@@ -1201,6 +1209,8 @@ function button17(label,click,cls=''){
 function releaseView(){
   generation++;
   clearTimeout(queueTimer);
+  stopStream?.();
+  stopStream=null;
   if(feedGrid){
     fetch('/admin/api/close-feeds',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({grid:feedGrid}),keepalive:true}).catch(()=>{});
@@ -1218,16 +1228,26 @@ function releaseView(){
 }
 function closeModeration(){
   releaseView();
-  mod.close();
+  mod.hidden=true;
+  document.querySelector('main').hidden=false;
   body17.replaceChildren();
   modNote.textContent='';
 }
-mod.oncancel=closeModeration;
-$('mod-close').onclick=closeModeration;
-$('moderate').onclick=()=>{mod.showModal();moderationTab('live-feeds')};
+$('mod-close').onclick=()=>{location.assign('/admin')};
+$('moderate').onclick=()=>{location.assign('/admin/moderation')};
 for(const b of $('mod-tabs').children)b.onclick=()=>moderationTab(b.dataset.mode);
-document.addEventListener('visibilitychange',()=>{if(document.hidden && mod.open)closeModeration()});
-window.addEventListener('pagehide',closeModeration);
+function resumeModeration(){
+  if(!moderationPage||!authenticated||mod.hidden)return;
+  if(document.hidden){
+    releaseView();
+    body17.replaceChildren();
+  }else if(!body17.childElementCount){
+    moderationTab($('mod-tabs').querySelector('[aria-pressed=true]')?.dataset.mode||'live-feeds');
+  }
+}
+document.addEventListener('visibilitychange',resumeModeration);
+window.addEventListener('pagehide',()=>{if(moderationPage){releaseView();body17.replaceChildren()}});
+window.addEventListener('pageshow',e=>{if(e.persisted)resumeModeration()});
 async function modRequest(action,data){
   try{
     const res=await fetch('/admin/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -1245,7 +1265,7 @@ async function moderationTab(mode='live-queue',id,notice=''){
   for(const b of $('mod-tabs').children)b.setAttribute('aria-pressed',b.dataset.mode===mode);
   if(mode==='live-feeds')return startFeeds(seq);
   const data=await modRequest(mode,{id});
-  if(seq!==generation || !mod.open)return;
+  if(seq!==generation || mod.hidden)return;
   if(!data){modNote.textContent='Could not refresh. Try again.';return}
   const {rows}=data;
   if(mode==='live-queue'){
@@ -1317,7 +1337,7 @@ function review17(row,chosen){
   summary.append(element('small','#'+id+' · '+row.scope+' · '+row.warnings+' prior warnings'),element('small',new Date(row.time).toLocaleString()));
   info.append(summary,button17('History',()=>moderationTab('audit-log',id)));
   panel.append(head,screen,info,actions);
-  modNote.textContent='No audio or recording. The reported participant sees a notice while viewing.';
+  modNote.textContent='No audio or recording.';
   function hide(label){
     releaseView();
     screen.replaceChildren(element('div',label));
@@ -1338,7 +1358,8 @@ function review17(row,chosen){
     controls.append(expand,button17('Hide feed',()=>hide('Feed hidden')));
     screen.after(controls);
     async function poll(){
-      const result=await modRequest(lease?'frame':'view',{id,key:lease?.key});
+      const started=performance.now(),expanded=body17.classList.contains('expanded');
+      const result=await modRequest(lease?'frame':'view',{id,key:lease?.key,expanded});
       if(seq!==generation)return;
       if(!result?.key){
         if(result?.ended)row.live=false;
@@ -1349,7 +1370,7 @@ function review17(row,chosen){
       if(result.frame)image.src=result.frame;
       else image.removeAttribute('src');
       stamp.textContent=result.frame?'● LIVE · '+name:'Waiting for camera';
-      lease={id,key:result.key,timer:setTimeout(poll,250)};
+      lease={id,key:result.key,timer:setTimeout(poll,Math.max(0,(expanded?100:250)-(performance.now()-started)))};
     }
     poll();
   }
@@ -1390,16 +1411,16 @@ function review17(row,chosen){
   actions.append(button17('Dismiss',()=>decide('review')));
   if(!row.banned)actions.append(button17('Instant ban',()=>decide('ban'),'instant'));
   hide(row.live?'Reported participant only':'No active feed for this report');
-  mod.scrollTop=0;
+  window.scrollTo(0,0);
 }
 
 
 // Keep each participant's controls mounted across frame updates. A rematch
 // always gets new handles, even when the same two users meet again.
-let feedGrid;
+let feedGrid,stopStream;
 function startFeeds(seq){
   const grid=feedGrid=crypto.randomUUID();
-  const pairs=new Map();
+  const pairs=new Map(),tilesByHandle=new Map();
   body17.className='feeds';
   const empty=element('p','Looking for active random chats…');
   body17.append(empty);
@@ -1414,6 +1435,7 @@ function startFeeds(seq){
       const zoom=node.classList.toggle('zoom');
       preview.setAttribute('aria-expanded',String(zoom));
       preview.setAttribute('aria-label',(zoom?'Collapse ':'Expand ')+name);
+      setZoom(zoom?handle:undefined);
       node.scrollIntoView({block:'nearest'});
     },'feed-preview');
     preview.setAttribute('aria-label','Expand '+name);
@@ -1462,28 +1484,38 @@ function startFeeds(seq){
       }),button17('Instant ban',()=>decide('ban'),'instant'));
     }
     buttons();
+    let lastFrame=0;
+    function frame(src){
+      if(!src)return;
+      image.src=src;
+      image.hidden=false;
+      lastFrame=performance.now();
+      status.textContent='● Live';
+    }
     function update(member){
-      image.hidden=!member.frame;
-      if(member.frame)image.src=member.frame;
-      else image.removeAttribute('src');
-      status.textContent=member.busy?'In review':member.frame?'● Live':'Waiting for video';
+      if(member.frame)frame(member.frame);
+      if(member.busy||!lastFrame||performance.now()-lastFrame>2200){
+        image.hidden=true;
+        image.removeAttribute('src');
+        status.textContent=member.busy?'In review':'Waiting for video';
+      }
       if(!pending)for(const button of actions.querySelectorAll('button'))button.disabled=!!member.busy;
     }
-    return {node,update};
+    const tile={node,update,frame,handle};
+    tilesByHandle.set(handle,tile);
+    return tile;
   }
-  async function poll(){
-    if(seq!==generation||document.hidden)return;
-    const result=await modRequest('live-feeds',{grid});
-    if(seq!==generation)return;
+  function renderRows(result){
     const rows=result?.rows||[];
     const present=new Set(rows.map(r=>r.members[0].handle));
     for(const [key,pair] of pairs)if(!present.has(key)){
+      for(const t of pair.tiles)tilesByHandle.delete(t.handle);
       pair.node.remove();
       pairs.delete(key);
     }
     empty.hidden=rows.length>0;
     empty.textContent=result?'No active random chats. This view updates automatically.':'Connection lost. Retrying…';
-    if(Date.now()>feedbackUntil)modNote.textContent='Random chats only · Viewing notice shown · No audio or recording';
+    if(Date.now()>feedbackUntil)modNote.textContent='Random chats only · No audio or recording';
     for(const {members,seconds} of rows){
       const key=members[0].handle;
       if(!pairs.has(key)){
@@ -1500,7 +1532,71 @@ function startFeeds(seq){
       label.textContent='Connected · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
       members.forEach((m,i)=>tiles[i].update(m));
     }
-    queueTimer=setTimeout(poll,rows.length?350:1500);
   }
-  poll();
+  let controller,expanded,watchdog;
+  stopStream=()=>{
+    controller?.abort();
+    clearTimeout(watchdog);
+    clearTimeout(queueTimer);
+  };
+  function setZoom(handle){
+    expanded=handle;
+    connect();
+  }
+  async function connect(){
+    if(seq!==generation||document.hidden)return;
+    stopStream();
+    controller=new AbortController();
+    const {signal}=controller;
+    const timeout=()=>{
+      clearTimeout(watchdog);
+      watchdog=setTimeout(()=>{
+        if(signal.aborted||seq!==generation)return;
+        controller.abort();
+        poll();
+      },3500);
+    };
+    timeout();
+    try{
+      const response=await fetch('/admin/api/feed-stream',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({grid,expanded}),signal});
+      if(signal.aborted)return;
+      if(response.status===401)return signedIn(false);
+      if(!response.ok||!response.body)throw Error();
+      const reader=response.body.getReader(),decoder=new TextDecoder();
+      let buffer='';
+      while(!signal.aborted){
+        const {value,done}=await reader.read();
+        if(signal.aborted||seq!==generation)return;
+        if(done)break;
+        buffer+=decoder.decode(value,{stream:true});
+        const lines=buffer.split('\n');
+        buffer=lines.pop();
+        for(const line of lines){
+          const msg=JSON.parse(line);
+          if(msg.rows){
+            timeout();
+            renderRows(msg);
+            if(expanded&&!body17.querySelector('.zoom'))return setZoom();
+          }else tilesByHandle.get(msg.handle)?.frame(msg.frame);
+        }
+      }
+    }catch{}
+    if(signal.aborted||seq!==generation)return;
+    clearTimeout(watchdog);
+    controller.abort();
+    poll();
+  }
+  // Fall back to regular requests behind proxies that buffer streaming responses.
+  async function poll(){
+    if(seq!==generation||document.hidden)return;
+    const start=performance.now(),attempt=controller;
+    const result=await modRequest('live-feeds',{grid,expanded});
+    if(seq!==generation||attempt!==controller)return;
+    renderRows(result);
+    if(expanded&&!body17.querySelector('.zoom'))return setZoom();
+    const interval=result?.rows.length?(expanded?100:200):1500;
+    queueTimer=setTimeout(poll,Math.max(0,interval-(performance.now()-start)));
+  }
+  connect();
 }
