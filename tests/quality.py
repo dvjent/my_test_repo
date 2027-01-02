@@ -26,7 +26,7 @@ def run(browser,mode,directory):
                 break
             except OSError:time.sleep(.1)
         for width in [375,1250]:
-            p=browser.new_page(viewport={'width':width,'height':800})
+            p=browser.new_page(viewport={'width':width,'height':800},has_touch=width==375)
             p.set_default_timeout(12000)
             p.add_init_script("""window.links=[];
               Object.defineProperty(navigator,'hardwareConcurrency',{value:8});
@@ -87,14 +87,15 @@ def run(browser,mode,directory):
             pages[0].wait_for_function("()=>sender.getParameters().encodings[0].maxBitrate===180000")
         else:
             pages[0].wait_for_function("""()=>{
-              const [low,high]=sender.getParameters().encodings;
-              return low.active && low.maxBitrate===350000 && high.maxBitrate===900000 && !high.active
+              const layers=sender.getParameters().encodings;
+              return layers.length>=2 && layers[0].active && layers.at(-1).maxBitrate===1800000 &&
+                layers.slice(1).every(layer=>!layer.active)
             }""")
             pages[0].evaluate('window.restoreVideo=true')
-            pages[0].wait_for_function("()=>sender.getParameters().encodings[1].active",timeout=45000)
+            pages[0].wait_for_function("()=>sender.getParameters().encodings.at(-1).active",timeout=45000)
             caps=pages[1].evaluate("""()=>links.flatMap(pc=>pc.getSenders()).find(s=>s.track?.kind==='video')
               .getParameters().encodings.map(e=>e.maxBitrate)""")
-            assert caps in ([150000,500000,1500000],[250000,1000000]),caps
+            assert caps in ([250000,900000,2500000],[300000,2500000]),caps
         expect(pages[0].locator('.quality')).to_have_count(0)
         pages[0].click('#next')
         for page in pages:

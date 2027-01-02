@@ -29,10 +29,10 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 #session-timeout button{width:auto;margin:0;font-size:14px}
 #routing select,#appearance select{max-width:100%;font-size:16px}
 #routing button,#appearance button{color:white;background:#6448e9}
-#route-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;align-items:end;margin:12px 0 0;padding:0;border:none;max-width:none}
-#route-form label{font-size:14px;min-width:0}
-#route-form :is(select,input){display:block;width:100%;margin-top:4px}
-#route-form button{margin:0}
+:is(#route-form,#quality-form){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;align-items:end;margin:12px 0 0;padding:0;border:none;max-width:none}
+:is(#route-form,#quality-form) label{font-size:14px;min-width:0}
+:is(#route-form,#quality-form) :is(select,input){display:block;width:100%;margin-top:4px}
+:is(#route-form,#quality-form) button{margin:0}
 #relay-load.high{color:#a5233b;font-weight:700}
 #routing small,#appearance small{margin:10px 0 0}
 #relay table{width:100%;border-collapse:collapse;margin-top:12px;text-align:left;font-size:14px}
@@ -352,6 +352,19 @@ header{min-height:84px;height:auto;padding:12px 0}
     <button id="apply" disabled>Apply</button>
   </nav>
   <small id="mode-status" role="status"></small>
+  <h3>Video quality</h3>
+  <form id="quality-form">
+    <label>Profile<select id="vq-profile"><option value="high">High quality</option><option value="balanced">Balanced</option><option value="economy">Data saver</option></select></label>
+    <label>Desktop maximum<select id="vq-desktop"><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option></select></label>
+    <label>Mobile maximum<select id="vq-mobile"><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option></select></label>
+    <label>Maximum FPS<select id="vq-fps"><option>30</option><option>24</option><option>15</option></select></label>
+    <label>Adaptive quality<select id="vq-adaptive"><option value="true">On</option><option value="false">Browser only</option></select></label>
+    <label>Automatic recovery<select id="vq-recovery"><option value="4">Fast · 4 seconds</option><option value="8">Gradual · 8 seconds</option></select></label>
+    <button disabled>Save quality</button>
+  </form>
+  <small id="vq-status" role="status"></small>
+  <small>Applies to new Mediasoup calls. Recovery time is per step after conditions improve. Browsers manage hardware acceleration and may reduce quality to suit the camera or network.</small>
+  <h3>Direct connections</h3>
   <form id="route-form">
     <label>Direct head start<select id="route-delay">
       <option value="0">Simultaneous</option><option value="1000">1 second</option>

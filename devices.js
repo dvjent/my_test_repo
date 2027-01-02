@@ -1,3 +1,4 @@
+import {tuneCamera} from './quality.js';
 const $=id=>document.getElementById(id);
 function settingsTabs(prefix,onLeaveDevices){
   const devicesTab=$(prefix+'-devices-tab');
@@ -134,7 +135,11 @@ export function deviceControls(stream,getCall,finish,notify){
           await call.routing?.replace(kind,fresh);
           if(sender!==call.outputs[kind]) continue;
         }
-        else await call.outputs[kind].replaceTrack({track:fresh});
+        else {
+          if(kind==='video' && call.policy) await tuneCamera(fresh,call.policy);
+          if(closed || getCall()!==call) continue;
+          await call.outputs[kind].replaceTrack({track:fresh});
+        }
         if(getCall()===call) break;
       }catch(error){
         if(getCall()===call) throw error;

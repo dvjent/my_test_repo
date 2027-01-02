@@ -56,7 +56,7 @@ export function analytics(db){
           if(data==='playing'){m.playing.add(side);return}
           if(!m.playing.has(side) || !routes.includes(data?.route)) return;
           const last=m.last.get(side);
-          if(last!==undefined && now-last<3500) return;
+          if(last!==undefined && now-last<(mode==='mediasoup'?1500:3500)) return;
           m.last.set(side,now);
           const {route,path,bytes,ms}=data;
           const previous=samples[side]?.route;
@@ -79,6 +79,16 @@ export function analytics(db){
             const pathLabel=value=>['UDP','TCP','TURN','TURN UDP','TURN TCP','TURN TLS'].includes(value)?value:null;
             Object.assign(sample,{up:pathLabel(data.up),down:pathLabel(data.down),
               codec:data.codec==='VP8'?'VP8':null,videoKbps:bounded(data.videoKbps,40000),
+              decoder:typeof data.decoder==='string' && /^[a-z0-9 ._()/-]{1,64}$/i.test(data.decoder)?data.decoder:null,
+              frozen:bounded(data.frozen,1000000),dropped:bounded(data.dropped,10000000),pauses:bounded(data.pauses,1000000),
+              sendingNow:bounded(data.sendingNow,3),background:typeof data.background==='boolean'?data.background:null,
+              paused:typeof data.paused==='boolean'?data.paused:null,
+              target:[360,480,720].includes(data.target)?data.target:null,
+              captureW:bounded(data.captureW,8192),captureH:bounded(data.captureH,8192),captureFps:bounded(data.captureFps,240),
+              txW:bounded(data.txW,8192),txH:bounded(data.txH,8192),txFps:bounded(data.txFps,240),
+              upload:bounded(data.upload,10000000),download:bounded(data.download,10000000),
+              reason:['cpu','bandwidth','other','none'].includes(data.reason)?data.reason:null,
+              fallback:['data saver','camera resolution','browser rejected layers','single encoding negotiated','none'].includes(data.fallback)?data.fallback:null,
               width:bounded(data.width,8192),height:bounded(data.height,8192),fps:bounded(data.fps,240),
               jitter:bounded(data.jitter,60000),freezes:bounded(data.freezes,1000000)});
           }
@@ -134,14 +144,24 @@ export function analytics(db){
 
 // Native bandwidth estimation can select a lower layer at any time.
 // Limit the ceiling on sustained packet loss, then reopen one layer at a time.
-export function layerPolicy(count){
-  let ceiling=count-1,good=0;
-  return (score,loss)=>{
+export function layerPolicy(count,steps=2){
+  let ceiling=count-1,good=0,slow=0,lastFreezes;
+  return (score,loss,sample={})=>{
+    // A good transport score can coexist with a decoder stalling at HD.
+    // Require repeated new freezes in a visible tab before limiting HD.
+    const stalled=sample.background===false && sample.paused===false &&
+      Math.min(sample.width,sample.height)>=640 && sample.fps!=null && sample.fps<12 &&
+      sample.freezes!=null && lastFreezes!=null && sample.freezes>lastFreezes;
+    lastFreezes=sample.freezes;
+    slow=stalled?slow+1:0;
     if(score<6 || loss>=5){
       ceiling=Math.max(0,ceiling-1);
       good=0;
-    }else if(score>=8 && loss!=null && loss<2){
-      if(++good>=2){
+    }else if(slow>=2){
+      ceiling=Math.min(ceiling,count-2);
+      good=0;
+    }else if(score>=8 && loss!=null && loss<2 && !stalled){
+      if(++good>=steps){
         ceiling=Math.min(count-1,ceiling+1);
         good=0;
       }

@@ -2,7 +2,7 @@ import {connections} from './contacts.js';
 import {startSplash} from './splash.js';
 import emojiRegex from 'emoji-regex';
 import {routeManager} from './routing.js';
-import {recovery,publishCamera} from './quality.js';
+import {recovery,publishCamera,cameraPolicy} from './quality.js';
 import {sampleCall} from './sampling.js';
 import {multiPicker} from './country-picker.js';
 import {capture,deviceControls,deviceSetup} from './devices.js';
@@ -1707,7 +1707,7 @@ async function begin(video){
       await sendSignal(call,pc,pc.localDescription);
     }
   }
-  async function setup(call){
+  async function setup(call,quality){
     if(!deviceReady){
       device=new Device();
       deviceReady=capabilities.then(routerRtpCapabilities=>device.load({routerRtpCapabilities}));
@@ -1724,9 +1724,13 @@ async function begin(video){
     for(const track of local.getTracks()){
       if(call!==current) return;
       const options={track,stopTracks:false,disableTrackOnPause:false};
-      const mobile=!desktop.matches || navigator.userAgentData?.mobile || /Android|iPhone|iPad/.test(navigator.userAgent) ||
-        (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
-      call.outputs[track.kind]=track.kind==='video'?await publishCamera(call.send,options,mobile):await call.send.produce(options);
+      if(track.kind==='video'){
+        const mobile=navigator.userAgentData?.mobile || /Android|iPhone|iPad/i.test(navigator.userAgent) ||
+          (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1) ||
+          (!desktop.matches && matchMedia('(pointer:coarse)').matches);
+        call.policy=cameraPolicy(quality,mobile,!!navigator.connection?.saveData);
+        call.outputs.video=await publishCamera(call.send,options,call.policy);
+      }else call.outputs.audio=await call.send.produce(options);
     }
   }
   async function consume(call,producerId){
@@ -1860,7 +1864,7 @@ async function begin(video){
         renderTranslation();
         syncTranslation();
         call.timer=setTimeout(()=>{if(current===call) broken()},20000);
-        call.setup=m.mode==='p2p'?startPeer(call,m):setup(call);
+        call.setup=m.mode==='p2p'?startPeer(call,m):setup(call,m.quality);
         call.setup.catch(()=>{if(current===call) failed()});
       }else if(m.event==='probe'){
         if(current?.id===m.match) current.routing?.probe(m.probe);

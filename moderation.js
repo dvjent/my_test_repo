@@ -249,6 +249,8 @@ function saveButton({id,label,url,image,enabled,remove}){
   return true;
 }
 initTranslation(db);
+export let videoQuality=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='videoQuality'").get()?.value || 'null')
+  ?? {profile:'high',desktop:720,mobile:720,fps:30,adaptive:true,recovery:4};
 export let routing=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='routing'").get()?.value || 'null')
   ?? {delay:4000,retry:10,capacity:0};
 export const connections=analytics(db);
@@ -573,6 +575,16 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     splash=data.splash;
     return reply(200,{splash});
   }
+  if(path==='video-quality'){
+    const {profile,desktop,mobile,fps,adaptive,recovery}=data;
+    if(!['high','balanced','economy'].includes(profile) || ![360,480,720].includes(desktop) ||
+       ![360,480,720].includes(mobile) || ![15,24,30].includes(fps) ||
+       typeof adaptive!=='boolean' || ![4,8].includes(recovery)) return reply(400);
+    const next={profile,desktop,mobile,fps,adaptive,recovery};
+    db.prepare("INSERT OR REPLACE INTO settings VALUES('videoQuality',?)").run(JSON.stringify(next));
+    videoQuality=next;
+    return reply(200,next);
+  }
   if(path==='routing'){
     const {delay,retry,capacity}=data;
     if(![0,1000,2000,3000,4000].includes(delay) || ![0,10,30,60,120].includes(retry) ||
@@ -591,7 +603,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{splash,idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),routing,translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,filter,page*25)});
+    return reply(200,{splash,idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),routing,videoQuality,translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,filter,page*25)});
   }
   if(path==='feed-stream')return streamGrid(data,token,res,reply);
   return moderate(path,data,token,disconnect,reply);

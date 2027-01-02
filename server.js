@@ -9,7 +9,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,peerAddress,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,connections,applyTranslationRelease,admin,blocked,banned,record,flagLive,registerFeeds,liveFrame,routing,mediaMode,filters} from './moderation.js';
+import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,connections,applyTranslationRelease,admin,blocked,banned,record,flagLive,registerFeeds,liveFrame,routing,videoQuality,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
@@ -366,7 +366,7 @@ function pairedPeers(){
     if(!match || match.peers[0].id!==id) continue;
     const {age,peers}=match.metrics.live();
     pairs.push({id:match.id,age,mode:match.mode,peers:match.peers.map((p,i)=>({
-      id:p.id,ip:p.address,...p.client,...peers[i],...(match.mode==='mediasoup'?{sfu:sfuDetails(p)}:{})
+      id:p.id,ip:p.address,...p.client,...peers[i],...(match.mode==='mediasoup'?{sfu:{...sfuDetails(p),profile:match.quality.profile}}:{})
     }))});
   }
   return pairs;
@@ -510,6 +510,7 @@ function connectPair(peer,other,shared,language,friendship=null,caller=null){
   // Freeze routing for this pair. If the secret disappears, fail back to the SFU.
   const p2p=mediaMode()==='p2p' && turnConfigured();
   const match = {friendship,controller:new AbortController(),sequence:0,authors:[],id: ++serial, peers:[peer,other],mode:p2p?'p2p':'mediasoup'};
+  if(!p2p) match.quality=videoQuality;
   if(friendship) match.call={caller,playing:new Set()};
   match.sameCountry=Boolean(peer.country && peer.country===other.country);
   if(p2p && routing.retry){
@@ -528,7 +529,7 @@ function connectPair(peer,other,shared,language,friendship=null,caller=null){
     member.send({event:'matched',match:match.id,
       contact:{key:contactKey(member.user,partner.user),name:accounts.name(partner.user),ticket:friends.ticket(member.user,partner.user)},
       reactions,liveReactions,sameCountry:match.sameCountry,flag:partner.flag,shared,language,mode:match.mode,
-      ...(p2p?{offerer:member===peer,iceServers:iceServers(),routing:{delay:routing.delay,retry:routing.retry}}:{})});
+      ...(p2p?{offerer:member===peer,iceServers:iceServers(),routing:{delay:routing.delay,retry:routing.retry}}:{quality:match.quality})});
   }
   return true;
 }
@@ -791,7 +792,7 @@ sockets.on('connection', (ws,req) => {
       case 'transport': {
         requireState(['send','recv'].includes(d) && !transports.has(d));
         const t=await router.createWebRtcTransport({webRtcServer:media,
-          enableUdp:true,enableTcp:true,preferUdp:true,initialAvailableOutgoingBitrate:800000});
+          enableUdp:true,enableTcp:true,preferUdp:true,initialAvailableOutgoingBitrate:{high:1500000,balanced:1000000,economy:500000}[match.quality.profile]});
         if(peer.match!==match) return t.close();
         transports.set(d,t);
         const {id,iceParameters,iceCandidates,dtlsParameters}=t;
@@ -818,7 +819,7 @@ sockets.on('connection', (ws,req) => {
         if(c.kind==='video'){
           const layers=c.type==='simulcast'?source.rtpParameters.encodings.length:1;
           c.appData.layers=layers;
-          if(layers>1) c.appData.policy=layerPolicy(layers);
+          if(layers>1 && match.quality.adaptive) c.appData.policy=layerPolicy(layers,match.quality.recovery/2);
         }else await c.setPriority(10).catch(()=>{});
         if(peer.match!==match) return c.close();
         consumers.set(c.id,c);
@@ -841,7 +842,7 @@ sockets.on('connection', (ws,req) => {
     // One-way telemetry has no RPC reply and can arrive during negotiation.
     if(message?.op==='metrics'){
       const match=peer.match;
-      if(match && message.match===match.id && raw.length<=512){
+      if(match && message.match===match.id && raw.length<=(match.quality?1024:512)){
         if(message.data==='playing'){
           match.playing=true;
           if(!match.friendship){
@@ -853,9 +854,15 @@ sockets.on('connection', (ws,req) => {
         const side=match.peers.indexOf(peer);
         const sample=match.metrics.report(side,message.data);
         if(sample && match.mode==='mediasoup'){
+          const recv=transports.get('recv');
+          if(recv && sample.download==null){
+            recv.getStats().then(([stats])=>{
+              if(stats?.availableOutgoingBitrate>0) sample.download=Math.round(stats.availableOutgoingBitrate/1000);
+            }).catch(()=>{});
+          }
           for(const c of consumers.values()){
             if(!c.appData.policy || c.closed || c.paused) continue;
-            const spatialLayer=c.appData.policy(c.score.score,sample.loss);
+            const spatialLayer=c.appData.policy(c.score.score,sample.loss,sample);
             if(c.preferredLayers?.spatialLayer!==spatialLayer)
               c.setPreferredLayers({spatialLayer}).catch(()=>{});
           }

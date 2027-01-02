@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {layerPolicy} from "../analytics.js";
-import {measure,adaptiveVideo,recovery,cameraLayers} from '../quality.js';
+import {frameRate} from '../sampling.js';
+import {measure,adaptiveVideo,recovery,cameraLayers,cameraPolicy} from '../quality.js';
 
 test('selected route, interval packet loss and send pressure are independent',()=>{
   const stats=new Map([
@@ -70,10 +71,26 @@ test('short interruptions, retries, successful recovery and match cleanup',async
 });
 
 test('VP8 camera policies respect available pixels and device limits',()=>{
-  assert.deepEqual(cameraLayers({width:1280,height:720},false).map(e=>e.maxBitrate),[150000,500000,1500000]);
-  assert.deepEqual(cameraLayers({width:640,height:480},true).map(e=>e.scaleResolutionDownBy),[2,1]);
-  assert.equal(cameraLayers({width:320,height:240},false),undefined);
-  assert.equal(cameraLayers({width:640,height:480},true,true),undefined);
+  const high={profile:'high',desktop:720,mobile:720,fps:30,recovery:4,adaptive:true};
+  const hd={width:1280,height:720};
+  const desktop=cameraPolicy(high,false,false),mobile=cameraPolicy(high,true,false);
+  assert.deepEqual(cameraLayers(hd,desktop,2).map(e=>e.maxBitrate),[250000,900000,2500000]);
+  assert.deepEqual(cameraLayers(hd,mobile,8).map(e=>e.maxBitrate),[200000,600000,1800000]);
+  assert.deepEqual(cameraLayers(hd,mobile,4).map(e=>e.scaleResolutionDownBy),[2,1]);
+  assert.equal(cameraLayers({width:320,height:240},desktop,8),undefined);
+  assert.equal(cameraLayers(hd,cameraPolicy(high,true,true),8),undefined);
+  const economy=cameraPolicy({...high,profile:'economy',fps:15},false,false);
+  assert.ok(cameraLayers(hd,economy,8).every(e=>e.maxFramerate<=15 && e.maxBitrate<=500000));
+});
+
+test('FPS uses native, decoded or displayed frames and distinguishes stalls from missing counters',()=>{
+  const old={decoded:100,presented:10,played:0};
+  assert.equal(frameRate(29,{played:0},old,2000),29);
+  assert.equal(frameRate(0,{decoded:150,played:0},old,2000),25);
+  assert.equal(frameRate(undefined,{decoded:100,presented:70},old,2000),30);
+  assert.equal(frameRate(null,{played:0},old,2000),null);
+  assert.equal(frameRate(null,{decoded:100},old,2000),0);
+  assert.equal(frameRate(null,{decoded:1},old,2000),null);
 });
 
 test('simulcast preserves per-layer caps under pressure and restores quality in steps',async()=>{
@@ -85,4 +102,13 @@ test('simulcast preserves per-layer caps under pressure and restores quality in 
   const ceiling=layerPolicy(3);
   assert.deepEqual([ceiling(10,0),ceiling(4,0),ceiling(9,6),ceiling(10,null),
     ceiling(10,0),ceiling(10,0),ceiling(9,0),ceiling(9,0)],[2,1,0,0,0,1,1,2]);
+});
+
+test('visible HD freezes at low FPS briefly limit the ceiling despite a good score',()=>{
+  const policy=layerPolicy(3);
+  const sample={width:1280,height:720,background:false,paused:false,fps:6};
+  const run=(freezes,changes={})=>policy(10,0,{...sample,freezes,...changes});
+  assert.deepEqual([run(0),run(1),run(2),run(2,{fps:25}),run(2,{fps:26})],[2,2,1,1,2]);
+  assert.equal(run(3,{background:true}),2);
+  assert.equal(run(4,{background:true}),2);
 });

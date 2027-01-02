@@ -251,6 +251,41 @@ saveAnimation.onclick=async()=>{
   $('splash-status').textContent=result?'Animation saved.':'Could not save animation. Refresh and try again.';
 };
 
+const qualityForm=$('quality-form'),qualitySave=qualityForm.querySelector('button');
+let qualityEdited=false;
+function displayQuality(settings){
+  if(!settings || qualityEdited) return;
+  for(const key of ['profile','desktop','mobile','fps','adaptive','recovery'])
+    $('vq-'+key).value=String(settings[key]);
+  $('vq-recovery').disabled=!settings.adaptive;
+  qualitySave.disabled=true;
+}
+qualityForm.oninput=()=>{
+  qualityEdited=true;
+  qualitySave.disabled=false;
+  $('vq-status').textContent='';
+  $('vq-recovery').disabled=$('vq-adaptive').value==='false';
+};
+$('vq-profile').onchange=()=>{
+  const [desktop,mobile,fps]={high:[720,720,30],balanced:[720,480,24],economy:[360,360,15]}[$('vq-profile').value];
+  $('vq-desktop').value=desktop;
+  $('vq-mobile').value=mobile;
+  $('vq-fps').value=fps;
+  qualityForm.oninput();
+};
+qualityForm.onsubmit=async event=>{
+  event.preventDefault();
+  const value=key=>$('vq-'+key).value;
+  const settings={profile:value('profile'),desktop:+value('desktop'),mobile:+value('mobile'),
+    fps:+value('fps'),adaptive:value('adaptive')==='true',recovery:+value('recovery')};
+  for(const input of qualityForm.elements) input.disabled=true;
+  const result=await request('video-quality',settings);
+  for(const input of qualityForm.elements) input.disabled=false;
+  qualityEdited=!result;
+  if(result) displayQuality(result);
+  else qualityForm.oninput();
+  $('vq-status').textContent=result?'Quality saved for new calls.':'Could not save quality. Try again.';
+};
 const routeForm=$('route-form'),saveRouting=routeForm.querySelector('button');
 let routeEdited=false;
 function displayRouting(settings){
@@ -408,6 +443,7 @@ async function load(){
   if(!result || seq!==version) return;
   if(moderationPage)return signedIn(true);
   displayRouting(result.routing);
+  displayQuality(result.videoQuality);
   displayConnections(result.connections);
   signedIn(true);
   if(!timeoutEdited) $('idle-minutes').value=result.idleMinutes;
@@ -749,14 +785,32 @@ function renderPairs(pairs){
       if(peer.sfu){
         const s=peer.sfu;
         const layer=n=>n==null?'—':'L'+(n+1);
-        const resolution=peer.width && peer.height?peer.width+'×'+peer.height:'—';
+        const size=(w,h)=>w && h?w+'×'+h:'N/A';
+        const fps=n=>n==null?'N/A':n+' fps';
+        const network=peer.loss==null || peer.rtt==null?'N/A':
+          peer.loss>=5 || peer.rtt>=450?'Poor':peer.loss>=2 || peer.rtt>=250?'Fair':'Good';
+        const short=Math.min(peer.width,peer.height);
+        const visual=!short || peer.fps==null?'N/A':peer.fps===0?'Stalled':
+          short<360 || peer.fps<15?'Low':short>=640 && peer.fps>=25?'HD':'Standard';
+        const rate=n=>n==null?'N/A':(n/1000).toFixed(2)+' Mbps';
         side.append(
+          element('code','Network '+network+' · Video '+visual),
           element('code','Send '+(peer.up||s.sendProtocol||'—')+' · Receive '+(peer.down||s.recvProtocol||'—')),
           element('code',(peer.codec||'Video')+' TX '+unit(peer.videoKbps,' kbps')+' · '+(s.sending>1?s.sending+' layers':s.sending?'Single stream':'Starting')),
-          element('code','RX '+resolution+' · '+unit(peer.fps,' fps')),
+          element('code','Est. up '+rate(peer.upload)+' · Down '+rate(peer.download)),
+          element('code','Profile '+s.profile+' · Target '+(peer.target?peer.target+'p':'N/A')),
+          element('code','Camera '+size(peer.captureW,peer.captureH)+' · '+fps(peer.captureFps)),
+          element('code','TX '+size(peer.txW,peer.txH)+' · '+fps(peer.txFps)),
+          element('code','RX '+size(peer.width,peer.height)+' · '+fps(peer.fps)),
+          element('code','Active encodings '+(peer.sendingNow??'N/A')+' · Decoder '+(peer.decoder||'N/A')),
+          element('code','Tab '+(peer.background==null?'N/A':peer.background?'hidden':'visible')+
+            ' · Playback '+(peer.paused==null?'N/A':peer.paused?'paused':'running')),
+          element('code','Encoder limit '+(peer.reason==='cpu'?'CPU':peer.reason||'N/A')),
+          element('code','Simulcast fallback '+(peer.fallback||'N/A')),
           element('code',s.layers===1?'Single stream received':'Receiving '+layer(s.layer)+' of '+(s.layers||'—')+' · Ceiling '+layer(s.preferred)),
-          element('code','Score '+unit(s.score,'/10')+' · Jitter '+unit(peer.jitter,' ms')),
-          element('code','Freezes '+unit(peer.freezes,'')+' · ICE restarts '+s.restarts));
+          element('code','Transport score '+unit(s.score,'/10')+' · Jitter '+unit(peer.jitter,' ms')),
+          element('code','Freezes '+unit(peer.freezes,'')+' · Frozen '+unit(peer.frozen,' s')+' · Pauses '+unit(peer.pauses,'')),
+          element('code','Dropped frames '+unit(peer.dropped,'')+' · ICE restarts '+s.restarts));
       }
       if(pair.mode==='p2p' && peer.initial){
         const first=peer.initial==='turn'?'TURN':'Direct';

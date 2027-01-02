@@ -143,6 +143,17 @@ test('routing preferences require admin and accept only bounded settings',async(
   assert.equal((await post('connections',cookie)).data.capacity,100);
 });
 
+test('quality profiles require an admin and reject unsupported settings',async()=>{
+  const cookie=await login();
+  const valid={profile:'balanced',desktop:720,mobile:480,fps:24,adaptive:true,recovery:4};
+  assert.equal((await post('video-quality',undefined,valid)).status,401);
+  for(const bad of [{profile:'other'},{desktop:2160},{mobile:0},{fps:90},{adaptive:'false'},{recovery:-1}]){
+    assert.equal((await post('video-quality',cookie,{...valid,...bad})).status,400);
+  }
+  assert.deepEqual((await post('video-quality',cookie,valid)).data,valid);
+  assert.deepEqual((await import('../moderation.js')).videoQuality,valid);
+});
+
 test('logout revokes one session and password changes revoke all',async()=>{
   const a=await login(), b=await login(), c=await login();
   assert.equal((await post('logout',a)).status,200);
