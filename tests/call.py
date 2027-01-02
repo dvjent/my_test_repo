@@ -310,7 +310,8 @@ with sync_playwright() as pw:
             assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
         else:
             field=a.locator('#message').bounding_box()
-            assert abs(field['y']-stop['y'])<1 and nxt['x']+nxt['width']<field['x']
+            assert field['height']==48 and abs(field['y']+field['height']/2-stop['y']-stop['height']/2)<1
+            assert 0<field['x']-nxt['x']-nxt['width']<=4
             assert abs(stop['x']-stage['x']-5)<1
         assert a.is_enabled('#next')
         badge=a.locator('#badge').bounding_box()
@@ -395,7 +396,8 @@ with sync_playwright() as pw:
                 assert stop['y']+stop['height']<=footer['y']
                 if height>=width:
                     assert abs(box['x']-stage['x'])<1 and abs(box['width']-stage['width'])<1
-                    assert abs(a.locator('#message').bounding_box()['y']-stop['y'])<1
+                    field=a.locator('#message').bounding_box()
+                    assert abs(field['y']+field['height']/2-stop['y']-stop['height']/2)<1
                     mic=a.locator('#mic').bounding_box()
                     assert mic['y']+mic['height']<=stage['y']+stage['height']
             assert a.evaluate('streams.every((s,i)=>s===document.querySelectorAll("video")[i].srcObject)')
