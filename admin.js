@@ -251,6 +251,33 @@ saveAnimation.onclick=async()=>{
   $('splash-status').textContent=result?'Animation saved.':'Could not save animation. Refresh and try again.';
 };
 
+const routeForm=$('route-form'),saveRouting=routeForm.querySelector('button');
+let routeEdited=false;
+function displayRouting(settings){
+  if(!settings || routeEdited) return;
+  for(const key of ['delay','retry','capacity']) $('route-'+key).value=settings[key];
+  saveRouting.disabled=true;
+}
+routeForm.oninput=()=>{
+  routeEdited=true;
+  saveRouting.disabled=false;
+  $('route-status').textContent='';
+};
+routeForm.onsubmit=async event=>{
+  event.preventDefault();
+  saveRouting.disabled=true;
+  const result=await request('routing',{delay:Number($('route-delay').value),
+    retry:Number($('route-retry').value),capacity:Number($('route-capacity').value)});
+  if(result){
+    routeEdited=false;
+    displayRouting(result);
+    $('route-status').textContent='Routing saved for new matches.';
+    request('connections').then(data=>{if(data) displayConnections(data)});
+  }else{
+    saveRouting.disabled=false;
+    $('route-status').textContent='Could not save routing. Check the settings and try again.';
+  }
+};
 function showMode(mode,turn){
   activeMode=mode;
   $('test-turn').disabled=!turn;
@@ -380,6 +407,7 @@ async function load(){
   const result=await request('reports',{filter:$('filter').value,page});
   if(!result || seq!==version) return;
   if(moderationPage)return signedIn(true);
+  displayRouting(result.routing);
   displayConnections(result.connections);
   signedIn(true);
   if(!timeoutEdited) $('idle-minutes').value=result.idleMinutes;
@@ -698,6 +726,11 @@ function renderPairs(pairs){
         element('code','IP '+(peer.ip||'Unavailable')),
         element('code','RTT '+unit(peer.rtt,' ms')+' · Loss '+unit(peer.loss,'%')),
         element('code','RX '+unit(peer.rx,' kbps')+' · TX '+unit(peer.tx,' kbps')));
+      if(pair.mode==='p2p' && peer.initial){
+        side.append(element('code','First '+(peer.initial==='turn'?'TURN':'Direct')+' · Changes '+peer.changes+
+          ' · Direct candidates '+(peer.candidates??'—')+
+          ' · STUN mapping '+(peer.mapped==null?'—':peer.mapped?'seen':'unseen')+' · Checks started '+(peer.attempts??'—')));
+      }
       grid.append(side);
     });
     card.append(header,grid);
@@ -805,7 +838,7 @@ async function refreshPairs(){
 document.addEventListener('visibilitychange',refreshPairs);
 setInterval(refreshPairs,5000);
 
-function displayConnections({since,active,p2p:p,mediasoup:s,engagement}){
+function displayConnections({since,active,p2p:p,mediasoup:s,engagement,intervals,relay,capacity}){
   if(engagement) displayEngagement(engagement);
   const ratio=(a,b)=>b?(a*100/b).toFixed(1)+'%':'—';
   const rate=(bytes,ms)=>ms?Math.round(bytes*8/ms).toLocaleString()+' kbps':'—';
@@ -815,8 +848,8 @@ function displayConnections({since,active,p2p:p,mediasoup:s,engagement}){
   const eligible=p.connected+p.failed;
   $('connection-time').textContent='Since '+new Date(since).toLocaleDateString()+' · '+active+' active · Updates every 15s';
   const metrics=[
-    ['Direct P2P success',ratio(p.direct,eligible),p.direct+' of '+eligible+' P2P outcomes'],
-    ['TURN usage',ratio(turn,connected),turn+' of '+connected+' connected'],
+    ['Direct-only P2P',ratio(p.direct,eligible),p.direct+' of '+eligible+' P2P outcomes'],
+    ['Ever used TURN',ratio(turn,connected),turn+' of '+connected+' connected'],
     ['Setup failures',String(failed),p.failed+' P2P · '+s.failed+' mediasoup'],
     ['Dropped calls',String(p.dropped+s.dropped),'After connection'],
     ['Avg. bitrate',rate(bytes,ms),'Per sender'],
@@ -827,6 +860,21 @@ function displayConnections({since,active,p2p:p,mediasoup:s,engagement}){
     tile.append(element('strong',value),element('small',detail));
     return tile;
   }));
+  if(intervals){
+    const {direct,turn:relayed,unknown}=intervals;
+    const time=b=>b.ms<60000?Math.round(b.ms/1000)+'s':(b.ms/60000).toFixed(1)+' min';
+    const label=(name,b)=>name+' '+time(b)+' / '+volume(b.bytes);
+    $('route-time').textContent='P2P sender time and traffic since '+new Date(intervals.since).toLocaleDateString()+
+      ' · '+[label('Direct',direct),label('TURN',relayed),label('Unclassified',unknown)].join(' · ');
+  }
+  if(relay){
+    const load=capacity?relay.kbps/(10*capacity):0;
+    $('relay-load').classList.toggle('high',load>=80);
+    $('relay-load').textContent=(load>=80?'High estimated usage · ':'')+'Active TURN calls '+relay.calls+
+      ' · Estimated media '+(relay.kbps/1000).toFixed(2)+' Mbps'+
+      (capacity?' · '+load.toFixed(1)+'% of '+capacity+' Mbps budget':'')+
+      (relay.missing?' · Incomplete samples for '+relay.missing+' peers':'');
+  }
   $('connection-breakdown').textContent='TURN by mode · '+p.turn+' P2P / '+s.turn+' mediasoup · '+
     (p.unknown+s.unknown)+' unclassified routes · '+(p.endedEarly+s.endedEarly)+' early exits · '+(p.attempts+s.attempts)+' matches';
 }

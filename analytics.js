@@ -6,10 +6,18 @@ function counters(){
 export function analytics(db){
   const totals=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='connections'").get()?.value ||
     JSON.stringify({since:Date.now(),p2p:counters(),mediasoup:counters()}));
+  // Earlier totals only recorded whether a call ever touched TURN.
+  const intervals=()=>({direct:{ms:0,bytes:0},turn:{ms:0,bytes:0},unknown:{ms:0,bytes:0}});
+  totals.intervals??={since:Date.now(),...intervals()};
   const save=db.prepare("INSERT OR REPLACE INTO settings(name,value) VALUES('connections',?)");
   const active=new Set();
   function add(target,m,finished){
     const c=target[m.mode];
+    if(m.mode==='p2p') for(const key of routes){
+      const bucket=target.intervals[key];
+      bucket.ms+=m.intervals[key].ms;
+      bucket.bytes+=m.intervals[key].bytes;
+    }
     c.attempts++;
     if(m.playing.size===2){
       c.connected++;
@@ -27,7 +35,9 @@ export function analytics(db){
     start(mode){
       const m={mode,playing:new Set(),direct:new Set(),last:new Map(),turn:false,failed:false,bytes:0,ms:0,saved:0};
       active.add(m);
-      const samples=[];
+      const samples=m.samples=[];
+      m.intervals=intervals();
+      const history=[{changes:0},{changes:0}];
       const started=performance.now();
       const bounded=(n,max)=>Number.isFinite(n) && n>=0 && n<=max?n:null;
       return {
@@ -48,7 +58,15 @@ export function analytics(db){
           if(last!==undefined && now-last<3500) return;
           m.last.set(side,now);
           const {route,path,bytes,ms}=data;
-          const sample=samples[side]={state:'Playing',route,rtt:bounded(data.rtt,60000),loss:bounded(data.loss,100)};
+          const previous=samples[side]?.route;
+          const h=history[side];
+          if(route!=='unknown'){
+            h.initial??=route;
+            if(h.last && h.last!==route) h.changes++;
+            h.last=route;
+          }
+          const sample=samples[side]={initial:h.initial,changes:h.changes,
+            mapped:typeof data.mapped==='boolean'?data.mapped:null,attempts:bounded(data.attempts,3),candidates:bounded(data.candidates,99),state:'Playing',route,rtt:bounded(data.rtt,60000),loss:bounded(data.loss,100)};
           if(route==='turn') m.turn=true;
           if(route==='direct') m.direct.add(side);
           if(last===undefined || !Number.isSafeInteger(ms) || ms<1000 || ms>Math.min(30000,now-last+1500) ||
@@ -57,7 +75,12 @@ export function analytics(db){
           if(bounded(data.rx,ms*5000)!==null) sample.rx=Math.round(data.rx*8/ms);
           m.bytes+=bytes;
           m.ms+=ms;
-          if(mode==='p2p' && path==='direct' && route==='direct') m.saved+=bytes;
+          if(mode==='p2p'){
+            const key=previous===route && path===route?route:'unknown';
+            m.intervals[key].bytes+=bytes;
+            m.intervals[key].ms+=ms;
+            if(key==='direct') m.saved+=bytes;
+          }
         },
         finish(){
           if(!active.delete(m)) return;
@@ -68,7 +91,26 @@ export function analytics(db){
     },
     snapshot(){
       const result=structuredClone(totals);
-      for(const match of active) add(result,match,false);
+      const now=performance.now();
+      result.relay={calls:0,kbps:0,missing:0};
+      for(const match of active){
+        add(result,match,false);
+        let relayed=false;
+        for(const side of match.playing){
+          const sample=match.samples[side];
+          if(!sample || now-match.last.get(side)>15000 || sample.route==='unknown'){
+            result.relay.missing++;
+            continue;
+          }
+          if(sample.route!=='turn') continue;
+          relayed=true;
+          // One outbound media flow per sender in P2P. A relayed SFU
+          // client also receives the downlink through its own allocation.
+          if(sample.tx==null || (match.mode==='mediasoup' && sample.rx==null)) result.relay.missing++;
+          result.relay.kbps+=(sample.tx??0)+(match.mode==='mediasoup'?(sample.rx??0):0);
+        }
+        if(relayed) result.relay.calls++;
+      }
       return {...result,active:active.size};
     }
   };

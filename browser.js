@@ -1,6 +1,7 @@
 import {connections} from './contacts.js';
 import {startSplash} from './splash.js';
 import emojiRegex from 'emoji-regex';
+import {routeManager} from './routing.js';
 import {recovery} from './quality.js';
 import {sampleCall} from './sampling.js';
 import {multiPicker} from './country-picker.js';
@@ -1458,6 +1459,7 @@ async function begin(video){
     $('badge').querySelector('img')?.remove();
     current=null;
     sameCountry=false;
+    old?.routing?.close();
     old?.recovery.close();
     $('badge').classList.remove('recovering');
     old?.stopSampling?.();
@@ -1618,16 +1620,25 @@ async function begin(video){
   }
   // Only the original offerer creates restart offers. Serialize with SDP and
   // candidate handling, including simultaneous requests from both browsers.
-  function restartOffer(call){
+  function restartOffer(call,opportunistic=false){
     call.setup=call.setup.then(async()=>{
       if(current!==call || call.pc.signalingState!=='stable' ||
          performance.now()-call.lastOffer<3000) return;
+      if(opportunistic && (call.reconnecting || call.pc.connectionState!=='connected')) return;
       call.lastOffer=performance.now();
+      call.routing.enableRelay();
       const offer=await call.pc.createOffer({iceRestart:true});
       if(current!==call) return;
       await call.pc.setLocalDescription(offer);
       await rpc('signal',call.pc.localDescription,call);
-    }).catch(()=>{if(current===call) broken()});
+    }).catch(async()=>{
+      if(current!==call) return;
+      if(!opportunistic) return broken();
+      // A rejected upgrade must not tear down a working call.
+      if(call.pc.signalingState==='have-local-offer'){
+        try{await call.pc.setLocalDescription({type:'rollback'})}catch{}
+      }
+    });
     return call.setup;
   }
   async function restartLink(call,link){
@@ -1637,16 +1648,19 @@ async function begin(video){
     if(current===call) await call[link].restartIce({iceParameters});
   }
   async function startPeer(call,match){
-    const pc=call.pc=new RTCPeerConnection({iceServers:match.iceServers});
+    call.routing=routeManager(match,upgrade=>restartOffer(call,upgrade),data=>rpc('probe',data,call));
+    const pc=call.pc=call.routing.pc;
     call.candidates=[];
     pc.onicecandidate=({candidate})=>{
       if(current!==call || !candidate) return;
+      call.routing.candidate(candidate);
       rpc('signal',{type:'candidate',...candidate.toJSON()},call).catch(()=>{
         if(current===call) broken();
       });
     };
     pc.onconnectionstatechange=pc.oniceconnectionstatechange=()=>{
       if(current!==call) return;
+      call.routing.state();
       const ice=pc.iceConnectionState;
       const state=['disconnected','failed'].includes(ice)?ice:pc.connectionState||ice;
       call.recovery.state('peer',state);
@@ -1671,7 +1685,9 @@ async function begin(video){
       else await pc.addIceCandidate(signal);
       return;
     }
+    if(signal.type==='offer' && pc.remoteDescription) call.routing.enableRelay();
     await pc.setRemoteDescription(signal);
+    if(signal.type==='answer') call.routing.answered();
     for(const ice of call.candidates.splice(0)) await pc.addIceCandidate(ice);
     if(signal.type==='offer'){
       await pc.setLocalDescription(await pc.createAnswer());
@@ -1830,6 +1846,8 @@ async function begin(video){
         call.timer=setTimeout(()=>{if(current===call) broken()},20000);
         call.setup=m.mode==='p2p'?startPeer(call,m):setup(call);
         call.setup.catch(()=>{if(current===call) failed()});
+      }else if(m.event==='probe'){
+        if(current?.id===m.match) current.routing?.probe(m.probe);
       }else if(m.event==='restart'){
         if(current?.id===m.match && current.offerer) restartOffer(current);
       }else if(m.event==='signal'){

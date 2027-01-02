@@ -132,6 +132,17 @@ test('dashboard timeout is authenticated, bounded and keeps elapsed idle time',a
   assert.equal((await save(a,120)).status,200);
 });
 
+test('routing preferences require admin and accept only bounded settings',async()=>{
+  const cookie=await login();
+  const valid={delay:2000,retry:30,capacity:100};
+  assert.equal((await post('routing',undefined,valid)).status,401);
+  for(const bad of [{delay:9000},{retry:1},{capacity:-1}]){
+    assert.equal((await post('routing',cookie,{...valid,...bad})).status,400);
+  }
+  assert.deepEqual((await post('routing',cookie,valid)).data,valid);
+  assert.equal((await post('connections',cookie)).data.capacity,100);
+});
+
 test('logout revokes one session and password changes revoke all',async()=>{
   const a=await login(), b=await login(), c=await login();
   assert.equal((await post('logout',a)).status,200);

@@ -29,7 +29,7 @@ export function sampleCall(call,report){
       const path=previous && previous.route!==route?'unknown':route;
       const quality=measure(reports,counters);
       const {rxBytes,rtt,loss}=quality;
-      report({route,path,ms,bytes:delta,rx:previous?rxBytes-previous.rxBytes:null,rtt,loss});
+      report({...call.routing?.sample(route),route,path,ms,bytes:delta,rx:previous?rxBytes-previous.rxBytes:null,rtt,loss});
       previous={now,bytes,route,rxBytes};
       counters=quality.counters;
       await adapt(call.outputs.video,quality.send);

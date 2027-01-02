@@ -54,3 +54,29 @@ assert.equal(mediasoup.saved,0);
 assert.equal(mediasoup.turn,1);
 assert.equal(mediasoup.direct,0);
 console.log('Selected routes, call outcomes, byte totals and persistence passed');
+
+const mixed=analytics(db);
+const before=mixed.snapshot().intervals;
+const session=mixed.start('p2p');
+const now=performance.now();
+for(const side of [0,1]){
+  session.report(side,'playing');
+  session.report(side,{route:'turn'},now-15000);
+  session.report(side,{route:'turn',path:'turn',bytes:500000,ms:5000},now-10000);
+}
+assert.deepEqual(mixed.snapshot().relay,{calls:1,kbps:1600,missing:0});
+for(const side of [0,1]){
+  session.report(side,{route:'direct',path:'direct',bytes:5000,ms:5000},now-5000);
+  session.report(side,{route:'direct',path:'direct',bytes:300000,ms:5000},now);
+}
+const peer=session.live().peers[0];
+assert.equal(peer.initial,'turn');
+assert.equal(peer.route,'direct');
+assert.equal(peer.changes,1);
+assert.equal(mixed.snapshot().relay.calls,0);
+session.finish();
+const after=analytics(db).snapshot().intervals;
+for(const [key,bytes] of Object.entries({turn:1000000,direct:600000,unknown:10000})){
+  assert.equal(after[key].ms-before[key].ms,10000);
+  assert.equal(after[key].bytes-before[key].bytes,bytes);
+}

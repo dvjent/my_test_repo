@@ -29,6 +29,11 @@ article{margin:12px 0}small{display:block;color:#656471;margin:5px 0;overflow-wr
 #session-timeout button{width:auto;margin:0;font-size:14px}
 #routing select,#appearance select{max-width:100%;font-size:16px}
 #routing button,#appearance button{color:white;background:#6448e9}
+#route-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;align-items:end;margin:12px 0 0;padding:0;border:none;max-width:none}
+#route-form label{font-size:14px;min-width:0}
+#route-form :is(select,input){display:block;width:100%;margin-top:4px}
+#route-form button{margin:0}
+#relay-load.high{color:#a5233b;font-weight:700}
 #routing small,#appearance small{margin:10px 0 0}
 #relay table{width:100%;border-collapse:collapse;margin-top:12px;text-align:left;font-size:14px}
 #relay th,#relay td{border-top:1px solid #eeedf3;padding:10px 2px;overflow-wrap:anywhere}
@@ -346,6 +351,20 @@ header{min-height:84px;height:auto;padding:12px 0}
     <button id="apply" disabled>Apply</button>
   </nav>
   <small id="mode-status" role="status"></small>
+  <form id="route-form">
+    <label>Direct head start<select id="route-delay">
+      <option value="0">Simultaneous</option><option value="1000">1 second</option>
+      <option value="2000" selected>2 seconds</option><option value="3000">3 seconds</option>
+    </select></label>
+    <label>First direct recheck<select id="route-retry">
+      <option value="0">Off</option><option value="30" selected>30 seconds</option>
+      <option value="60">1 minute</option><option value="120">2 minutes</option>
+    </select></label>
+    <label>TURN budget (Mbps)<input type="number" min="0" max="1000000" value="0" required id="route-capacity"></label>
+    <button disabled>Save routing</button>
+  </form>
+  <small id="route-status" role="status"></small>
+  <small>On TURN, P2P calls check for a direct path up to three times, doubling the wait each time. Set a bandwidth budget for an alert at 80% of estimated usage. Zero disables the alert.</small>
   <small>Changes apply to new matches. Direct connections may reveal partners’ public IP addresses. Mediasoup keeps them private from each other.</small>
 </section>
 <section id="partners">
@@ -399,9 +418,12 @@ header{min-height:84px;height:auto;padding:12px 0}
 <section id="analytics">
   <nav><b>Connection analytics</b><small id="connection-time"></small></nav>
   <div id="connection-stats"></div>
+  <small id="relay-load" role="status"></small>
+  <small id="route-time"></small>
   <small id="connection-breakdown"></small>
   <details><summary>How these estimates work</summary>
-    <small>Each match counts once. Both browsers must report playback to count as connected. Direct success is confirmed direct P2P calls divided by connected P2P calls plus P2P setup failures. Any observed relay takes priority. TURN usage covers connected calls in both modes.</small>
+    <small>Each match counts once. Both browsers must report playback to count as connected. Direct success is confirmed direct P2P calls divided by connected P2P calls plus P2P setup failures. Calls that ever used TURN count once under TURN in both modes. P2P route time and traffic count each sender separately. Intervals with a route change or missing route are unclassified.</small>
+    <small>Estimated TURN traffic uses recent media samples across both modes. It excludes protocol overhead, other services and extra relay hops. The budget is a warning threshold, not a speed limit or a server measurement.</small>
     <small>Failures include reported setup errors and timeouts. Drops happen after playback. Early exits with no reported cause are separate. Browser reports can be incomplete.</small>
     <small>Average bitrate combines outgoing audio and video per participant, weighted by sampled time. Savings estimate outbound traffic avoided on direct P2P intervals versus relaying all sampled media once. Short calls, network overhead and provider billing are excluded from the estimate.</small>
   </details>

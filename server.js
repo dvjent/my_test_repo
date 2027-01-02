@@ -7,7 +7,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,peerAddress,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,flagLive,registerFeeds,liveFrame,mediaMode,filters} from './moderation.js';
+import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,flagLive,registerFeeds,liveFrame,routing,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
@@ -499,7 +499,7 @@ function connectPair(peer,other,shared,language,friendship=null,caller=null){
     member.send({event:'matched',match:match.id,
       contact:{key:contactKey(member.user,partner.user),name:accounts.name(partner.user),ticket:friends.ticket(member.user,partner.user)},
       reactions,liveReactions,sameCountry:match.sameCountry,flag:partner.flag,shared,language,mode:match.mode,
-      ...(p2p?{offerer:member===peer,iceServers:iceServers()}:{})});
+      ...(p2p?{offerer:member===peer,iceServers:iceServers(),routing:{delay:routing.delay,retry:routing.retry}}:{})});
   }
   return true;
 }
@@ -655,7 +655,7 @@ sockets.on('connection', (ws,req) => {
     if(!match || id!==match.id) return;
     const partner=match.peers.find(p=>p!==peer);
     if(match.mode==='p2p'){
-      requireState(['signal','typing','chat','reaction','liveReaction','snapshot','next','reading','restart'].includes(op));
+      requireState(['probe','signal','typing','chat','reaction','liveReaction','snapshot','next','reading','restart'].includes(op));
     }
     switch(op){
       case 'restart': {
@@ -669,6 +669,17 @@ sockets.on('connection', (ws,req) => {
         requests.set(id,now);
         if(match.mode==='p2p') return partner.send({event:'restart',match:match.id});
         return transports.get(d).restartIce();
+      }
+      case 'probe': {
+        requireState(match.mode==='p2p' && match.playing && Number.isInteger(d.id) && d.id>=1 && d.id<=3);
+        requireState(d.type===(peer===match.peers[0]?'offer':'answer') &&
+          typeof d.sdp==='string' && d.sdp.length<=16384 && /^m=application /m.test(d.sdp) &&
+          !/^m=(?!application )/m.test(d.sdp));
+        const ids=match.probes??=new Map();
+        requireState(d.id>(ids.get(peer)||0) && (d.type==='offer' || ids.get(partner)===d.id));
+        ids.set(peer,d.id);
+        partner.send({event:'probe',match:id,probe:{id:d.id,type:d.type,sdp:d.sdp}});
+        return;
       }
       case 'signal': {
         requireState(match.mode==='p2p' && ++peer.signals<=100);

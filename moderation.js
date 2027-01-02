@@ -249,9 +249,11 @@ function saveButton({id,label,url,image,enabled,remove}){
   return true;
 }
 initTranslation(db);
+export let routing=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='routing'").get()?.value || 'null')
+  ?? {delay:2000,retry:30,capacity:0};
 export const connections=analytics(db);
 export const activity=engagement(db);
-const connectionSummary=()=>({...connections.snapshot(),engagement:activity.snapshot()});
+const connectionSummary=()=>({...connections.snapshot(),capacity:routing.capacity,engagement:activity.snapshot()});
 export const applyTranslationRelease=()=>activateSix(db);
 const defaults={country:true,gender:true,language:true,topics:true};
 const animations=['soft-float','happy-bump','orbit','random'];
@@ -580,6 +582,15 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
     splash=data.splash;
     return reply(200,{splash});
   }
+  if(path==='routing'){
+    const {delay,retry,capacity}=data;
+    if(![0,1000,2000,3000].includes(delay) || ![0,30,60,120].includes(retry) ||
+       !Number.isInteger(capacity) || capacity<0 || capacity>1000000) return reply(400);
+    const next={delay,retry,capacity};
+    db.prepare("INSERT OR REPLACE INTO settings VALUES('routing',?)").run(JSON.stringify(next));
+    routing=next;
+    return reply(200,routing);
+  }
   if(path==='mode'){
     if(!['p2p','mediasoup'].includes(data.mode)) return reply(400);
     if(data.mode==='p2p' && !turnConfigured()) return reply(409);
@@ -589,7 +600,7 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   if(path==='reports'){
     const {filter,page}=data;
     if(!['open','all','banned'].includes(filter)||!Number.isSafeInteger(page)||page<0||page>1000000) return reply(400);
-    return reply(200,{splash,idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,filter,page*25)});
+    return reply(200,{splash,idleMinutes:idleMs/60000,geo:countryDiagnostics(req),connections:connectionSummary(),routing,translation:translationStatus(),recoveryConfigured,filters,mode:mediaMode(),turn:turnConfigured(),rows:list.all(filter,filter,filter,filter,page*25)});
   }
   if(path==='feed-stream')return streamGrid(data,token,res,reply);
   return moderate(path,data,token,disconnect,reply);
