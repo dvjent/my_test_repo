@@ -715,6 +715,23 @@ const upgradeLabels={idle:'No checks yet',checking:'Checking Direct',waiting:'Aw
 function renderPairs(pairs){
   $('pair-stamp').textContent='Updated '+new Date().toLocaleTimeString();
   const unit=(n,suffix)=>n==null?'—':n+suffix;
+  const sfu=pairs.flatMap(pair=>pair.peers.filter(p=>p.sfu));
+  const summary=$('sfu-summary');
+  summary.hidden=!sfu.length;
+  if(sfu.length){
+    const paths=sfu.flatMap(p=>[p.up,p.down]).filter(Boolean);
+    const sum=key=>sfu.reduce((n,p)=>n+(p[key]??0),0);
+    const bandwidth=key=>sfu.every(p=>p[key]!=null)?sum(key)+' kbps':'—';
+    const layers=sfu.map(p=>p.sfu.layer);
+    const counts=[0,1,2].map(i=>layers.filter(l=>l===i).length);
+    const freezes=sfu.filter(p=>p.freezes!=null);
+    summary.textContent='SFU · '+sfu.length+' participants · Worker CPU '+unit(sfu[0].sfu.cpu,'%')+
+      ' · Media in '+bandwidth('tx')+' / out '+bandwidth('rx')+
+      ' · Legs UDP '+paths.filter(x=>x==='UDP').length+' / TCP '+paths.filter(x=>x==='TCP').length+
+      ' / TURN '+paths.filter(x=>x.startsWith('TURN')).length+
+      ' · Receiving L1 / L2 / L3 '+counts.join(' / ')+
+      ' · Avg freezes '+(freezes.length?(sum('freezes')/freezes.length).toFixed(1):'—');
+  }
   const cards=pairs.map(pair=>{
     const card=document.createElement('section');
     const header=element('header','#'+pair.id+' · '+(pair.mode==='p2p'?'P2P':'mediasoup'));
@@ -729,6 +746,18 @@ function renderPairs(pairs){
         element('code','IP '+(peer.ip||'Unavailable')),
         element('code','RTT '+unit(peer.rtt,' ms')+' · Loss '+unit(peer.loss,'%')),
         element('code','RX '+unit(peer.rx,' kbps')+' · TX '+unit(peer.tx,' kbps')));
+      if(peer.sfu){
+        const s=peer.sfu;
+        const layer=n=>n==null?'—':'L'+(n+1);
+        const resolution=peer.width && peer.height?peer.width+'×'+peer.height:'—';
+        side.append(
+          element('code','Send '+(peer.up||s.sendProtocol||'—')+' · Receive '+(peer.down||s.recvProtocol||'—')),
+          element('code',(peer.codec||'Video')+' TX '+unit(peer.videoKbps,' kbps')+' · '+(s.sending>1?s.sending+' layers':s.sending?'Single stream':'Starting')),
+          element('code','RX '+resolution+' · '+unit(peer.fps,' fps')),
+          element('code',s.layers===1?'Single stream received':'Receiving '+layer(s.layer)+' of '+(s.layers||'—')+' · Ceiling '+layer(s.preferred)),
+          element('code','Score '+unit(s.score,'/10')+' · Jitter '+unit(peer.jitter,' ms')),
+          element('code','Freezes '+unit(peer.freezes,'')+' · ICE restarts '+s.restarts));
+      }
       if(pair.mode==='p2p' && peer.initial){
         const first=peer.initial==='turn'?'TURN':'Direct';
         const relay=peer.route==='turn'?' · Relay transport '+(peer.protocol||'unreported'):'';
@@ -817,6 +846,7 @@ async function refreshPairs(){
   if(!authenticated || document.hidden){
     $('waiting-list').replaceChildren();
     $('waiting-stamp').textContent='';
+    $('sfu-summary').hidden=true;
     $('peer-list').replaceChildren();
     $('pair-stamp').textContent='';
     return;
@@ -838,6 +868,7 @@ async function refreshPairs(){
     if(controller===pairRequest && authenticated && !document.hidden){
       $('waiting-list').replaceChildren(element('small','Could not refresh queue. Retrying…'));
       $('waiting-stamp').textContent='';
+      $('sfu-summary').hidden=true;
       $('peer-list').replaceChildren(element('small','Could not refresh pairs. Retrying…'));
       $('pair-stamp').textContent='';
     }

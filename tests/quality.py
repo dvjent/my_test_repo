@@ -29,6 +29,7 @@ def run(browser,mode,directory):
             p=browser.new_page(viewport={'width':width,'height':800})
             p.set_default_timeout(12000)
             p.add_init_script("""window.links=[];
+              Object.defineProperty(navigator,'hardwareConcurrency',{value:8});
               window.RTCPeerConnection=class extends RTCPeerConnection {
                 constructor(config){super({...config,iceServers:[]});links.push(this)}
               };
@@ -73,12 +74,27 @@ def run(browser,mode,directory):
             const stats=pc.getStats.bind(pc);
             pc.getStats=async()=>{
               const rows=new Map(await stats());
-              rows.set('loss',{type:'remote-inbound-rtp',fractionLost:.2});
+              if(!window.restoreVideo) rows.set('loss',{type:'remote-inbound-rtp',fractionLost:.2});
+              else for(const [key,row] of rows){
+                if(row.type==='remote-inbound-rtp') rows.set(key,{...row,fractionLost:0,roundTripTime:.01,jitter:0});
+                if(row.type==='candidate-pair') rows.set(key,{...row,availableOutgoingBitrate:3000000,currentRoundTripTime:.01});
+              }
               return rows;
             };
           }
         }""")
-        pages[0].wait_for_function("()=>sender.getParameters().encodings[0].maxBitrate===180000")
+        if mode=='p2p':
+            pages[0].wait_for_function("()=>sender.getParameters().encodings[0].maxBitrate===180000")
+        else:
+            pages[0].wait_for_function("""()=>{
+              const [low,high]=sender.getParameters().encodings;
+              return low.active && low.maxBitrate===350000 && high.maxBitrate===900000 && !high.active
+            }""")
+            pages[0].evaluate('window.restoreVideo=true')
+            pages[0].wait_for_function("()=>sender.getParameters().encodings[1].active",timeout=45000)
+            caps=pages[1].evaluate("""()=>links.flatMap(pc=>pc.getSenders()).find(s=>s.track?.kind==='video')
+              .getParameters().encodings.map(e=>e.maxBitrate)""")
+            assert caps in ([150000,500000,1500000],[250000,1000000]),caps
         expect(pages[0].locator('.quality')).to_have_count(0)
         pages[0].click('#next')
         for page in pages:

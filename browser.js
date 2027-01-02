@@ -2,7 +2,7 @@ import {connections} from './contacts.js';
 import {startSplash} from './splash.js';
 import emojiRegex from 'emoji-regex';
 import {routeManager} from './routing.js';
-import {recovery} from './quality.js';
+import {recovery,publishCamera} from './quality.js';
 import {sampleCall} from './sampling.js';
 import {multiPicker} from './country-picker.js';
 import {capture,deviceControls,deviceSetup} from './devices.js';
@@ -1723,7 +1723,10 @@ async function begin(video){
       rpc('produce',{kind,rtpParameters},call).then(id=>ok({id}),bad));
     for(const track of local.getTracks()){
       if(call!==current) return;
-      call.outputs[track.kind]=await call.send.produce({track,stopTracks:false,disableTrackOnPause:false});
+      const options={track,stopTracks:false,disableTrackOnPause:false};
+      const mobile=!desktop.matches || navigator.userAgentData?.mobile || /Android|iPhone|iPad/.test(navigator.userAgent) ||
+        (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+      call.outputs[track.kind]=track.kind==='video'?await publishCamera(call.send,options,mobile):await call.send.produce(options);
     }
   }
   async function consume(call,producerId){
@@ -1748,7 +1751,7 @@ async function begin(video){
       if(!call.stopSampling){
         if(!call.blocking) clearBlur(call);
         report(call,'playing');
-        call.stopSampling=sampleCall(call,data=>report(call,data));
+        call.stopSampling=sampleCall(call,data=>report(call,data),dir=>restartLink(call,dir),video);
       }
       $('stage').classList.add('paired');
       connectionBadge(call,!!call.reconnecting);

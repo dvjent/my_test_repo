@@ -1,3 +1,4 @@
+import {layerPolicy} from './analytics.js';
 import {upgrades} from './upgrade.js';
 import {contactKey} from './guest.js';
 import {recentPairs,scoreMatch,waitHistory} from './matching.js';
@@ -8,7 +9,7 @@ import {turnConfigured,iceServers} from './turn.js';
 import {dirname} from 'node:path';
 import {countryBuild,scheduleCountryUpdates,peerAddress,detectCountry} from './country.js';
 import {countries,topicKey,preferences,accepts,languageMatch,fallbackSeconds} from './topics.js';
-import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,applyRoutingRelease,connections,applyTranslationRelease,admin,blocked,banned,record,flagLive,registerFeeds,liveFrame,routing,mediaMode,filters} from './moderation.js';
+import {accounts,friends,activity,deviceType,peerClient,splash,personalCap,trendCap,restrictions,affiliateEvent,published,affiliateImage,connections,applyTranslationRelease,admin,blocked,banned,record,flagLive,registerFeeds,liveFrame,routing,mediaMode,filters} from './moderation.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash, createHmac, randomInt, randomUUID} from 'node:crypto';
@@ -21,6 +22,17 @@ const valid = Boolean(env.HELLO_SECRET && createHash('sha256').update(env.HELLO_
 delete env.HELLO_SECRET;
 delete env.HELLO_SHA256;
 const worker = await createWorker();
+let cpu,lastUsage;
+async function measureWorker(){
+  try{
+    const {ru_utime,ru_stime}=await worker.getResourceUsage();
+    const now=performance.now(),used=ru_utime+ru_stime;
+    if(lastUsage) cpu=Math.round(100*(used-lastUsage.used)/(now-lastUsage.now));
+    lastUsage={now,used};
+  }catch{cpu=undefined}
+}
+measureWorker();
+setInterval(measureWorker,5000).unref();
 worker.once('died', () => process.exit(1));
 const media = await worker.createWebRtcServer({
   listenInfos: ['udp','tcp'].map(protocol => ({
@@ -338,13 +350,23 @@ function waitingPeers(){
     languages:p.languages,anyLanguage:p.anyLanguage,topics:p.topics,flexible:p.flexible
   }));
 }
+function sfuDetails(peer){
+  const video=[...peer.consumers.values()].find(c=>c.kind==='video');
+  const send=peer.transports.get('send'),recv=peer.transports.get('recv');
+  return {cpu,sendProtocol:send?.iceSelectedTuple?.protocol.toUpperCase(),
+    recvProtocol:recv?.iceSelectedTuple?.protocol.toUpperCase(),
+    restarts:(send?.appData.restarts||0)+(recv?.appData.restarts||0),
+    layers:video?.appData.layers,layer:video?.currentLayers?.spatialLayer,
+    preferred:video?.preferredLayers?.spatialLayer,score:video?.score.score,
+    sending:peer.producers.get('video')?.rtpParameters.encodings.length};
+}
 function pairedPeers(){
   const pairs=[];
   for(const {match,id} of online){
     if(!match || match.peers[0].id!==id) continue;
     const {age,peers}=match.metrics.live();
     pairs.push({id:match.id,age,mode:match.mode,peers:match.peers.map((p,i)=>({
-      id:p.id,ip:p.address,...p.client,...peers[i]
+      id:p.id,ip:p.address,...p.client,...peers[i],...(match.mode==='mediasoup'?{sfu:sfuDetails(p)}:{})
     }))});
   }
   return pairs;
@@ -680,7 +702,10 @@ sockets.on('connection', (ws,req) => {
           match.upgrades?.cancel();
           return partner.send({event:'restart',match:match.id});
         }
-        return transports.get(d).restartIce();
+        const transport=transports.get(d);
+        const fresh=await transport.restartIce();
+        transport.appData.restarts=(transport.appData.restarts||0)+1;
+        return fresh;
       }
       case 'probe': {
         requireState(match.playing && match.upgrades?.receive(match.peers.indexOf(peer),d));
@@ -765,7 +790,8 @@ sockets.on('connection', (ws,req) => {
         return;
       case 'transport': {
         requireState(['send','recv'].includes(d) && !transports.has(d));
-        const t=await router.createWebRtcTransport({webRtcServer:media});
+        const t=await router.createWebRtcTransport({webRtcServer:media,
+          enableUdp:true,enableTcp:true,preferUdp:true,initialAvailableOutgoingBitrate:800000});
         if(peer.match!==match) return t.close();
         transports.set(d,t);
         const {id,iceParameters,iceCandidates,dtlsParameters}=t;
@@ -785,8 +811,15 @@ sockets.on('connection', (ws,req) => {
       }
       case 'consume': {
         const {producerId,rtpCapabilities}=d;
-        requireState(consumers.size<2 && [...partner.producers.values()].some(p=>p.id===producerId));
+        const source=[...partner.producers.values()].find(p=>p.id===producerId);
+        requireState(consumers.size<2 && source);
         const c=await transports.get('recv').consume({producerId,rtpCapabilities,paused:true});
+        if(peer.match!==match) return c.close();
+        if(c.kind==='video'){
+          const layers=c.type==='simulcast'?source.rtpParameters.encodings.length:1;
+          c.appData.layers=layers;
+          if(layers>1) c.appData.policy=layerPolicy(layers);
+        }else await c.setPriority(10).catch(()=>{});
         if(peer.match!==match) return c.close();
         consumers.set(c.id,c);
         return {id:c.id,producerId,kind:c.kind,rtpParameters:c.rtpParameters};
@@ -817,7 +850,16 @@ sockets.on('connection', (ws,req) => {
           }
           if(match.call && match.call.playing.add(peer.id).size===2) match.call.start??=Date.now();
         }
-        match.metrics.report(match.peers.indexOf(peer),message.data);
+        const side=match.peers.indexOf(peer);
+        const sample=match.metrics.report(side,message.data);
+        if(sample && match.mode==='mediasoup'){
+          for(const c of consumers.values()){
+            if(!c.appData.policy || c.closed || c.paused) continue;
+            const spatialLayer=c.appData.policy(c.score.score,sample.loss);
+            if(c.preferredLayers?.spatialLayer!==spatialLayer)
+              c.setPreferredLayers({spatialLayer}).catch(()=>{});
+          }
+        }
         activity.report(match,peer,message.data);
       }
       return;
@@ -829,11 +871,7 @@ sockets.on('connection', (ws,req) => {
     finally{busy=false;}
   });
 });
-monitorTurn(health=>{
-  try{
-    if(applyRoutingRelease(health)) broadcast();
-  }catch{console.error('Could not save P2P routing selection')}
-});
+monitorTurn();
 server.listen(Number(env.PORT || 3000),'0.0.0.0');
 
 // Keep the lobby available during the initial provider check.

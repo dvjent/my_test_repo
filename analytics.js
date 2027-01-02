@@ -75,6 +75,13 @@ export function analytics(db){
             codec:['VP8','VP9','AV1','H264','H265'].includes(data.codec)?data.codec:null,
             videoKbps:bounded(data.videoKbps,40000)
           });
+          if(mode==='mediasoup'){
+            const pathLabel=value=>['UDP','TCP','TURN','TURN UDP','TURN TCP','TURN TLS'].includes(value)?value:null;
+            Object.assign(sample,{up:pathLabel(data.up),down:pathLabel(data.down),
+              codec:data.codec==='VP8'?'VP8':null,videoKbps:bounded(data.videoKbps,40000),
+              width:bounded(data.width,8192),height:bounded(data.height,8192),fps:bounded(data.fps,240),
+              jitter:bounded(data.jitter,60000),freezes:bounded(data.freezes,1000000)});
+          }
           if(route==='turn') m.turn=true;
           if(route==='direct') m.direct.add(side);
           if(last===undefined || !Number.isSafeInteger(ms) || ms<1000 || ms>Math.min(30000,now-last+1500) ||
@@ -83,6 +90,7 @@ export function analytics(db){
           if(bounded(data.rx,ms*5000)!==null) sample.rx=Math.round(data.rx*8/ms);
           m.bytes+=bytes;
           m.ms+=ms;
+          if(mode==='mediasoup') return sample;
           if(mode==='p2p'){
             const key=previous===route && path===route?route:'unknown';
             m.intervals[key].bytes+=bytes;
@@ -121,5 +129,23 @@ export function analytics(db){
       }
       return {...result,active:active.size};
     }
+  };
+}
+
+// Native bandwidth estimation can select a lower layer at any time.
+// Limit the ceiling on sustained packet loss, then reopen one layer at a time.
+export function layerPolicy(count){
+  let ceiling=count-1,good=0;
+  return (score,loss)=>{
+    if(score<6 || loss>=5){
+      ceiling=Math.max(0,ceiling-1);
+      good=0;
+    }else if(score>=8 && loss!=null && loss<2){
+      if(++good>=2){
+        ceiling=Math.min(count-1,ceiling+1);
+        good=0;
+      }
+    }else good=0;
+    return ceiling;
   };
 }

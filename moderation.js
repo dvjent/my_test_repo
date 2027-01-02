@@ -276,25 +276,16 @@ const readMode=db.prepare("SELECT value FROM settings WHERE name='media'");
 export function mediaMode(){
   return readMode.get().value;
 }
-// Apply the requested production change once. An admin selection during
-// the initial probe also consumes the release so it always takes precedence.
+// Switch the existing production installation once. Subsequent admin choices persist.
 function saveMode(mode){
-  db.exec('BEGIN IMMEDIATE');
-  try{
-    db.prepare("UPDATE settings SET value=? WHERE name='media'").run(mode);
-    db.exec("INSERT OR IGNORE INTO settings VALUES('p2pFallbackApplied','1')");
-    db.exec('COMMIT');
-  }catch(error){
-    db.exec('ROLLBACK');
-    throw error;
-  }
+  db.prepare("UPDATE settings SET value=? WHERE name='media'").run(mode);
 }
-export function applyRoutingRelease(health){
-  if(ANNOUNCED_ADDRESS!=='199.19.74.162' || MODERATION_DB!=='/data/moderation.sqlite' ||
-     !turnConfigured() || health.udp!=='Healthy' || health.tcp!=='Healthy' ||
-     db.prepare("SELECT 1 FROM settings WHERE name='p2pFallbackApplied'").get()) return false;
-  saveMode('p2p');
-  return true;
+if(ANNOUNCED_ADDRESS==='199.19.74.162' && MODERATION_DB==='/data/moderation.sqlite'){
+  db.exec(`BEGIN IMMEDIATE;
+    UPDATE settings SET value='mediasoup' WHERE name='media'
+      AND NOT EXISTS(SELECT 1 FROM settings WHERE name='media18Applied');
+    INSERT OR IGNORE INTO settings VALUES('media18Applied','1');
+    COMMIT;`);
 }
 const insert=db.prepare('INSERT OR IGNORE INTO reports(time,reporter,subject,reason,blocked) VALUES(?,?,?,?,?)');
 const addBlock=db.prepare('INSERT OR REPLACE INTO blocks VALUES(?,?)');

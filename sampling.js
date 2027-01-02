@@ -30,7 +30,28 @@ export function videoDetails(stats){
   }
   return {protocol,codec,videoBytes};
 }
-export function sampleCall(call,report){
+function pathLabel(stats){
+  const pair=selectedPairs(stats)[0],local=stats.get(pair?.localCandidateId);
+  if(!local) return null;
+  return local.candidateType==='relay'?('TURN '+(local.relayProtocol||'').toUpperCase()).trim():
+    local.protocol?.toUpperCase();
+}
+export function receiveDetails(stats){
+  const video=[...stats.values()].filter(r=>r.type==='inbound-rtp' && (r.kind||r.mediaType)==='video')
+    .sort((a,b)=>(b.framesDecoded||0)-(a.framesDecoded||0))[0];
+  if(!video) return {};
+  return {width:video.frameWidth,height:video.frameHeight,fps:video.framesPerSecond,
+    jitter:Number.isFinite(video.jitter)?Math.round(video.jitter*1000):null,freezes:video.freezeCount};
+}
+export function sampleCall(call,report,restart,remote){
+  // Recheck relay/TCP legs after a network change. Failed links have their own recovery timer.
+  let changed=0,lastRestart=-Infinity;
+  const connection=navigator.connection;
+  const network=()=>{changed=performance.now()+2000};
+  if(!call.pc){
+    connection?.addEventListener?.('change',network);
+    window.addEventListener('online',network);
+  }
   let adapt=adaptiveVideo(),source;
   let counters;
   let previous,timer,stopped=false;
@@ -56,16 +77,42 @@ export function sampleCall(call,report){
       const path=previous && previous.route!==route?'unknown':route;
       const quality=measure(reports,counters);
       const {rxBytes,rtt,loss}=quality;
-      const {codec,protocol,videoBytes}=call.pc?videoDetails(reports[0]):{};
-      const extra=call.routing?{...call.routing.sample(route),codec,protocol,
-        videoKbps:ms>0?Math.round(8*(videoBytes-previous.videoBytes)/ms):null}:{};
+      const {codec,protocol,videoBytes}=videoDetails(reports[0]);
+      const paths=reports.map(pathLabel);
+      const extra=call.routing?{...call.routing.sample(route),protocol}:
+        {...receiveDetails(reports[1]),up:paths[0],down:paths[1]};
+      const playback=!call.pc && remote?.getVideoPlaybackQuality?.();
+      const frames=playback?playback.totalVideoFrames-playback.droppedVideoFrames:null;
+      if(!call.pc && remote?.videoWidth){
+        extra.width=remote.videoWidth;
+        extra.height=remote.videoHeight;
+        if(frames!=null && previous?.frames!=null && ms>0)
+          extra.fps=Math.max(0,Math.round(1000*(frames-previous.frames)/ms));
+        else if(!ms) extra.fps=null;
+      }
+      extra.codec=codec;
+      extra.videoKbps=ms>0?Math.round(8*(videoBytes-previous.videoBytes)/ms):null;
+      if(changed && now>=changed && now-lastRestart>30000){
+        changed=0;
+        for(const [i,dir] of ['send','recv'].entries()){
+          if(paths[i] && paths[i]!=='UDP' && call[dir].connectionState==='connected'){
+            lastRestart=now;
+            restart(dir).catch(()=>{});
+          }
+        }
+      }
       report({...extra,route,path,ms,bytes:delta,rx:previous?rxBytes-previous.rxBytes:null,rtt,loss});
-      previous={now,bytes,route,rxBytes,videoBytes};
+      previous={now,bytes,route,rxBytes,videoBytes,frames};
       counters=quality.counters;
       await adapt(call.outputs.video,quality.send);
     }catch{ /* Retry the next sample after a transient stats failure. */ }
     if(!stopped) timer=setTimeout(poll,5000);
   }
   poll();
-  return ()=>{stopped=true;clearTimeout(timer)};
+  return ()=>{
+    stopped=true;
+    clearTimeout(timer);
+    connection?.removeEventListener?.('change',network);
+    window.removeEventListener('online',network);
+  };
 }

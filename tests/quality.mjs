@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {measure,adaptiveVideo,recovery} from '../quality.js';
+import {layerPolicy} from "../analytics.js";
+import {measure,adaptiveVideo,recovery,cameraLayers} from '../quality.js';
 
 test('selected route, interval packet loss and send pressure are independent',()=>{
   const stats=new Map([
@@ -65,4 +66,22 @@ test('short interruptions, retries, successful recovery and match cleanup',async
   await tick(6000);
   await tick(10000);
   assert.deepEqual(events.slice(-4),[true,'peer','peer','timeout']);
+});
+
+test('VP8 camera policies respect available pixels and device limits',()=>{
+  assert.deepEqual(cameraLayers({width:1280,height:720},false).map(e=>e.maxBitrate),[150000,500000,1500000]);
+  assert.deepEqual(cameraLayers({width:640,height:480},true).map(e=>e.scaleResolutionDownBy),[2,1]);
+  assert.equal(cameraLayers({width:320,height:240},false),undefined);
+  assert.equal(cameraLayers({width:640,height:480},true,true),undefined);
+});
+
+test('simulcast preserves per-layer caps under pressure and restores quality in steps',async()=>{
+  const calls=[],output={rtpParameters:{encodings:[{},{},{}]},
+    async setMaxSpatialLayer(n){calls.push(n);this.maxSpatialLayer=n}};
+  const adapt=adaptiveVideo();
+  for(const score of [4,1,4,4,4,4,4,4]) await adapt(output,score);
+  assert.deepEqual(calls,[0,1,2]);
+  const ceiling=layerPolicy(3);
+  assert.deepEqual([ceiling(10,0),ceiling(4,0),ceiling(9,6),ceiling(10,null),
+    ceiling(10,0),ceiling(10,0),ceiling(9,0),ceiling(9,0)],[2,1,0,0,0,1,1,2]);
 });
