@@ -246,10 +246,10 @@ with sync_playwright() as pw:
     initial={}
     for width in [1100,375,320]:
         lobby.set_viewport_size({'width':width,'height':740})
-        assert lobby.is_visible('#next') and lobby.is_disabled('#next')
+        assert lobby.is_hidden('#next') and lobby.is_disabled('#next')
         assert lobby.get_by_role('button',name='Start',exact=True).count()==1
         assert lobby.eval_on_selector('#stop','b=>b.scrollWidth<=b.clientWidth')
-        initial[width]=[lobby.locator(sel).bounding_box() for sel in ['#stop','#next']]
+        initial[width]=lobby.locator('#stop').bounding_box()
     a=visit(url)
     waiting(a)
     # A second tab shares the same anonymous identity. Independent browser
@@ -303,7 +303,7 @@ with sync_playwright() as pw:
         mic=a.locator('#mic').bounding_box()
         stop=a.locator('#stop').bounding_box()
         nxt=a.locator('#next').bounding_box()
-        if width>800: assert [stop,nxt]==initial[width], (width,stop,initial[width])
+        if width>800: assert stop['width']==initial[width]['width']
         assert stop['y']==nxt['y'] and stop['x']+stop['width']<nxt['x']
         if width>800:
             assert 0<nxt['y']-stage['y']-stage['height']<=16
@@ -598,7 +598,7 @@ with sync_playwright() as pw:
         assert page.is_visible('#actions') and page.is_disabled('#next')
         assert page.is_hidden('#layouts')
         assert page.locator('#stop').inner_text().strip()=='Start'
-        assert page.locator('#actions > button:visible').count()==2
+        assert page.is_hidden('#next') and page.is_visible('#stop')
         assert page.eval_on_selector('#local',"v=>v.srcObject.getTracks().every(t=>t.readyState==='ended')")
     print('Random matching, Next, previous partner exclusion, toggles and hang-up passed')
     for p in original:
@@ -606,10 +606,10 @@ with sync_playwright() as pw:
             start,nxt=positions(p)
             assert start['width']>original[p][0]['width']
             main=p.locator('main').bounding_box()
-            assert abs(nxt['x']+nxt['width']-main['x']-main['width'])<1
+            assert abs(start['x']+start['width']-main['x']-main['width'])<1
         else:
             assert p.get_attribute('#stop','title')=='Start (Esc)'
-            assert positions(p)==original[p], (positions(p),original[p])
+            assert positions(p)[0]['width']==original[p][0]['width']
         if p==c: p.get_by_role('button',name='Start',exact=True).click()
         else: p.keyboard.press('Escape')
     for p in original:

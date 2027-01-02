@@ -91,6 +91,7 @@ main{align-items:start;margin-top:0}
 #actions #stop{background:#cd3047;width:min(190px,57%);padding:0 8px;white-space:nowrap}
 @media(max-width:400px){#stop{font-size:15px;gap:5px}#next{padding:0 8px}}
 #actions #stop.restart{background:#187449}
+#stop.restart + #next{display:none}
 #stop.restart rect,#stop:not(.restart) path{display:none}
 header{margin-bottom:0}
 #next{background:#6448e9}
@@ -815,6 +816,7 @@ dialog #topics #topic-count{margin-right:auto}
     grid-template-columns:min(190px,57%) min(124px,39%);margin:0;pointer-events:none;
   }
   main #stage:has(#controls:not(.idle)) + #actions{grid-template-columns:min(30%,150px) min(23%,124px)}
+  main #actions:has(#stop.restart){grid-template-columns:min(190px,57%)}
   main #actions > :is(#stop,#next){grid-row:3;width:100%;pointer-events:auto}
   /* Share the composer row without making match controls submit the form. */
   .in-call main{
