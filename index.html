@@ -813,7 +813,7 @@ dialog #topics #topic-count{margin-right:auto}
     &[data-layout=stacked] #local{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
   }
   body main #video-panel #stage[data-layout=split]{height:min(36vw + 120px,405px)}
-  body:not(.in-call) main #panel,.in-call main:has(#stage) #panel.chatting{
+  body:not(.in-call) main #panel,main:has(#stage[data-layout]) #panel.chatting{
     grid-area:2/1;min-height:0;overflow:auto;width:100%;margin:0 auto;align-self:stretch;
   }
   main #actions{
