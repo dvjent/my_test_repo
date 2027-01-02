@@ -30,7 +30,8 @@ with sync_playwright() as pw:
         assert page.is_visible('#next') and page.is_disabled('#next')
         assert page.is_visible('#stop') and page.is_enabled('#stop')
         empty_chat(page)
-        assert page.is_hidden('#chat')
+        assert page.is_visible('#chat') and page.is_hidden('#trending')
+        assert page.is_disabled('#message') and page.is_disabled('#send')
     def expect_typing(page,active=True):
         page.wait_for_function("text=>document.querySelector('#typing').textContent===text",
                                arg='Partner is typing…' if active else '',timeout=4500)

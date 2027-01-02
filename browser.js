@@ -850,7 +850,7 @@ let updateSearchTopics;
 function syncTrends(){
   const searching=!$('search-label').hidden;
   const buttons=$('trend-list').querySelectorAll('button');
-  $('trending').hidden=!enabled.topics || (!searching && ($('setup').hidden || !buttons.length));
+  $('trending').hidden=!enabled.topics || searching || $('setup').hidden || !buttons.length;
   for(const button of buttons){
     const selected=topics.has(button.dataset.key);
     button.title=selected?'Already in your topics':'Add to your topics';
@@ -1576,7 +1576,9 @@ async function begin(video){
     offersVisible(false);
     clearMatch();
     status('','','');
-    $('panel').classList.add('searching');
+    $('panel').classList.add('searching','chatting');
+    // clearMatch leaves the composer disabled until a partner connects.
+    $('chat').hidden=false;
     $('search-label').hidden=false;
     syncTrends();
   }

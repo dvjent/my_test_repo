@@ -468,7 +468,11 @@ header #badge:has(.connected):before{margin:0}
 #title:empty,#intro:empty,#panel.searching .hint{display:none}
 .search-dots{letter-spacing:0}
 #trending{margin:16px 0}
-.searching #trending{margin-top:0}
+#panel.searching :is(#translation-bar,#emoji-toggle,#typing){display:none}
+#panel.searching #chat{min-height:96px}
+@media(max-width:800px),(max-height:520px){
+  #panel.searching #compose{padding:4px}
+}
 #trending h2{font-size:17px;letter-spacing:-.025em;margin:0 0 12px}
 #trend-list{max-height:min(320px,35dvh);overflow-y:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #trend-list button{max-width:100%;overflow-wrap:anywhere;display:flex;align-items:center;gap:5px;border:1px solid #dedde6;background:white;border-radius:30px;padding:8px 12px;font-size:14px;font-weight:inherit;color:inherit;height:auto;transform:none}

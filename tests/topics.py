@@ -43,7 +43,6 @@ with sync_playwright() as pw:
         expect(host.locator('#trend-list button',has_text='Music')).to_have_text('Music(1)')
         tab.close()
         visitor.click('#setup-done')
-        host.click('#stop')
         sockets=[]
         visitor.on('websocket',lambda ws:sockets.append(ws))
         visitor.click('#stop')
@@ -56,12 +55,16 @@ with sync_playwright() as pw:
         visitor.press('#topic','Enter')
         expect(host.locator('#trend-list button',has_text='Weather')).to_have_text('Weather(1)')
         visitor.get_by_role('button',name='Remove weather').click()
-        visitor.click('#devices-done')
         expect(host.locator('#trend-list button',has_text='Weather')).to_have_count(0)
-        visitor.locator('#trend-list button',has_text='Movies').click()
         expect(visitor.locator('#chips button')).to_have_text(['movies ×'])
-        music.click()
-        expect(visitor.locator('#shared')).to_have_text('In common · music',timeout=3500)
+        visitor.fill('#topic','music')
+        visitor.press('#topic','Enter')
+        visitor.click('#devices-done')
+        # Finish editing before the second person joins so the five-second
+        # fallback cannot pair them before they have a shared topic.
+        expect(host.locator('#trend-list button',has_text='Music')).to_have_text('Music(2)')
+        host.click('#stop')
+        expect(visitor.locator('#shared')).to_have_text('In common · music',timeout=10000)
         assert len(sockets)==1
         visitor.click('#stop')
         visitor.get_by_role('button',name='Really?',exact=True).click()
@@ -90,7 +93,8 @@ with sync_playwright() as pw:
     for p in [a,c]:
         expect(p.locator('#shared')).to_have_text('In common · food · music',timeout=10000)
     expect(b.locator('#next')).to_be_disabled()
-    expect(b.locator('#trending')).to_be_visible()
+    expect(b.locator('#trending')).to_be_hidden()
+    expect(b.locator('#chat')).to_be_visible()
     expect(b.locator('#trend-list button')).to_have_text(['Food(2)','Music(2)','bird watching(1)','Books(1)','Cooking(1)','Sports(1)'])
     expect(a.locator('#trending')).to_be_hidden()
     c.click('#next')
