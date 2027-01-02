@@ -820,7 +820,7 @@ dialog #topics #topic-count{margin-right:auto}
     grid-template-columns:min(190px,57%) min(124px,39%);margin:0;pointer-events:none;
   }
   main #stage:has(#controls:not(.idle)) + #actions{grid-template-columns:min(30%,150px) min(23%,124px)}
-  main #actions:has(#stop.restart){grid-template-columns:min(190px,57%)}
+  main #actions:has(#stop.restart){grid-template-columns:1fr;justify-items:end}
   main #actions > :is(#stop,#next){grid-row:3;width:100%;pointer-events:auto}
   /* Share the composer row without making match controls submit the form. */
   .in-call main{
@@ -874,6 +874,20 @@ dialog #topics #topic-count{margin-right:auto}
   }
   body:not(.in-call) main #video-panel #stage[data-layout]{width:100%;min-height:0;flex:1;aspect-ratio:auto}
   body:not(.in-call) #actions{flex:none}
+}
+@media(max-width:800px){
+  #actions #stop.restart{width:132px;height:44px;font-size:14px;gap:6px}
+  #stop.restart svg{width:18px;height:18px}
+  #panel:has(.match-end-reason) #title{display:inline;font-size:16px;letter-spacing:-.02em}
+  #panel:has(.match-end-reason) #intro{display:inline;font-size:clamp(12px,3.5vw,14px);margin-left:4px}
+  #intro .match-end-reason{display:none}
+}
+@media(max-width:800px) and (orientation:portrait){
+  body:not(.in-call) main #video-panel #stage[data-layout]:has(#setup:not([hidden])){
+    height:clamp(168px,min(56vw,36dvh),300px);aspect-ratio:auto;
+    --dock:min(18dvh,clamp(78px,22vw,102px));
+  }
+  #setup{padding-bottom:10px}
 }
 #open-book,#partner-name,:is(#book,#claim-dialog) button{transform:none;min-height:0;width:auto;height:auto;margin:0;letter-spacing:normal;font:600 14px Arial,sans-serif}
 #open-book{margin-left:auto;background:var(--tint,#eeeaff);color:var(--accent,#5138d6);padding:9px 13px;border-radius:14px;gap:7px;flex:none}

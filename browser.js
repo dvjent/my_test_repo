@@ -1583,6 +1583,14 @@ async function begin(video){
     syncTrends();
   }
   const onHide=()=>finish('You left the chat.',false);
+  function finishMatch(reason){
+    if(ended) return;
+    finish(reason);
+    const detail=document.createElement('span');
+    detail.className='match-end-reason';
+    detail.textContent=reason+' ';
+    $('intro').replaceChildren(detail,'Press Start to match again.');
+  }
   function finish(message,displayAds=true){
     if(ended) return;
     ended=true;
@@ -1849,7 +1857,7 @@ async function begin(video){
     toggle.onclick=()=>{
       if(video) return finish('Private call ended.');
       if(current && askBeforeStop && !confirmingStop) return showConfirmation(true);
-      finish('You stopped matching. Press Start to match again.');
+      finishMatch('You stopped matching.');
     };
     window.addEventListener('pagehide',onHide,{once:true});
     releaseDevices=deviceControls(local,()=>current,finish,message=>{
@@ -1863,7 +1871,8 @@ async function begin(video){
       if(ended) return;
       if(e.code===4004){
         if(startedAt!==undefined) notifySound('disconnect');
-        finish(video?'Private call ended.':'Your partner left. Press Start to match again.');
+        if(video) finish('Private call ended.');
+        else finishMatch('Your partner left.');
       }
       else if(e.code===4010) finish('Matching temporarily suspended by a moderator.');
       else if(e.code===4003) finish('This browser has been banned from matching.');
