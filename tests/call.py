@@ -305,9 +305,13 @@ with sync_playwright() as pw:
         nxt=a.locator('#next').bounding_box()
         if width>800: assert [stop,nxt]==initial[width], (width,stop,initial[width])
         assert stop['y']==nxt['y'] and stop['x']+stop['width']<nxt['x']
-        above=stage if width>800 else a.locator('#chat').bounding_box()
-        assert 0<nxt['y']-above['y']-above['height']<=16
-        assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
+        if width>800:
+            assert 0<nxt['y']-stage['y']-stage['height']<=16
+            assert abs(nxt['x']+nxt['width']-stage['x']-stage['width'])<1
+        else:
+            send=a.locator('#send').bounding_box()
+            assert abs(send['y']-stop['y'])<1 and send['x']+send['width']<stop['x']
+            assert abs(nxt['x']+nxt['width']+5-stage['x']-stage['width'])<1
         assert a.is_enabled('#next')
         badge=a.locator('#badge').bounding_box()
         assert a.locator('header > #badge .quality').count()==0
@@ -391,7 +395,7 @@ with sync_playwright() as pw:
                 assert stop['y']+stop['height']<=footer['y']
                 if height>=width:
                     assert abs(box['x']-stage['x'])<1 and abs(box['width']-stage['width'])<1
-                    assert box['y']+box['height']<=stop['y']
+                    assert abs(a.locator('#message').bounding_box()['y']-stop['y'])<1
                     mic=a.locator('#mic').bounding_box()
                     assert mic['y']+mic['height']<=stage['y']+stage['height']
             assert a.evaluate('streams.every((s,i)=>s===document.querySelectorAll("video")[i].srcObject)')
@@ -585,7 +589,8 @@ with sync_playwright() as pw:
         if p==c:
             start,nxt=positions(p)
             assert start['width']>original[p][0]['width']
-            assert abs(nxt['x']+nxt['width']-sum(original[p][1][k] for k in ('x','width')))<1
+            main=p.locator('main').bounding_box()
+            assert abs(nxt['x']+nxt['width']-main['x']-main['width'])<1
         else:
             assert p.get_attribute('#stop','title')=='Start (Esc)'
             assert positions(p)==original[p], (positions(p),original[p])
