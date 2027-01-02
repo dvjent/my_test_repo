@@ -215,7 +215,9 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         for width in [320,1440]:
             visitor.set_viewport_size(dict(width=width,height=800))
             visitor.reload()
-            expect(visitor.locator('#title')).to_have_text('Chat ended')
+            expect(visitor.locator('#title')).to_be_empty()
+            expect(visitor.locator('#intro')).to_have_text('Meet someone new on video and text chat.')
+            expect(visitor.locator('#stop')).to_have_text('Start')
             expect(visitor.locator('#partner-heading small')).to_be_visible()
             visitor.locator('#offer-list a').scroll_into_view_if_needed()
             assert visitor.evaluate("document.querySelector('#preview-feed').srcObject===null")

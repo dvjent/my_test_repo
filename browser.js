@@ -706,8 +706,8 @@ let showOffers=false,offerVersion,loadedVersion,loadingVersion;
 // Keep visibility accounting independent of presence updates and re-renders.
 // Keep Stop and impression deduplication scoped to this history entry.
 const restoredOffers=history.state?.stoppedOffers;
-const stopped=Array.isArray(restoredOffers);
-const seenOffers=new Map(stopped?restoredOffers:[]);
+const restoreOffers=Array.isArray(restoredOffers);
+const seenOffers=new Map(restoreOffers?restoredOffers:[]);
 function rememberStop(){
   try{history.replaceState({...history.state,stoppedOffers:showOffers?[...seenOffers]:null},'')}catch{}
 }
@@ -1148,11 +1148,10 @@ function setStopped(stopped){
   toggle.querySelector('span').textContent=stopped?'Start':'Stop';
   toggle.disabled=false;
 }
-const lobbyDevices=deviceSetup(!stopped);
-if(stopped){
+// Restore offers and keep the camera off, but start with the lobby greeting.
+const lobbyDevices=deviceSetup(!restoreOffers);
+if(restoreOffers){
   showOffers=true;
-  status('Chat ended','Press Start to match again.','Camera off');
-  setStopped(true);
   renderOffers();
 }
 toggle.onclick=()=>begin();
