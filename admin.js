@@ -267,7 +267,7 @@ qualityForm.oninput=()=>{
   $('vq-recovery').disabled=$('vq-adaptive').value==='false';
 };
 $('vq-profile').onchange=()=>{
-  const [desktop,mobile,fps]={high:[720,720,30],balanced:[720,480,24],economy:[360,360,15]}[$('vq-profile').value];
+  const [desktop,mobile,fps]={high:[480,480,30],balanced:[480,480,24],economy:[360,360,15]}[$('vq-profile').value];
   $('vq-desktop').value=desktop;
   $('vq-mobile').value=mobile;
   $('vq-fps').value=fps;
@@ -798,7 +798,7 @@ function renderPairs(pairs){
           element('code','Send '+(peer.up||s.sendProtocol||'—')+' · Receive '+(peer.down||s.recvProtocol||'—')),
           element('code',(peer.codec||'Video')+' TX '+unit(peer.videoKbps,' kbps')+' · '+(s.sending>1?s.sending+' layers':s.sending?'Single stream':'Starting')),
           element('code','Est. up '+rate(peer.upload)+' · Down '+rate(peer.download)),
-          element('code','Profile '+s.profile+' · Target '+(peer.target?peer.target+'p':'N/A')),
+          element('code','Profile '+s.profile+' · Target '+(({480:'640×480',720:'1280×720',360:'640×360'})[peer.target]||'N/A')),
           element('code','Camera '+size(peer.captureW,peer.captureH)+' · '+fps(peer.captureFps)),
           element('code','TX '+size(peer.txW,peer.txH)+' · '+fps(peer.txFps)),
           element('code','RX '+size(peer.width,peer.height)+' · '+fps(peer.fps)),

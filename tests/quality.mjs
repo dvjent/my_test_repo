@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {layerPolicy} from "../analytics.js";
-import {frameRate,measure,adaptiveVideo,recovery,cameraLayers,cameraPolicy} from '../quality.js';
+import {frameRate,measure,adaptiveVideo,recovery,cameraLayers,cameraPolicy,tuneCamera} from '../quality.js';
 
 test('selected route, interval packet loss and send pressure are independent',()=>{
   const stats=new Map([
@@ -110,4 +110,30 @@ test('visible HD freezes at low FPS briefly limit the ceiling despite a good sco
   assert.deepEqual([run(0),run(1),run(2),run(2,{fps:25}),run(2,{fps:26})],[2,2,1,1,2]);
   assert.equal(run(3,{background:true}),2);
   assert.equal(run(4,{background:true}),2);
+});
+
+test('camera tries VGA after HD rejection, verifies the actual mode and preserves orientation',async()=>{
+  for(const portrait of [true,false]){
+    for(const rejectHD of [true,false]){
+      let size=portrait?[240,320]:[320,240];
+      const attempts=[];
+      const track={
+        getSettings:()=>({width:size[0],height:size[1]}),
+        getConstraints:()=>({deviceId:{exact:'selected'}}),
+        async applyConstraints({deviceId,width,height,frameRate}){
+          assert.equal(deviceId.exact,'selected');
+          assert.equal(frameRate.max,30);
+          attempts.push([width.exact,height.exact]);
+          if(attempts.length===1){
+            if(rejectHD) throw new DOMException('Unavailable','OverconstrainedError');
+            return;
+          }
+          size=[width.exact,height.exact];
+        }
+      };
+      await tuneCamera(track,{target:720,fps:30});
+      assert.deepEqual(attempts,portrait?[[720,1280],[480,640]]:[[1280,720],[640,480]]);
+      assert.deepEqual(size,portrait?[480,640]:[640,480]);
+    }
+  }
 });

@@ -46,7 +46,16 @@ function videoConstraints(){
 }
 // Explicit selections must never silently open a different source.
 async function acquireInputs(constraints){
-  const stream=await media.getUserMedia(constraints);
+  let stream;
+  if(constraints.video?.width){
+    try{
+      stream=await media.getUserMedia({...constraints,video:{...constraints.video,
+        width:{exact:640},height:{exact:480}}});
+    }catch(error){
+      if(!['OverconstrainedError','ConstraintNotSatisfiedError'].includes(error.name)) throw error;
+    }
+  }
+  stream??=await media.getUserMedia(constraints);
   for(const track of stream.getTracks()){
     const requested=constraints[track.kind]?.deviceId?.exact;
     const actual=track.getSettings().deviceId;

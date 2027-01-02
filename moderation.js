@@ -250,7 +250,7 @@ function saveButton({id,label,url,image,enabled,remove}){
 }
 initTranslation(db);
 export let videoQuality=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='videoQuality'").get()?.value || 'null')
-  ?? {profile:'high',desktop:720,mobile:720,fps:30,adaptive:true,recovery:4};
+  ?? {profile:'high',desktop:480,mobile:480,fps:30,adaptive:true,recovery:4};
 export let routing=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='routing'").get()?.value || 'null')
   ?? {delay:4000,retry:10,capacity:0};
 export const connections=analytics(db);

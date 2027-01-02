@@ -147,22 +147,28 @@ export function cameraPolicy(settings,mobile,saveData){
 }
 
 export async function tuneCamera(track,{target,fps}){
-  const width=target===720?1280:640;
   const {width:w,height:h}=track.getSettings();
   const portrait=h>w;
-  const constraints={...track.getConstraints(),
-    width:{ideal:portrait?target:width,max:portrait?target:width},
-    height:{ideal:portrait?width:target,max:portrait?width:target},
-    frameRate:{ideal:fps,max:fps}};
+  const original=track.getConstraints();
+  const frameRate={ideal:fps,max:fps};
+  // Request both dimensions together. A rejected HD request must still try VGA.
+  for(const short of target===720?[720,480]:[target]){
+    const long=short===720?1280:640;
+    const width=portrait?short:long,height=portrait?long:short;
+    try{
+      await track.applyConstraints({...original,width:{exact:width},height:{exact:height},frameRate});
+      const actual=track.getSettings();
+      if(actual.width===width && actual.height===height) return;
+    }catch(error){
+      if(track.readyState==='ended') return;
+    }
+  }
+  // Keep selected device and facing mode, including cameras with only smaller modes.
+  const short=Math.min(target,480);
   try{
-    await track.applyConstraints(constraints);
-    const actual=track.getSettings();
-    if(Math.min(actual.width,actual.height)>=target) return;
-    // Some cameras retain the preview resolution when only ideals are supplied.
-    const side=portrait?'width':'height';
-    constraints[side].min=target;
-    await track.applyConstraints(constraints);
-  }catch{/* Retain working capture when a camera cannot meet these constraints. */}
+    await track.applyConstraints({...original,width:{ideal:portrait?short:640,max:portrait?short:640},
+      height:{ideal:portrait?640:short,max:portrait?640:short},frameRate});
+  }catch{/* Keep the working track if the device cannot change capture settings. */}
 }
 
 export function cameraLayers({width,height},policy,cores){
