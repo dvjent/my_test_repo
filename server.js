@@ -792,7 +792,7 @@ sockets.on('connection', (ws,req) => {
       case 'transport': {
         requireState(['send','recv'].includes(d) && !transports.has(d));
         const t=await router.createWebRtcTransport({webRtcServer:media,
-          enableUdp:true,enableTcp:true,preferUdp:true,initialAvailableOutgoingBitrate:{high:1500000,balanced:1000000,economy:500000}[match.quality.profile]});
+          enableUdp:true,enableTcp:true,preferUdp:true,initialAvailableOutgoingBitrate:{stable:1500000,high:1500000,balanced:1000000,economy:500000}[match.quality.profile]});
         if(peer.match!==match) return t.close();
         transports.set(d,t);
         const {id,iceParameters,iceCandidates,dtlsParameters}=t;

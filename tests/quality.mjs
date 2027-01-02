@@ -137,3 +137,16 @@ test('camera tries VGA after HD rejection, verifies the actual mode and preserve
     }
   }
 });
+
+test('stable keeps one VGA stream with browser congestion control on desktop and mobile',async()=>{
+  for(const mobile of [false,true]){
+    const policy=cameraPolicy({profile:'stable',desktop:480,mobile:480,fps:30,adaptive:false},mobile,false);
+    assert.equal(policy.cap,1500000);
+    assert.equal(policy.target,480);
+    assert.equal(cameraLayers({width:640,height:480},policy,8),undefined);
+    const calls=[];
+    const adapt=adaptiveVideo(policy);
+    for(const level of [4,1,2,3,4]) await adapt({setRtpEncodingParameters:p=>calls.push(p)},level);
+    assert.deepEqual(calls,[]);
+  }
+});

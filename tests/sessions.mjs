@@ -145,6 +145,10 @@ test('routing preferences require admin and accept only bounded settings',async(
 
 test('quality profiles require an admin and reject unsupported settings',async()=>{
   const cookie=await login();
+  const stable={profile:'stable',desktop:480,mobile:480,fps:30,adaptive:false,recovery:4};
+  assert.deepEqual((await import('../moderation.js')).videoQuality,stable);
+  assert.equal((await post('video-quality',cookie,{...stable,adaptive:true})).status,400);
+  assert.deepEqual((await post('video-quality',cookie,stable)).data,stable);
   const valid={profile:'balanced',desktop:720,mobile:480,fps:24,adaptive:true,recovery:4};
   assert.equal((await post('video-quality',undefined,valid)).status,401);
   for(const bad of [{profile:'other'},{desktop:2160},{mobile:0},{fps:90},{adaptive:'false'},{recovery:-1}]){

@@ -257,6 +257,7 @@ function displayQuality(settings){
   if(!settings || qualityEdited) return;
   for(const key of ['profile','desktop','mobile','fps','adaptive','recovery'])
     $('vq-'+key).value=String(settings[key]);
+  $('vq-adaptive').disabled=settings.profile==='stable';
   $('vq-recovery').disabled=!settings.adaptive;
   qualitySave.disabled=true;
 }
@@ -264,10 +265,12 @@ qualityForm.oninput=()=>{
   qualityEdited=true;
   qualitySave.disabled=false;
   $('vq-status').textContent='';
+  $('vq-adaptive').disabled=$('vq-profile').value==='stable';
   $('vq-recovery').disabled=$('vq-adaptive').value==='false';
 };
 $('vq-profile').onchange=()=>{
-  const [desktop,mobile,fps]={high:[480,480,30],balanced:[480,480,24],economy:[360,360,15]}[$('vq-profile').value];
+  $('vq-adaptive').value=String($('vq-profile').value!=='stable');
+  const [desktop,mobile,fps]={stable:[480,480,30],high:[720,720,30],balanced:[720,480,24],economy:[360,360,15]}[$('vq-profile').value];
   $('vq-desktop').value=desktop;
   $('vq-mobile').value=mobile;
   $('vq-fps').value=fps;
@@ -806,7 +809,7 @@ function renderPairs(pairs){
           element('code','Tab '+(peer.background==null?'N/A':peer.background?'hidden':'visible')+
             ' · Playback '+(peer.paused==null?'N/A':peer.paused?'paused':'running')),
           element('code','Encoder limit '+(peer.reason==='cpu'?'CPU':peer.reason||'N/A')),
-          element('code','Simulcast fallback '+(peer.fallback||'N/A')),
+          element('code',s.profile==='stable'?'Simulcast off · Stable Quality':'Simulcast fallback '+(peer.fallback||'N/A')),
           element('code',s.layers===1?'Single stream received':'Receiving '+layer(s.layer)+' of '+(s.layers||'—')+' · Ceiling '+layer(s.preferred)),
           element('code','Transport score '+unit(s.score,'/10')+' · Jitter '+unit(peer.jitter,' ms')),
           element('code','Freezes '+unit(peer.freezes,'')+' · Frozen '+unit(peer.frozen,' s')+' · Pauses '+unit(peer.pauses,'')),

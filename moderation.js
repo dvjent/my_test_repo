@@ -249,8 +249,10 @@ function saveButton({id,label,url,image,enabled,remove}){
   return true;
 }
 initTranslation(db);
-export let videoQuality=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='videoQuality'").get()?.value || 'null')
-  ?? {profile:'high',desktop:480,mobile:480,fps:30,adaptive:true,recovery:4};
+// Start existing installations on Stable once, retaining the previous settings
+// for rollback. Subsequent profile selections persist across restarts.
+export let videoQuality=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='videoQualityV2'").get()?.value || 'null')
+  ?? {profile:'stable',desktop:480,mobile:480,fps:30,adaptive:false,recovery:4};
 export let routing=JSON.parse(db.prepare("SELECT value FROM settings WHERE name='routing'").get()?.value || 'null')
   ?? {delay:4000,retry:10,capacity:0};
 export const connections=analytics(db);
@@ -577,11 +579,11 @@ export async function admin(req,res,path,disconnect,filtersChanged,translationCh
   }
   if(path==='video-quality'){
     const {profile,desktop,mobile,fps,adaptive,recovery}=data;
-    if(!['high','balanced','economy'].includes(profile) || ![360,480,720].includes(desktop) ||
+    if((profile==='stable' && adaptive) || !['stable','high','balanced','economy'].includes(profile) || ![360,480,720].includes(desktop) ||
        ![360,480,720].includes(mobile) || ![15,24,30].includes(fps) ||
        typeof adaptive!=='boolean' || ![4,8].includes(recovery)) return reply(400);
     const next={profile,desktop,mobile,fps,adaptive,recovery};
-    db.prepare("INSERT OR REPLACE INTO settings VALUES('videoQuality',?)").run(JSON.stringify(next));
+    db.prepare("INSERT OR REPLACE INTO settings VALUES('videoQualityV2',?)").run(JSON.stringify(next));
     videoQuality=next;
     return reply(200,next);
   }

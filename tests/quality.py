@@ -1,6 +1,6 @@
 """Inject transport state changes, then verify real ICE renegotiation and playback."""
 from age import enter_chat_site
-import os,sqlite3,subprocess,tempfile,urllib.request,time
+import json,os,sqlite3,subprocess,tempfile,urllib.request,time
 from playwright.sync_api import sync_playwright,expect
 
 url='http://localhost:3498'
@@ -8,7 +8,10 @@ def run(browser,mode,directory):
     path=directory+'/'+mode+'.sqlite'
     with sqlite3.connect(path) as db:
         db.execute('CREATE TABLE settings(name TEXT PRIMARY KEY,value TEXT NOT NULL)')
-        db.execute("INSERT INTO settings VALUES('media',?)",(mode,))
+        db.execute("INSERT INTO settings VALUES('media',?)",('p2p' if mode=='p2p' else 'mediasoup',))
+        if mode=='adaptive':
+            settings=dict(profile='high',desktop=720,mobile=720,fps=30,adaptive=True,recovery=4)
+            db.execute("INSERT INTO settings VALUES('videoQualityV2',?)",(json.dumps(settings),))
     env=dict(os.environ,PORT='3498',MEDIA_PORT='43498',MODERATION_DB=path,
         TURN_HOST='127.0.0.1',TURN_CREDENTIAL='loopback-only',ANNOUNCED_ADDRESS='')
     if os.getenv('QUALITY_IMAGE'):
@@ -85,6 +88,15 @@ def run(browser,mode,directory):
         }""")
         if mode=='p2p':
             pages[0].wait_for_function("()=>sender.getParameters().encodings[0].maxBitrate===180000")
+        elif mode=='mediasoup':
+            pages[0].wait_for_timeout(2600)
+            for page in pages:
+                assert page.evaluate("""()=>{
+                  const sender=links.flatMap(pc=>pc.getSenders()).find(s=>s.track?.kind==='video');
+                  const {width,height}=sender.track.getSettings(),layers=sender.getParameters().encodings;
+                  return width===640 && height===480 && layers.length===1 && layers[0].active &&
+                    layers[0].maxBitrate===1500000 && layers[0].maxFramerate===30;
+                }""")
         else:
             pages[0].wait_for_function("""()=>{
               const layers=sender.getParameters().encodings;
@@ -113,4 +125,4 @@ def run(browser,mode,directory):
 with tempfile.TemporaryDirectory() as folder,sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
         args=['--allow-loopback-in-peer-connection','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
-    for mode in ['p2p','mediasoup']:run(browser,mode,folder)
+    for mode in ['p2p','mediasoup','adaptive']:run(browser,mode,folder)

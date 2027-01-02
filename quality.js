@@ -140,6 +140,9 @@ export function recovery(restart,show,exhausted){
 }
 
 export function cameraPolicy(settings,mobile,saveData){
+  if(settings.profile==='stable'){
+    return {...settings,mobile,target:settings[mobile?'mobile':'desktop'],cap:1500000,adaptive:false};
+  }
   const profile=saveData?'economy':settings.profile;
   const target=saveData?360:settings[mobile?'mobile':'desktop'];
   const cap={high:mobile?1800000:2500000,balanced:mobile?1050000:1500000,economy:500000}[profile];
@@ -174,7 +177,7 @@ export async function tuneCamera(track,{target,fps}){
 export function cameraLayers({width,height},policy,cores){
   const {mobile,cap,fps,saveData}=policy;
   const short=Math.min(width,height);
-  if(saveData || !(short>=360)) return undefined;
+  if(policy.profile==='stable' || saveData || !(short>=360)) return undefined;
   const three=short>=720 && cap>=1500000 && (!mobile || cores>=6);
   const specs=three?[[4,mobile?200000:250000,20],[2,mobile?600000:900000,30]]:
     [[2,Math.min(Math.round(cap*.4),short>=640?600000:300000),24]];
@@ -187,6 +190,11 @@ export async function publishCamera(transport,options,policy){
   // Chromium interprets the VP8 startup hint in kbps. Keep native congestion control.
   options={...options,codecOptions:{videoGoogleStartBitrate:Math.min(1000,Math.round(policy.cap/1000))}};
   await tuneCamera(track,policy);
+  if(policy.profile==='stable'){
+    policy.fallback='none';
+    // One encoding leaves bitrate adaptation to WebRTC. The cap is not a floor.
+    return transport.produce({...options,encodings:[{maxBitrate:policy.cap,maxFramerate:policy.fps}]});
+  }
   const encodings=cameraLayers(track.getSettings(),policy,navigator.hardwareConcurrency);
   policy.fallback=policy.saveData?'data saver':'camera resolution';
   if(encodings){
