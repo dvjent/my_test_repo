@@ -263,10 +263,32 @@ with sync_playwright() as pw:
     assert duplicate.locator('#stop[title],#next[title]').count()==0
     duplicate.keyboard.press('Escape')
     assert duplicate.is_visible('#setup-gear')
+    # Hold camera startup and signaling separately so transient layouts are observable.
+    duplicate.evaluate("""() => {
+      const media=navigator.mediaDevices, capture=media.getUserMedia.bind(media);
+      const camera=new Promise(resolve=>window.resumeCamera=resolve);
+      media.getUserMedia=options=>camera.then(()=>capture(options));
+      const server=new Promise(resolve=>window.resumeServer=resolve);
+      window.WebSocket=class extends WebSocket {
+        set onmessage(handle){super.onmessage=event=>server.then(()=>handle(event))}
+      };
+    }""")
+    def geometry():
+        return duplicate.evaluate("""() => ['stage','panel','stop','next','message','live-toggle','send'].map(id=>{
+          const {x,y,width,height}=document.getElementById(id).getBoundingClientRect();
+          return [x,y,width,height];
+        })""")
+    lobby_layout=geometry()
     duplicate.click('#stop')
+    assert geometry()==lobby_layout
+    duplicate.evaluate('resumeCamera()')
+    duplicate.wait_for_selector('#local')
+    opening_layout=geometry()
+    duplicate.evaluate('resumeServer()')
     counts(a,2,2)
     waiting(a)
     waiting(duplicate)
+    assert geometry()==opening_layout
     duplicate.close()
     counts(a,2,1)
     def mobile_row():

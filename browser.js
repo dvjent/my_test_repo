@@ -1226,9 +1226,13 @@ async function begin(video){
     $('alert').textContent='Open this page over HTTPS or localhost to use your camera and microphone.';
     return;
   }
-  offersVisible(false);
-  lobbyDevices.hide();
-  syncTrends();
+  // Release the preview without collapsing the lobby while permission is pending.
+  lobbyDevices.prepareCapture();
+  if(video){
+    offersVisible(false);
+    lobbyDevices.hide();
+    syncTrends();
+  }
   toggle.disabled=true;
   $('alert').textContent='';
   $('badge').textContent='Connecting…';
@@ -1575,11 +1579,13 @@ async function begin(video){
   function search(){
     offersVisible(false);
     clearMatch();
-    status('','','');
-    $('panel').classList.add('searching','chatting');
-    // clearMatch leaves the composer disabled until a partner connects.
-    $('chat').hidden=false;
+    showWaitingLayout('');
     $('search-label').hidden=false;
+  }
+  function showWaitingLayout(badge){
+    status('','',badge);
+    $('panel').classList.add('searching','chatting');
+    $('chat').hidden=false;
     syncTrends();
   }
   const onHide=()=>finish('You left the chat.',false);
@@ -1848,6 +1854,13 @@ async function begin(video){
   try{
     local=await capture();
     if(ended){local.getTracks().forEach(track=>track.stop());return}
+    // Commit the stage and composer together, before the first socket reply.
+    if(!video){
+      lobbyDevices.hide();
+      offersVisible(false);
+      live.available(false);
+      showWaitingLayout('Connecting…');
+    }
     $('local').srcObject=local;
     $('local').hidden=false;
     hideControls();

@@ -446,6 +446,7 @@ export function deviceSetup(autoPreview=true){
     };
   }
   function show(){
+    panel.inert=false;
     panel.hidden=false;
     syncMirror();
     refresh();
@@ -454,9 +455,9 @@ export function deviceSetup(autoPreview=true){
     stop();
     micTest.stop();
   }
-  function hide(){
+  function prepareCapture(){
     dialog.close();
-    panel.hidden=true;
+    panel.inert=true;
     resumePreview=false;
     release();
   }
@@ -476,5 +477,5 @@ export function deviceSetup(autoPreview=true){
     resumePreview=false;
     defaultPreview(false);
   }
-  return {show,hide};
+  return {show,prepareCapture,hide(){panel.hidden=true}};
 }
