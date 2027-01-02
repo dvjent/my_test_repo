@@ -793,6 +793,16 @@ dialog #topics #topic-count{margin-right:auto}
   }
   main:has(#stage) #video-panel{display:contents}
   main:has(#stage) #video-panel #stage[data-layout]{grid-area:1/1;min-height:0;max-height:100%;align-self:stretch}
+  /* Reserve a row above the video only while partner controls are present. */
+  .in-call #stage.paired:is([data-layout=pip],[data-layout=stacked]):has(:is(#partner-name,#block-skip,#safety):not([hidden])){
+    margin-top:52px;overflow:visible;
+    & #partner-name{top:-49px;left:0}
+    & #safety{top:-52px;right:0}
+    & #block-skip{top:-52px;right:50px}
+    &[data-layout=pip] #remote{border-radius:inherit}
+    &[data-layout=stacked] #remote{border-top-left-radius:inherit;border-top-right-radius:inherit}
+    &[data-layout=stacked] #local{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
+  }
   body main #video-panel #stage[data-layout=split]{height:min(36vw + 120px,405px)}
   body:not(.in-call) main #panel,.in-call main:has(#stage) #panel.chatting{
     grid-area:2/1;min-height:0;overflow:auto;width:100%;margin:0 auto;align-self:stretch;
