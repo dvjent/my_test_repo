@@ -21,6 +21,7 @@ test('selected route, interval packet loss and send pressure are independent',()
   assert.equal(second.send,4);
   stats.get('pair').availableOutgoingBitrate=450000;
   assert.equal(measure([stats]).send,2);
+  assert.equal(measure([stats],undefined,true).send,4);
   stats.set('feedback',{type:'remote-inbound-rtp',fractionLost:.15});
   assert.equal(measure([stats]).send,1);
   assert.equal(measure([new Map()]).level,0);

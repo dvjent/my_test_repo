@@ -7,7 +7,7 @@ function grade(loss,rtt,jitter){
   return 4;
 }
 
-export function measure(reports,previous){
+export function measure(reports,previous,simulcast=false){
   let level=4,send=4,measured=false;
   let rxBytes=0,packets=0,drops=0,rtt=null;
   const counters=new Map();
@@ -24,7 +24,9 @@ export function measure(reports,previous){
           if(!index) send=Math.min(send,score);
         }
         const bps=r.availableOutgoingBitrate;
-        if(!index && bps>0){
+        // Simulcast BWE can track the active layer's cap. Leave allocation to
+        // WebRTC so a low estimate alone cannot permanently suppress higher layers.
+        if(!index && !simulcast && bps>0){
           measured=true;
           const score=bps<300000?1:bps<600000?2:bps<1100000?3:4;
           send=Math.min(send,score);
@@ -47,6 +49,11 @@ export function measure(reports,previous){
         }
       }else if(r.type==='remote-inbound-rtp' && (Number.isFinite(r.fractionLost)||Number.isFinite(r.roundTripTime))){
         measured=true;
+        if(simulcast && r.id && Number.isFinite(r.timestamp)){
+          const key='feedback:'+index+':'+r.id;
+          counters.set(key,r.timestamp);
+          if(previous?.get(key)===r.timestamp) continue;
+        }
         send=Math.min(send,grade(r.fractionLost,r.roundTripTime,r.jitter));
         level=Math.min(level,send);
       }
@@ -72,7 +79,7 @@ export function adaptiveVideo(){
       const layers=output.rtpParameters?.encodings?.length;
       if(layers>1){
         // Global bitrate overrides would erase the per-encoding limits.
-        const ceiling=target<=2?0:target===3?Math.max(0,layers-2):layers-1;
+        const ceiling=target<=2?0:target===3?Math.max(1,layers-2):layers-1;
         if(output.maxSpatialLayer!==ceiling && !(output.maxSpatialLayer==null && ceiling===layers-1))
           await output.setMaxSpatialLayer(ceiling);
       }else if(output.setRtpEncodingParameters){

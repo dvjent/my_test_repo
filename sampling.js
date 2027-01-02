@@ -75,7 +75,7 @@ export function sampleCall(call,report,restart,remote){
       const ms=previous?Math.round(now-previous.now):0;
       const delta=previous?bytes-previous.bytes:0;
       const path=previous && previous.route!==route?'unknown':route;
-      const quality=measure(reports,counters);
+      const quality=measure(reports,counters,call.outputs.video?.rtpParameters?.encodings?.length>1);
       const {rxBytes,rtt,loss}=quality;
       const {codec,protocol,videoBytes}=videoDetails(reports[0]);
       const paths=reports.map(pathLabel);
